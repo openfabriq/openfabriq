@@ -11,6 +11,7 @@ import {
 import type { runEnv } from "../agent/env.js";
 import { agentMcp } from "../agent/mcp.js";
 import type { AgentResult, EngineTool } from "../agent/port.js";
+import type { Proposal } from "../agent/proposals.js";
 import type { QueuedRun } from "../engine/queue.js";
 import { errorText } from "../files.js";
 import { projectDir } from "../state/projects.js";
@@ -25,7 +26,7 @@ import {
 	verdictTool,
 } from "./internal-review.js";
 import type { SourceWriter } from "./outputs/apply.js";
-import { outputTools, type Proposal, type Subject } from "./outputs/tools.js";
+import { outputTools, type Subject } from "./outputs/tools.js";
 import { buildPrompt } from "./prompt.js";
 
 /**

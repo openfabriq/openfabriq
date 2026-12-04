@@ -1,7 +1,7 @@
 import type { Automation } from "@openfabriq/core";
 import { expect, it } from "vitest";
+import type { Proposal } from "../../src/agent/proposals.js";
 import { reviewProposals } from "../../src/run/outputs/review.js";
-import type { Proposal } from "../../src/run/outputs/tools.js";
 
 const automation = (can: Automation["can"]) =>
 	({

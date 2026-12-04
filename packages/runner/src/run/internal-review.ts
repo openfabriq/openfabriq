@@ -6,41 +6,24 @@ import {
 	REVIEW_HANDOFF,
 	REVIEW_LABELS,
 	RISKS,
-	type Risk,
 	riskLabel,
 } from "@openfabriq/core";
 import { z } from "zod";
 import { type AgentResult, engineTool } from "../agent/port.js";
+import {
+	type Finding,
+	type Proposal,
+	VERDICTS,
+	type Verdict,
+} from "../agent/proposals.js";
 import { errorText } from "../files.js";
 import type { GitHub } from "../github/github.js";
 import type { Outcome } from "./outputs/review.js";
-import type { Proposal } from "./outputs/tools.js";
 
 // The internal review (reviewed_by): an agent reads the change before it leaves the machine, and
 // answers with a verdict. The engine sends `needs_changes` back to the agent that made the change,
 // a bounded number of times; the pull request reaches people with one line, or with needs-human
 // and the findings still open.
-
-export const VERDICTS = ["approved", "needs_changes", "needs_human"] as const;
-export type VerdictWord = (typeof VERDICTS)[number];
-
-export interface Finding {
-	file?: string | undefined;
-	line?: number | undefined;
-	problem: string;
-	suggestion?: string | undefined;
-	/** A blocking finding stops the change; another is a remark. */
-	blocking: boolean;
-}
-
-export interface Verdict {
-	verdict: VerdictWord;
-	/** approved only: how much could break, which the engine puts on the pull request as a label. */
-	risk?: Risk | undefined;
-	/** One line. */
-	summary: string;
-	findings: Finding[];
-}
 
 /** One round of review, as reviews.json keeps it for the studio. */
 export interface ReviewRound extends Verdict {

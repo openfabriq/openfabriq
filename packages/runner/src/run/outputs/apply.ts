@@ -1,4 +1,5 @@
 import { sameName, type ToolSummary } from "@openfabriq/core";
+import type { Proposal } from "../../agent/proposals.js";
 import { errorText } from "../../files.js";
 import type { GitHub } from "../../github/github.js";
 import {
@@ -8,7 +9,7 @@ import {
 } from "../../github/markers.js";
 import type { RunRecord } from "../../state/journal.js";
 import { type Outcome, summarize } from "./review.js";
-import type { Proposal, Subject } from "./tools.js";
+import type { Subject } from "./tools.js";
 
 /** Where a Slack or Linear run writes its comments and labels, and the PR link notice. */
 export interface SourceWriter {

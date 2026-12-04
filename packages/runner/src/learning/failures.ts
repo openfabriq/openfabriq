@@ -1,6 +1,7 @@
 import { includesName, isEngineName } from "@openfabriq/core";
+import type { Finding } from "../agent/proposals.js";
 import type { CommandRun } from "../run/harness.js";
-import type { Finding, ReviewRound } from "../run/internal-review.js";
+import type { ReviewRound } from "../run/internal-review.js";
 import { openingRun, type RunRecord } from "../state/journal.js";
 
 // Failures: runs whose work was judged bad, read from the journal. Only quality signals count:

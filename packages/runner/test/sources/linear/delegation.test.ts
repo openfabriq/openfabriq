@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, expect, it } from "vitest";
 import type { AgentLauncher, AgentRun } from "../../../src/agent/port.js";
+import type { Proposal } from "../../../src/agent/proposals.js";
 import { type EngineDeps, startEngine } from "../../../src/engine/engine.js";
 import type { GitHub } from "../../../src/github/github.js";
 import {
@@ -12,7 +13,6 @@ import {
 	saveQueue,
 	writeApplied,
 } from "../../../src/index.js";
-import type { Proposal } from "../../../src/run/outputs/tools.js";
 import type { LinearAgent } from "../../../src/sources/linear/agent.js";
 import type { Relay, RelayEvent } from "../../../src/sources/relay.js";
 import type { Workspace } from "../../../src/workspace/workspace.js";

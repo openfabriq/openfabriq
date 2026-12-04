@@ -1,8 +1,7 @@
 import type { Network, Tool, ToolSummary } from "@openfabriq/core";
 import type { z } from "zod";
-import type { Verdict } from "../run/internal-review.js";
-import type { Proposal } from "../run/outputs/tools.js";
 import type { AgentMcp } from "./mcp.js";
+import type { Proposal, Verdict } from "./proposals.js";
 
 // The engine's port to an agent engine: what a run gives it and what it says back. Nothing here
 // belongs to one engine: an adapter (claude.ts) turns the tools and the stop into its own.

@@ -2,10 +2,10 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
+import type { Verdict } from "../../src/agent/proposals.js";
 import {
 	internalReview,
 	type ReviewPhase,
-	type Verdict,
 } from "../../src/run/internal-review.js";
 
 const dirs: string[] = [];

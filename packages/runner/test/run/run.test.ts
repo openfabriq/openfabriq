@@ -18,6 +18,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { claudeTools, queryOptions } from "../../src/agent/claude.js";
 import type { AgentLauncher } from "../../src/agent/port.js";
+import type { Proposal, Verdict } from "../../src/agent/proposals.js";
 import { rememberMerge } from "../../src/engine/cursors.js";
 import type { QueuedRun } from "../../src/engine/queue.js";
 import type { GitHub, Review } from "../../src/github/github.js";
@@ -30,8 +31,7 @@ import {
 	NOTHING_TO_LEARN,
 	type RunDeps,
 } from "../../src/run/execute.js";
-import { type Verdict, verdictTool } from "../../src/run/internal-review.js";
-import type { Proposal } from "../../src/run/outputs/tools.js";
+import { verdictTool } from "../../src/run/internal-review.js";
 import {
 	appendRun,
 	readRuns,

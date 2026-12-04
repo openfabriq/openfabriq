@@ -2,6 +2,7 @@ export * from "./agent/claude.js";
 export { claudeLogin, credentialFreeEnv } from "./agent/env.js";
 export { insideOnly } from "./agent/guard.js";
 export * from "./agent/port.js";
+export type { Finding, Proposal } from "./agent/proposals.js";
 export { repoSettings } from "./agent/repo-settings.js";
 export * from "./chat/chat.js";
 export { type ChatEvent, toChatEvents } from "./chat/events.js";
@@ -58,11 +59,7 @@ export {
 } from "./learning/lessons.js";
 export * from "./run/execute.js";
 export * from "./run/harness.js";
-export type {
-	Finding,
-	ReviewPhase,
-	ReviewRound,
-} from "./run/internal-review.js";
+export type { ReviewPhase, ReviewRound } from "./run/internal-review.js";
 export { needsCommitTool, withWikiPointer } from "./run/launch.js";
 export * from "./run/outputs/apply.js";
 export { type Outcome, summarize } from "./run/outputs/review.js";

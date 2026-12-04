@@ -10,6 +10,7 @@ import {
 } from "@openfabriq/core";
 import { z } from "zod";
 import { type EngineTool, engineTool } from "../agent/port.js";
+import type { Proposal } from "../agent/proposals.js";
 import { requestRun } from "../engine/requests.js";
 import { jsonLines } from "../files.js";
 import type { GitHub } from "../github/github.js";
@@ -17,7 +18,6 @@ import { isFromEngine } from "../github/markers.js";
 import type { CommandRun } from "../run/harness.js";
 import type { ReviewRound } from "../run/internal-review.js";
 import type { Outcome } from "../run/outputs/review.js";
-import type { Proposal } from "../run/outputs/tools.js";
 import type { RunRecord } from "../state/journal.js";
 import { readRunFile } from "../state/projects.js";
 import type { ChangedFiles } from "../workspace/workspace.js";

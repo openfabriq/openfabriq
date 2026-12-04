@@ -5,7 +5,8 @@ import {
 	misfit,
 	sameName,
 } from "@openfabriq/core";
-import type { Proposal, Subject } from "./tools.js";
+import type { Proposal } from "../../agent/proposals.js";
+import type { Subject } from "./tools.js";
 
 export interface Outcome {
 	action: Action;

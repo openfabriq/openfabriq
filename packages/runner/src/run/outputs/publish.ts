@@ -1,4 +1,5 @@
 import type { Automation, Factory } from "@openfabriq/core";
+import type { Proposal } from "../../agent/proposals.js";
 import type { QueuedRun } from "../../engine/queue.js";
 import { credit } from "../../github/markers.js";
 import { untrustedPushTo } from "../../state/journal.js";
@@ -7,7 +8,7 @@ import { branchName } from "../subject.js";
 import { applyProposals, type SourceWriter } from "./apply.js";
 import { applyMerge } from "./merge.js";
 import type { Outcome } from "./review.js";
-import type { Proposal, Subject } from "./tools.js";
+import type { Subject } from "./tools.js";
 
 /** More files than this, and the journal keeps none: the studio then shows every automation that may follow. */
 const FILES_KEPT = 300;

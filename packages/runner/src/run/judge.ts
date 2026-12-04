@@ -5,6 +5,7 @@ import {
 	LEARNING,
 	WIKI,
 } from "@openfabriq/core";
+import type { Proposal } from "../agent/proposals.js";
 import type { QueuedRun } from "../engine/queue.js";
 import { outsideLearning } from "../learning/guard.js";
 import type { Workspace } from "../workspace/workspace.js";
@@ -12,7 +13,6 @@ import type { RunPaths } from "./execute.js";
 import type { harness } from "./harness.js";
 import { unresolvedConflict } from "./outputs/merge.js";
 import { outsideWiki, workflowChange } from "./outputs/review.js";
-import type { Proposal } from "./outputs/tools.js";
 
 /** The agent's code as the run left it, with what judges it: the proposals it goes with and the harness. */
 export interface CodeToJudge {

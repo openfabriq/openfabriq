@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { type Factory, type FactoryEvent, loadFactory } from "@openfabriq/core";
 import { beforeEach, expect, it } from "vitest";
 import type { AgentLauncher } from "../../src/agent/port.js";
+import type { Proposal } from "../../src/agent/proposals.js";
 import { startEngine } from "../../src/engine/engine.js";
 import type { QueuedRun } from "../../src/engine/queue.js";
 import type { GitHub } from "../../src/github/github.js";
@@ -14,7 +15,6 @@ import {
 	writeApplied,
 } from "../../src/index.js";
 import { executeRun, type RunDeps } from "../../src/run/execute.js";
-import type { Proposal } from "../../src/run/outputs/tools.js";
 import type { LinearAgent } from "../../src/sources/linear/agent.js";
 import type { Relay, RelayEvent } from "../../src/sources/relay.js";
 import type { Sentry } from "../../src/sources/sentry/client.js";
