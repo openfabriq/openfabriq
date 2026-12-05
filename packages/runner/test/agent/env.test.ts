@@ -30,6 +30,17 @@ it("leaves the agent's environment as it is without a token: Claude Code uses it
 	expect(prepareClaudeAuth(agent, { PATH: "/usr/bin" }).env).toBe(agent);
 });
 
+it("points Claude Code at the engine's own config folder when its login lives in a custom CLAUDE_CONFIG_DIR", () => {
+	const agent = credentialFreeEnv({ name: "T", email: "t@example.com" });
+	expect(agent.CLAUDE_CONFIG_DIR).toBeUndefined();
+	expect(
+		prepareClaudeAuth(agent, {
+			PATH: "/usr/bin",
+			CLAUDE_CONFIG_DIR: "/srv/claude",
+		}).env,
+	).toEqual({ ...agent, CLAUDE_CONFIG_DIR: "/srv/claude" });
+});
+
 it("keeps the API key out of every environment: a helper reads it from the engine's secrets folder, and it wins over a token", () => {
 	vi.stubEnv("OPENFABRIQ_HOME", mkdtempSync(join(tmpdir(), "openfabriq-")));
 	const agent = credentialFreeEnv({ name: "T", email: "t@example.com" });

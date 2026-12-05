@@ -58,7 +58,8 @@ export function credentialFreeEnv(identity: {
  * commands, MCP servers and hooks it starts (measured), but not ANTHROPIC_API_KEY: the
  * agent's sandboxed shell read it (measured). So the key goes in the engine's secrets
  * folder, which no sandbox reads, and an apiKeyHelper of the engine's settings prints it. An API key wins over
- * a token, as in Claude Code; the engine passes one only. Without either, Claude Code's own login.
+ * a token, as in Claude Code; the engine passes one only. Without either, Claude Code's own login,
+ * from the engine's CLAUDE_CONFIG_DIR when it sets one.
  * With a key, it writes the key's file first.
  */
 export function prepareClaudeAuth(
@@ -76,8 +77,11 @@ export function prepareClaudeAuth(
 		};
 	}
 	const token = engine.CLAUDE_CODE_OAUTH_TOKEN;
+	if (token) return { env: { ...agent, CLAUDE_CODE_OAUTH_TOKEN: token } };
+	// Claude Code's own login lives in its config folder: a custom one must follow, or the run is logged out.
+	const configDir = engine.CLAUDE_CONFIG_DIR;
 	return {
-		env: token ? { ...agent, CLAUDE_CODE_OAUTH_TOKEN: token } : agent,
+		env: configDir ? { ...agent, CLAUDE_CONFIG_DIR: configDir } : agent,
 	};
 }
 
