@@ -63,7 +63,7 @@ learning: true                  # optional: the engine learns from failed work, 
 | `description` | How the studio describes the factory | |
 | `repository` | The GitHub repository the factory works on, as `owner/name` | Required |
 | `maintainers` | GitHub logins whose actions start automations, without `@`: `validate` refuses `@alice` | Required |
-| `model` | Default model of the agents: `sonnet`, `opus`, `haiku` or a full model id | `sonnet` |
+| `model` | Default model of the agents: `sonnet`, `opus`, `haiku`, a full model id, or a [provider and one of its models](/factory/agents/#other-providers) | `sonnet` |
 | `timezone` | IANA time zone for `schedule`, such as `Europe/Paris` or `UTC` | The machine's |
 | `signature` | `false` leaves out the [line that says openfabriq wrote](/integrations/github/#what-the-factory-writes) a comment, a review, an issue or a pull request | `true` |
 | `limits` | [Cost and time limits](#limits) | |

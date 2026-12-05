@@ -46,7 +46,7 @@ The settings are the YAML lines between the two `---` at the top of the file.
 | Key | What it says | Example | Default |
 | --- | --- | --- | --- |
 | `description` | One line, shown in the studio and in `plan` | `Reviews a change against the issue's contract` | Required |
-| `model` | `sonnet`, `opus`, `haiku` or a model id | `opus` | The `model` of `factory.yaml` |
+| `model` | `sonnet`, `opus`, `haiku`, a model id, or a [provider and one of its models](#other-providers) | `opus` | The `model` of `factory.yaml` |
 | `tools` | What the agent may do on the machine: `read`, `edit`, `shell`, `web`, `commands` ([below](#tools)) | `[read, edit, shell]` | `[read]` |
 | `mcp` | The [MCP servers](#mcp-servers) of `factory.yaml` it uses, and their tools | `{ sentry: [search_issues] }` | None |
 | `network` | The [sites](/factory/harness/#network) its shell, its `web` tool, its checks and its commands reach: `packages`, `none`, `any` or a list | `[packages, "*.sentry.io"]` | The `network` of `factory.yaml` |
@@ -64,9 +64,33 @@ Agents run with Claude Code, installed on the engine's machine, which pays for t
 
 When both are there, the key wins; `openfabriq start` says which one the runs use. Either way, set [limits](/factory/factory-yaml/#limits) before you start: with a key, they are real spend.
 
-<Callout title="Coming soon: Codex">
-Support for OpenAI's Codex, so a team can run its factory on a ChatGPT plan, is planned. Need it? [Open an issue](repo:issues) with your use case.
-</Callout>
+### Other providers [#other-providers]
+
+A `model` that names a provider and one of its models runs the agent on that provider, through [Pi](https://www.npmjs.com/package/@earendil-works/pi-durable), a library the engine runs in its own process:
+
+```yaml
+model: openai-codex/gpt-6-luna     # a ChatGPT plan
+model: openai/gpt-6.2-sol          # an OpenAI API key
+model: openrouter/anthropic/claude-sonnet-5
+```
+
+`validate` refuses a provider it does not know and a model off that provider's list. Claude Code's own models are always written alone, like `sonnet`: `claude-code/…` is refused.
+
+The engine reaches the provider with what its machine has:
+
+| Credential | How to set it up |
+| --- | --- |
+| An API key | The provider's variable in the engine's environment, such as `OPENAI_API_KEY` |
+| A plan's login, such as ChatGPT | Log in with Pi's tool, then move its file: `npx @earendil-works/pi-ai@1.6.0 login openai-codex`, then `mv auth.json ~/.openfabriq/pi-auth.json` |
+
+The agent never sees them: its shell has neither the variable nor the file. Pi's own Claude login is never used, since it is billed as extra usage.
+
+An agent on another provider keeps the same [boundaries](#boundaries): its file tools stay in its checkout, its shell always runs in the sandbox, and what it starts ends with its run. Some things are not offered to it yet, and `validate` says so rather than run without them:
+
+- skills, the MCP servers of `factory.yaml`, and the `web` tool;
+- the `model` of `factory.yaml` while the [wiki](/factory/wiki/) or [learning](/factory/learning/) is on: their agents take it, and they use skills. Set the provider's model on the agents that use it instead.
+
+The cost of a run is the provider's, or, on a plan, an estimate at the provider's list price: [`usd_per_run`](/factory/factory-yaml/#limits) counts it after each response of the model.
 
 ## Tools
 
@@ -87,7 +111,7 @@ An agent with `edit` but no `shell` cannot run git. When its automation may open
 Whatever its tools, an agent works within these boundaries:
 
 - **Files.** It reads only its checkout and the factory's skills, and writes only in its checkout.
-- **Shell.** Commands run in Claude Code's sandbox. They read the machine, except its secrets (the engine's tokens, `~/.ssh`, `~/.config/gh`, `~/.aws`, the keychain). They write only in the checkout and the temporary folder, so they cannot install dependencies: do it in `setup`. They can open Unix sockets of their own, not the machine's: on Linux the shell does not see `/run`, what `/tmp` held when the run started, the sockets in your home folder's hidden folders, nor another run's temporary folder.
+- **Shell.** Commands run in a sandbox: Claude Code's, or, for [another provider](#other-providers), the one of the engine's own commands. They read the machine, except its secrets (the engine's tokens, `~/.ssh`, `~/.config/gh`, `~/.aws`, the keychain). They write only in the checkout and the temporary folder, so they cannot install dependencies: do it in `setup`. They can open Unix sockets of their own, not the machine's: on Linux the shell does not see `/run`, what `/tmp` held when the run started, the sockets in your home folder's hidden folders, nor another run's temporary folder.
 - **Environment.** The agent has no `GH_TOKEN`, an empty `gh` configuration, no git credential helper, no SSH agent, and no variable that looks like a secret. It receives the values of `env`, never those of `secrets`.
 - **Network.** Its shell and its `web` tool reach only the sites of its [`network`](/factory/harness/#network): by default, the package registries and GitHub. A site off the list is refused, and the repository cannot add one.
 

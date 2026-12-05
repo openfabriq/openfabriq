@@ -23,7 +23,7 @@ openfabriq is at **version 0.2.0**; 0.1.0 was its first public release.
 
 Planned:
 
-- **[Codex](/factory/agents/#models)**: run the agents with OpenAI's Codex, so a team can use a ChatGPT plan.
+- **[Other providers](/factory/agents/#other-providers)**: `model: openai-codex/gpt-6-luna` runs an agent through Pi, so a team can use a ChatGPT plan or another provider's key. In trial: skills, MCP servers and the web tool come next.
 - **[Hooks](/factory/harness/#hooks)**: Claude Code's hooks, declared in the factory, to run one of its scripts at a given moment of an agent's work, such as formatting the code after each edit. They come from what you applied and show in `plan`.
 - **[Accounts outside GitHub](/deployment/docker/#sign-in-with-github)**: studio accounts, with an invitation list, for people who are not on GitHub. Everyone on your repositories already signs in with their own GitHub account.
 
@@ -31,7 +31,6 @@ Planned:
 
 Directions we are considering, in no particular order:
 
-- **More agent runtimes and models**: other command-line agents besides Claude Code and Codex, with their own models.
 - **GitLab**: factories for repositories hosted on GitLab, besides GitHub.
 - **Microsoft Teams**: start work and get the answers in Teams, as in Slack.
 - **Secrets bound to a site**: a real key that agents and commands never see. They get a stand-in, and the sandbox's proxy puts the real value into outgoing requests, to the sites you name only. Until then, `secrets` hold test values. See [Security](/reference/security/).
