@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { HookInput } from "@anthropic-ai/claude-agent-sdk";
 import { type Network, PACKAGE_SITES } from "@openfabriq/core";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { insideOnly, webInNetwork } from "../../src/agent/guard.js";
 import { repoSettings } from "../../src/agent/repo-settings.js";
 import {
@@ -201,6 +201,18 @@ it("sandboxes shell commands: the secrets unread, any site for an agent whose ne
 			allowUnixSockets: ["/w", "/t", `/tmp/claude-${process.getuid?.()}`],
 		},
 	});
+});
+
+it("keeps Claude Code's login unread in a custom CLAUDE_CONFIG_DIR, which the agent's environment names", () => {
+	vi.stubEnv("CLAUDE_CONFIG_DIR", "/home/u/.claude-work");
+	const shell = shellSandbox("/w", "/t", [], "any", ["~"], [], undefined, null);
+	const command = commandSandbox([], [], "/t", "any");
+	vi.unstubAllEnvs();
+	for (const denied of [
+		shell.filesystem?.denyRead,
+		command.filesystem.denyRead,
+	])
+		expect(denied).toContain("/home/u/.claude-work/.credentials.json");
 });
 
 it("limits a shell to the agent's sites, the registries spelled out, and never asks for more", () => {

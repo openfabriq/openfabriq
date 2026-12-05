@@ -49,12 +49,15 @@ export const settingsFolder = (temp: string) => join(temp, "config");
 
 /** What no command of a run reads: the engine's secrets, and the machine's. */
 function secretPaths(engineSecrets: string[]): string[] {
+	// The agent's environment names a custom one, so its login must be closed too.
+	const claudeDir = process.env.CLAUDE_CONFIG_DIR;
 	return [
 		...engineSecrets,
 		"~/.ssh",
 		"~/.config/gh",
 		"~/.aws",
 		"~/.claude/.credentials.json",
+		...(claudeDir ? [join(claudeDir, ".credentials.json")] : []),
 		// The login keychain: gh and Claude Code keep their tokens there on macOS.
 		"~/Library/Keychains",
 	];
