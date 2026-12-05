@@ -16,12 +16,14 @@ import {
 	missingFiles,
 	readYaml,
 	scanLayout,
+	sharedSkills,
 	splitArea,
 	splitFrontMatter,
 } from "./files.js";
 import { importedSkillsProblems } from "./imported.js";
 import { readLearning } from "./learning.js";
 import {
+	DEFAULT_MODEL,
 	factoryModelProblems,
 	modelProblem,
 	providerModelProblems,
@@ -96,7 +98,7 @@ export function loadFactory(files: FactoryFiles): {
 		...reservedNameClashes(layout, LEARNING),
 		...inFile(
 			"factory.yaml",
-			factoryModelProblems(fields.model ?? "sonnet", {
+			factoryModelProblems(fields.model ?? DEFAULT_MODEL, {
 				wiki: wiki !== undefined,
 				learning: learning !== undefined,
 			}),
@@ -113,7 +115,7 @@ export function loadFactory(files: FactoryFiles): {
 		errors.push(
 			...inFile(
 				path,
-				providerModelProblems(agent.model ?? fields.model ?? "sonnet", {
+				providerModelProblems(agent.model ?? fields.model ?? DEFAULT_MODEL, {
 					skills: skillsOf(agents[name], layout),
 					mcp: agent.mcp !== undefined,
 					web: agent.tools.includes("web"),
@@ -184,9 +186,7 @@ export function loadFactory(files: FactoryFiles): {
 /** The skills an agent's runs get: the shared ones, its area's and its own. */
 function skillsOf(agent: Agent, layout: Layout): string[] {
 	return [
-		...[...layout.skillFolders.keys()]
-			.filter((folder) => folder.startsWith("skills/"))
-			.map((folder) => folder.slice("skills/".length)),
+		...sharedSkills(layout),
 		...(agent.area ? (layout.areaSkills.get(agent.area) ?? []) : []),
 		...agent.skills,
 	];
@@ -259,10 +259,9 @@ function readAgent(
 	if (!header) return { problems };
 	const { fields, body } = header;
 	const { tools, problems: toolProblems } = parseTools(fields.tools);
-	const model =
-		fields.model === undefined ? undefined : modelProblem(fields.model);
+	const modelProblems = fields.model ? [modelProblem(fields.model)] : [];
 	problems.push(
-		...(model ? [model] : []),
+		...modelProblems.filter((p) => p !== undefined),
 		...toolProblems,
 		...agentProblems(
 			{ tools, mcp: fields.mcp, network: fields.network, body },

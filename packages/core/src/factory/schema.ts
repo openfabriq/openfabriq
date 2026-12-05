@@ -2,6 +2,7 @@ import { z } from "zod";
 import { isTimeZone } from "../cron/schedule.js";
 import { unknownWord } from "../words.js";
 import { REPOSITORY } from "./imported.js";
+import { DEFAULT_MODEL } from "./models.js";
 import { isSite, type Network, PACKAGES } from "./network.js";
 import type { DeclaredSkill } from "./types.js";
 
@@ -55,7 +56,7 @@ export const FactoryShape = {
 			`must look like "owner/name", got ${JSON.stringify(issue.input)}`,
 	}),
 	maintainers: z.array(z.string().min(1)).min(1),
-	model: z.string().min(1).default("sonnet"),
+	model: z.string().min(1).default(DEFAULT_MODEL),
 	limits: z
 		.strictObject(
 			{

@@ -1,10 +1,13 @@
-import { suggested } from "../words.js";
+import { sentenceList, suggested } from "../words.js";
 import { MODEL_CATALOG } from "./model-catalog.js";
 
 // `model` names a model alone (sonnet, claude-sonnet-5-5), which Claude Code runs, or a provider and
 // one of its models (openai-codex/gpt-6-luna), which Pi runs. Claude Code is never written as a provider.
 
 const CLAUDE_CODE = "claude-code";
+
+/** The model of an agent and of factory.yaml that set none: Claude Code's. */
+export const DEFAULT_MODEL = "sonnet";
 
 /** The provider and the model of `<provider>/<model>`; undefined for a model written alone. */
 export function modelProvider(
@@ -27,13 +30,12 @@ export function modelProblem(model: string): string | undefined {
 	const { provider, id } = named;
 	if (provider === CLAUDE_CODE)
 		return `model: ${model}: Claude Code's models are written without a provider, like ${id || "claude-sonnet-5-5"} or sonnet`;
-	const providers = Object.keys(MODEL_CATALOG);
 	const ids = MODEL_CATALOG[provider];
 	if (!ids)
 		return suggested(
 			`model: unknown provider "${provider}" in ${model}.`,
 			provider,
-			providers,
+			Object.keys(MODEL_CATALOG),
 		);
 	if (ids.includes(id)) return undefined;
 	const sentence = `model: ${provider} has no model "${id}".`;
@@ -51,24 +53,28 @@ export function providerModelProblems(
 	agent: { skills: string[]; mcp: boolean; web: boolean },
 ): string[] {
 	if (!namesProvider(model) || modelProblem(model)) return [];
-	return [
-		...(agent.web
-			? [
-					`tools: its model, ${model}, runs through Pi, which has no web tool yet. Remove web, or give the agent a model without a provider, like sonnet`,
-				]
-			: []),
-		...(agent.skills.length
-			? [
-					`skills: this agent has ${agent.skills.join(", ")}, and its model, ${model}, runs through Pi, which cannot open skills yet. Move the skills away, or give the agent a model without a provider, like sonnet`,
-				]
-			: []),
-		...(agent.mcp
-			? [
-					`mcp: its model, ${model}, runs through Pi, which cannot reach the factory's MCP servers yet. Remove mcp, or give the agent a model without a provider, like sonnet`,
-				]
-			: []),
+	const instead = "or give the agent a model without a provider, like sonnet";
+	const lacks: [boolean, string][] = [
+		[
+			agent.web,
+			`tools: its model, ${model}, runs through Pi, which has no web tool yet. Remove web, ${instead}`,
+		],
+		[
+			agent.skills.length > 0,
+			`skills: this agent has ${sentenceList(agent.skills)}, and its model, ${model}, runs through Pi, which cannot open skills yet. Move the skills away, ${instead}`,
+		],
+		[
+			agent.mcp,
+			`mcp: its model, ${model}, runs through Pi, which cannot reach the factory's MCP servers yet. Remove mcp, ${instead}`,
+		],
 	];
+	return lacks.filter(([lacking]) => lacking).map(([, problem]) => problem);
 }
+
+const ENGINE_AGENTS = {
+	wiki: "the wiki's agent",
+	learning: "learning's agent",
+};
 
 /** factory.yaml's model: the engine's own agents take it, and they have skills. */
 export function factoryModelProblems(
@@ -80,11 +86,9 @@ export function factoryModelProblems(
 	if (!namesProvider(model)) return [];
 	const keys = (["wiki", "learning"] as const).filter((k) => engineAgents[k]);
 	if (!keys.length) return [];
-	const names = keys.map((k) =>
-		k === "wiki" ? "the wiki's agent" : "learning's agent",
-	);
+	const names = keys.map((k) => ENGINE_AGENTS[k]);
 	const plural = keys.length > 1;
 	return [
-		`model: ${model} runs through Pi, and ${names.join(" and ")}, which ${plural ? "take" : "takes"} factory.yaml's model, ${plural ? "use" : "uses"} skills Pi cannot open yet. Keep a model without a provider here and set ${model} in the agents that use it, or remove ${keys.join(" and ")} from factory.yaml`,
+		`model: ${model} runs through Pi, and ${sentenceList(names)}, which ${plural ? "take" : "takes"} factory.yaml's model, ${plural ? "use" : "uses"} skills Pi cannot open yet. Keep a model without a provider here and set ${model} in the agents that use it, or remove ${sentenceList(keys)} from factory.yaml`,
 	];
 }

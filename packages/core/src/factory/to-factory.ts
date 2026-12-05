@@ -1,5 +1,5 @@
 import type { Signature } from "../vocabulary.js";
-import type { Layout } from "./files.js";
+import { type Layout, sharedSkills } from "./files.js";
 import type { FactoryShape, Parsed } from "./schema.js";
 import type { Agent, Automation, Factory, Learning, Wiki } from "./types.js";
 
@@ -72,9 +72,7 @@ export function toFactory(
 		...(fields.answer_mentions === false
 			? { answerMentions: false as const }
 			: {}),
-		skills: [...read.layout.skillFolders.keys()]
-			.filter((folder) => folder.startsWith("skills/"))
-			.map((folder) => folder.slice("skills/".length)),
+		skills: sharedSkills(read.layout),
 		...(read.layout.areaSkills.size
 			? {
 					areaSkills: Object.fromEntries(

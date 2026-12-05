@@ -278,6 +278,12 @@ export function grantsTools(skillMd: string): boolean {
 	return frontMatterField(skillMd, "allowed-tools") !== undefined;
 }
 
+/** The factory's shared skills, by name: the folders of skills/, which every agent gets. */
+export const sharedSkills = ({ skillFolders }: Layout): string[] =>
+	[...skillFolders.keys()]
+		.filter((folder) => folder.startsWith("skills/"))
+		.map((folder) => folder.slice("skills/".length));
+
 /** The skills of the factory whose SKILL.md grants tools. */
 export function grantingSkills(
 	files: FactoryFiles,

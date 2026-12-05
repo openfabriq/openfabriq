@@ -4,7 +4,7 @@ import {
 	type Options,
 	query,
 } from "@anthropic-ai/claude-agent-sdk";
-import { type Factory, namesProvider } from "@openfabriq/core";
+import { DEFAULT_MODEL, type Factory, namesProvider } from "@openfabriq/core";
 import { claudeExecutable } from "../agent/claude.js";
 import { credentialFreeEnv, prepareClaudeAuth } from "../agent/env.js";
 import { insideOnly } from "../agent/guard.js";
@@ -93,7 +93,7 @@ function chatOptions({
 				// The chat runs on Claude Code only: a factory whose model names a provider chats with Claude Code's default.
 				model:
 					input.model ??
-					(namesProvider(factory.model) ? "sonnet" : factory.model),
+					(namesProvider(factory.model) ? DEFAULT_MODEL : factory.model),
 				tools: READ,
 				allowedTools: tools.names,
 				mcpServers: { [SERVER]: tools.server },
