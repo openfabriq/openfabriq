@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdirSync, realpathSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -344,14 +344,18 @@ export async function sandboxedMcpServer(
  * The shell of an agent whose engine has no sandbox of its own (Pi): each command runs in the
  * sandbox of the engine's commands, writes in the worktree and its own temp folder only, and
  * reaches the sites of `network`. Rejects when the sandbox cannot start: that shell never runs
- * unsandboxed, the engine keeps the provider's login. `groups` is where each command's line writes
- * its process group, beside the temp folder where the command cannot write: the engine kills them
- * at the run's end, with what they left running in the background.
+ * unsandboxed, the engine keeps the provider's login. Each command's line writes its process group
+ * beside the temp folder, where the command cannot write: `close` kills them at the run's end, with
+ * what they left running in the background.
  */
 export async function agentShell(
 	cwd: string,
 	network: Network,
-): Promise<{ tmp: string; groups: string; wrap: (command: string) => string }> {
+): Promise<{
+	tmp: string;
+	wrap: (command: string) => string;
+	close: () => void;
+}> {
 	const unavailable = await sandboxReady();
 	if (unavailable)
 		throw new Error(
@@ -362,7 +366,11 @@ export async function agentShell(
 	const groups = `${tmp}.groups`;
 	return {
 		tmp,
-		groups,
+		close: () => {
+			killGroups(groups);
+			rmSync(tmp, { recursive: true, force: true });
+			rmSync(groups, { force: true });
+		},
 		wrap: (command) =>
 			// $$: the shell Pi starts in its own process group, whose id is its own.
 			`printf '%s\\n' $$ >> ${quote(groups)}; ${sandboxed(
@@ -372,4 +380,27 @@ export async function agentShell(
 				sockets,
 			)}`,
 	};
+}
+
+/**
+ * Kills the process groups the run's commands started, read from the file each command's line
+ * wrote: what a command left running, `nohup … &` included, ends with the run.
+ * shortcut: a process that leaves its group (setsid) escapes it; follow it by its session once a command does.
+ */
+export function killGroups(file: string): void {
+	let text = "";
+	try {
+		text = readFileSync(file, "utf8");
+	} catch {
+		return;
+	}
+	for (const line of new Set(text.split("\n"))) {
+		const group = Number(line);
+		// Never 0, 1 or a negative id, which name every process of the user, nor the engine's own group.
+		if (!Number.isInteger(group) || group <= 1 || group === process.pid)
+			continue;
+		try {
+			process.kill(-group, "SIGKILL");
+		} catch {}
+	}
 }

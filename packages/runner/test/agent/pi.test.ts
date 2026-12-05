@@ -18,11 +18,10 @@ import {
 } from "@earendil-works/pi-ai/providers/faux";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { canonicalPath } from "../../src/agent/guard.js";
 import {
-	canonicalPath,
 	fileCredentials,
 	insideWorktree,
-	killGroups,
 	piLauncher,
 } from "../../src/agent/pi.js";
 import {
@@ -31,6 +30,7 @@ import {
 	type ToolAnswer,
 } from "../../src/agent/port.js";
 import type { Proposal } from "../../src/agent/proposals.js";
+import { killGroups } from "../../src/workspace/sandboxed-commands.js";
 
 const worktree = () =>
 	realpathSync(mkdtempSync(join(tmpdir(), "openfabriq-pi-test-")));
@@ -110,6 +110,9 @@ describe("the file tools' guard", () => {
 		);
 		expect(guard("read", { path: "../elsewhere" })).toMatch(/outside/);
 		expect(guard("edit", { path: "/etc/hosts" })).toMatch(/outside/);
+		expect(guard("write", { path: ".claude/settings.json" })).toMatch(
+			/settings file/,
+		);
 		expect(guard("bash", { command: "cat /etc/hosts" })).toBeUndefined();
 	});
 
@@ -267,7 +270,7 @@ describe("a run on Pi", () => {
 		expect(result).toMatchObject({
 			status: "failed",
 			reason:
-				"faux/faux-1 runs through Pi, which cannot offer skills, the factory's MCP servers, the web tool yet: give this agent a model without a provider, like sonnet",
+				"faux/faux-1 runs through Pi, which cannot offer skills, the factory's MCP servers and the web tool yet: give this agent a model without a provider, like sonnet",
 			costUsd: 0,
 		});
 	});

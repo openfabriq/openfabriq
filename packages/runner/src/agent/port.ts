@@ -94,3 +94,18 @@ export interface AgentResult {
 }
 
 export type AgentLauncher = (run: AgentRun) => Promise<AgentResult>;
+
+/** A run that failed before reaching the model: nothing spent. */
+export const failedResult = (reason: string): AgentResult => ({
+	status: "failed",
+	reason,
+	costUsd: 0,
+	turns: 0,
+	tokens: { input: 0, output: 0 },
+});
+
+/** Why a run stopped at its limits, in the words of the setting a maintainer raises. */
+export const budgetReason = (run: Pick<AgentRun, "budgetUsd">) =>
+	`stopped at the cost limit of ${run.budgetUsd} USD (usd_per_run)`;
+export const timeReason = (run: Pick<AgentRun, "timeoutMs">) =>
+	`stopped after ${Math.round(run.timeoutMs / 60000)} minutes (minutes_per_run)`;

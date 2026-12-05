@@ -25,12 +25,15 @@ import { prepareClaudeAuth } from "./env.js";
 import { insideOnly, realPath, webInNetwork } from "./guard.js";
 import { lockedDownOptions } from "./locked-down.js";
 import { claudeMcpTools, unavailableMcp } from "./mcp.js";
-import type {
-	AgentLauncher,
-	AgentResult,
-	AgentRun,
-	EngineTool,
-	Stop,
+import {
+	type AgentLauncher,
+	type AgentResult,
+	type AgentRun,
+	budgetReason,
+	type EngineTool,
+	failedResult,
+	type Stop,
+	timeReason,
 } from "./port.js";
 import { repoSettings } from "./repo-settings.js";
 import { runTemp, settingsFolder, shellSandbox } from "./sandbox.js";
@@ -119,14 +122,7 @@ export const claudeAgent: AgentLauncher = async (run) => {
 		run.env,
 		run.tools.includes("web") && run.network !== "any",
 	);
-	if (repo.refused)
-		return {
-			status: "failed",
-			reason: repo.refused,
-			costUsd: 0,
-			turns: 0,
-			tokens: { input: 0, output: 0 },
-		};
+	if (repo.refused) return failedResult(repo.refused);
 	const abort = new AbortController();
 	const timer = setTimeout(() => abort.abort(), run.timeoutMs);
 	let temp: string | undefined;
@@ -320,7 +316,7 @@ export function agentResult(
 	const { init, result, caught } = ended;
 	let reason = caught
 		? caught.aborted
-			? `stopped after ${Math.round(run.timeoutMs / 60000)} minutes (minutes_per_run)`
+			? timeReason(run)
 			: errorText(caught.error)
 		: undefined;
 	const usage = Object.values(result?.modelUsage ?? {});
@@ -330,7 +326,7 @@ export function agentResult(
 	if (!reason && result && result.subtype !== "success")
 		reason =
 			result.subtype === "error_max_budget_usd"
-				? `stopped at the cost limit of ${run.budgetUsd} USD (usd_per_run)`
+				? budgetReason(run)
 				: `${result.subtype}${result.errors.length ? `: ${result.errors.join("; ")}` : ""}`;
 	return {
 		status: failed ? "failed" : "succeeded",

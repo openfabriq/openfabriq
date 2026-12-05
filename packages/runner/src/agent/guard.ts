@@ -1,4 +1,4 @@
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, realpathSync } from "node:fs";
 import {
 	basename,
 	dirname,
@@ -34,6 +34,55 @@ export const within = (path: string, root: string) => {
 	const r = relative(root, path);
 	return r === "" || (!r.startsWith("..") && !isAbsolute(r));
 };
+
+/**
+ * The real path of a file that may not exist yet, links followed; undefined when a link on the way
+ * points nowhere: writing through it would create its target, wherever it is.
+ */
+export function canonicalPath(path: string): string | undefined {
+	let existing = resolve(path);
+	const rest: string[] = [];
+	for (;;) {
+		try {
+			lstatSync(existing);
+			break;
+		} catch {
+			if (dirname(existing) === existing) return undefined;
+			rest.unshift(basename(existing));
+			existing = dirname(existing);
+		}
+	}
+	try {
+		return join(realpathSync(existing), ...rest);
+	} catch {
+		return undefined;
+	}
+}
+
+/**
+ * The file tools' boundary, whatever the agent engine: reads inside `cwd` and `readAlso`, writes
+ * inside `cwd`, by real paths (a link in the worktree to ~/.ssh is outside), and never Claude Code's
+ * settings files. Gives the first of `paths` refused, relative ones taken from `base`.
+ */
+export function fileGuard(cwd: string, readAlso: string[] = []) {
+	const roots = [cwd, ...readAlso].map(realPath);
+	return (kind: "read" | "write", paths: string[], base = cwd) => {
+		const allowed = kind === "read" ? roots : roots.slice(0, 1);
+		return paths.find((p) => {
+			const target = canonicalPath(resolve(base, p));
+			return (
+				!target ||
+				!allowed.some((root) => within(target, root)) ||
+				(kind === "write" &&
+					// Case-insensitive: APFS and NTFS take .CLAUDE/Settings.JSON for the same file.
+					/\/\.claude\/settings[^/]*\.json$/i.test(target))
+			);
+		});
+	};
+}
+
+export const outsideReason = (path: string) =>
+	`${path}: outside the working directory, or a Claude Code settings file`;
 
 /**
  * A PreToolUse callback for WebFetch: the agent's sites only. Its permission rules let the listed
@@ -74,7 +123,7 @@ export function webInNetwork(
  * never write Claude Code's settings files. It runs whatever the Claude Code version.
  */
 export function insideOnly(cwd: string, readAlso: string[] = []): HookCallback {
-	const roots = [cwd, ...readAlso].map(realPath);
+	const refused = fileGuard(cwd, readAlso);
 	return async (input) => {
 		if (input.hook_event_name !== "PreToolUse") return {};
 		const kind = FILE_TOOLS[input.tool_name];
@@ -87,22 +136,13 @@ export function insideOnly(cwd: string, readAlso: string[] = []): HookCallback {
 			args.path,
 			input.tool_name === "Glob" ? args.pattern : undefined,
 		].filter((p): p is string => typeof p === "string");
-		const allowed = kind === "read" ? roots : roots.slice(0, 1);
-		const refused = paths.find((p) => {
-			const target = realPath(resolve(input.cwd || cwd, p));
-			return (
-				!allowed.some((root) => within(target, root)) ||
-				(kind === "write" &&
-					// Case-insensitive: APFS and NTFS take .CLAUDE/Settings.JSON for the same file.
-					/\/\.claude\/settings[^/]*\.json$/i.test(target))
-			);
-		});
-		if (refused === undefined) return {};
+		const path = refused(kind, paths, input.cwd || cwd);
+		if (path === undefined) return {};
 		return {
 			hookSpecificOutput: {
 				hookEventName: "PreToolUse",
 				permissionDecision: "deny",
-				permissionDecisionReason: `${refused}: outside the working directory, or a Claude Code settings file`,
+				permissionDecisionReason: outsideReason(path),
 			},
 		};
 	};
