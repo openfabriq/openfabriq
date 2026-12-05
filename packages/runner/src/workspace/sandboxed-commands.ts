@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import { SandboxManager } from "@anthropic-ai/sandbox-runtime";
 import { type Network, scriptOf } from "@openfabriq/core";
@@ -102,6 +103,38 @@ function sandboxReady(): Promise<string | undefined> {
 }
 
 /**
+ * In the sandbox's own process: what the network refused, from the library's violations, as a note
+ * for the end of a command's output, and the sites off the list, for the engine.
+ */
+const NETWORK_NOTE = `
+const networkNote = (violations) => {
+	const refused = new Set();
+	const local = new Set();
+	const other = new Set();
+	for (const { line } of violations) {
+		const deny = /^deny network-outbound (.+):\\d+ \\((.*)\\)$/.exec(line);
+		if (!deny) continue;
+		if (deny[2] === "host is not on the allow list") refused.add(deny[1]);
+		else if (/loopback/.test(deny[2])) local.add(deny[1]);
+		else other.add(deny[1] + " (" + deny[2] + ")");
+	}
+	const list = (sites) => [...sites].join(", ").replace(/, ([^,]*)$/, " and $1");
+	let note = "";
+	if (refused.size)
+		note +=
+			"\\nopenfabriq: the network refused " + list(refused) +
+			(refused.size > 1 ? ": they are not in network." : ": it is not in network.") +
+			"\\nAdd the sites this command needs to network, in openfabriq/factory.yaml, or in the agent's agent.md for one agent.\\n";
+	if (local.size)
+		note +=
+			"\\nopenfabriq: the network refused " + list(local) +
+			", a name that points to this machine, even listed: reach it as localhost.\\n";
+	if (other.size) note += "\\nopenfabriq: the network refused " + list(other) + ".\\n";
+	return { note, refused: [...refused] };
+};
+`;
+
+/**
  * Started by `node -e` with the library, a configuration, a command and a file: sets up a sandbox
  * with that configuration, runs the command in it, and exits with its code. Its proxy lives as long
  * as the command, and decides for that command alone. The sites its list refused go to the file,
@@ -112,6 +145,7 @@ const [lib, config, command, refusedFile] = process.argv.slice(1);
 const { SandboxManager } = await import(lib);
 const { execFileSync, spawn } = await import("node:child_process");
 const { writeFileSync } = await import("node:fs");
+${NETWORK_NOTE}
 await SandboxManager.initialize(JSON.parse(config));
 const child = spawn("sh", ["-c", await SandboxManager.wrapWithSandbox(command, "sh")], { stdio: "inherit" });
 // Stopped, it stops every process the command started: a signal to the command's shell alone leaves them running.
@@ -131,34 +165,42 @@ const stop = (signal) => {
 for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(signal, () => stop(signal));
 child.on("close", async (code) => {
 	// The sites the proxy refused, said where the agent and the person who reads the output look: the end.
-	const refused = new Set();
-	const local = new Set();
-	const other = new Set();
-	for (const { line } of SandboxManager.getSandboxViolationStore().getViolations()) {
-		const deny = /^deny network-outbound (.+):\\d+ \\((.*)\\)$/.exec(line);
-		if (!deny) continue;
-		if (deny[2] === "host is not on the allow list") refused.add(deny[1]);
-		else if (/loopback/.test(deny[2])) local.add(deny[1]);
-		else other.add(deny[1] + " (" + deny[2] + ")");
-	}
-	const list = (sites) => [...sites].join(", ").replace(/, ([^,]*)$/, " and $1");
-	if (refused.size)
-		process.stderr.write(
-			"\\nopenfabriq: the network refused " + list(refused) +
-				(refused.size > 1 ? ": they are not in network." : ": it is not in network.") +
-				"\\nAdd the sites this command needs to network, in openfabriq/factory.yaml, or in the agent's agent.md for one agent.\\n",
-		);
-	if (local.size)
-		process.stderr.write(
-			"\\nopenfabriq: the network refused " + list(local) +
-				", a name that points to this machine, even listed: reach it as localhost.\\n",
-		);
-	if (other.size)
-		process.stderr.write("\\nopenfabriq: the network refused " + list(other) + ".\\n");
-	if (refusedFile && refused.size) writeFileSync(refusedFile, JSON.stringify([...refused]));
+	const { note, refused } = networkNote(SandboxManager.getSandboxViolationStore().getViolations());
+	process.stderr.write(note);
+	if (refusedFile && refused.length) writeFileSync(refusedFile, JSON.stringify(refused));
 	await SandboxManager.reset();
 	process.exit(code ?? 1);
 });
+`;
+
+/**
+ * Started by `node -e` with the library and a configuration, for a whole agent run: sets up one
+ * sandbox and answers, a line of JSON for a line of JSON on stdin, the shell line that runs a
+ * command in it ({ command } → { line }), or the note on what the network refused since the last
+ * question ({} → { note }). Its proxy lives until stdin closes.
+ */
+const SANDBOX_HOST = `
+const [lib, config] = process.argv.slice(1);
+const { SandboxManager } = await import(lib);
+const { createInterface } = await import("node:readline");
+${NETWORK_NOTE}
+await SandboxManager.initialize(JSON.parse(config));
+const answer = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
+answer({});
+for await (const text of createInterface({ input: process.stdin })) {
+	const { id, command } = JSON.parse(text);
+	try {
+		if (command === undefined) {
+			const store = SandboxManager.getSandboxViolationStore();
+			answer({ id, note: networkNote(store.getViolations()).note });
+			store.clear();
+		} else answer({ id, line: await SandboxManager.wrapWithSandbox(command, "sh") });
+	} catch (error) {
+		answer({ id, error: String(error?.message ?? error) });
+	}
+}
+await SandboxManager.reset();
+process.exit(0);
 `;
 
 const sandboxLibrary = pathToFileURL(
@@ -340,22 +382,30 @@ export async function sandboxedMcpServer(
 	);
 }
 
+/** The shell of an agent whose engine has no sandbox of its own (Pi): see agentShell. */
+export interface AgentShell {
+	/** The command's temp folder, which it writes beside the worktree. */
+	tmp: string;
+	/** The shell line that runs `command` in the run's sandbox and records its process group. */
+	wrap(command: string): Promise<string>;
+	/** After a command: the note on what the network refused since the last one, maybe empty. */
+	settle(): Promise<string>;
+	/** Kills what the commands left running, stops the sandbox, removes the temp folder. */
+	close(): Promise<void>;
+}
+
 /**
- * The shell of an agent whose engine has no sandbox of its own (Pi): each command runs in the
- * sandbox of the engine's commands, writes in the worktree and its own temp folder only, and
- * reaches the sites of `network`. Rejects when the sandbox cannot start: that shell never runs
- * unsandboxed, the engine keeps the provider's login. Each command's line writes its process group
- * beside the temp folder, where the command cannot write: `close` kills them at the run's end, with
- * what they left running in the background.
+ * The shell of an agent whose engine has no sandbox of its own (Pi): its commands run in one sandbox
+ * for the run, set up once (the engine's commands' rules: the worktree and the temp folder written,
+ * the sites of `network` reached, the secrets unread), whose proxy lives until `close`. Rejects when
+ * the sandbox cannot start: that shell never runs unsandboxed, the engine keeps the provider's login.
+ * Each command's line writes its process group beside the temp folder, where the command cannot
+ * write: `close` kills the groups still running, with what they left in the background.
  */
 export async function agentShell(
 	cwd: string,
 	network: Network,
-): Promise<{
-	tmp: string;
-	wrap: (command: string) => string;
-	close: () => void;
-}> {
+): Promise<AgentShell> {
 	const unavailable = await sandboxReady();
 	if (unavailable)
 		throw new Error(
@@ -364,43 +414,125 @@ export async function agentShell(
 	const { tmp, sockets } = await commandTemp("agent-", cwd, true);
 	mkdirSync(settingsFolder(tmp));
 	const groups = `${tmp}.groups`;
+	const ended = new Set<number>();
+	const host = spawn(
+		process.execPath,
+		[
+			"--input-type=module",
+			"-e",
+			SANDBOX_HOST,
+			sandboxLibrary,
+			JSON.stringify(
+				commandSandbox(
+					[cwd, tmp],
+					engineSecretPaths(),
+					commandsTmp(),
+					network,
+					sockets,
+				),
+			),
+		],
+		{ stdio: ["pipe", "pipe", "inherit"] },
+	);
+	type Answer = { id?: number; line?: string; note?: string; error?: string };
+	const waiting = new Map<number, (answer: Answer) => void>();
+	let next = 0;
+	let gone: string | undefined;
+	const ready = new Promise<void>((started, failed) => {
+		createInterface({ input: host.stdout }).on("line", (text) => {
+			const answer = JSON.parse(text) as Answer;
+			if (answer.id === undefined) return started();
+			waiting.get(answer.id)?.(answer);
+			waiting.delete(answer.id);
+		});
+		host.on("exit", (code, signal) => {
+			gone = `the sandbox of the agent's shell stopped (${signal ?? code})`;
+			for (const answer of waiting.values()) answer({ error: gone });
+			waiting.clear();
+			failed(new Error(gone));
+		});
+	});
+	const ask = (question: { command?: string }) =>
+		new Promise<Answer>((answer) => {
+			if (gone) return answer({ error: gone });
+			const id = next++;
+			waiting.set(id, answer);
+			host.stdin.write(`${JSON.stringify({ id, ...question })}\n`);
+		});
+	const exited = new Promise((done) => host.on("exit", done));
+	const close = async () => {
+		killGroups(groups, ended);
+		host.stdin.end();
+		const stopped = setTimeout(() => host.kill("SIGKILL"), 5000);
+		await exited;
+		clearTimeout(stopped);
+		rmSync(tmp, { recursive: true, force: true });
+		rmSync(groups, { force: true });
+	};
+	try {
+		await ready;
+	} catch (error) {
+		await close();
+		throw error;
+	}
 	return {
 		tmp,
-		close: () => {
-			killGroups(groups);
-			rmSync(tmp, { recursive: true, force: true });
-			rmSync(groups, { force: true });
-		},
-		wrap: (command) =>
+		wrap: async (command) => {
+			const { line, error } = await ask({
+				// The sandbox gives the network through HTTPS_PROXY only, which Node's fetch ignores without NODE_USE_ENV_PROXY.
+				command: `export NODE_USE_ENV_PROXY=1 TMPDIR=${quote(tmp)} XDG_CONFIG_HOME=${quote(settingsFolder(tmp))}\n${command}`,
+			});
+			if (line === undefined)
+				throw new Error(
+					error ?? "the sandbox of the agent's shell did not answer",
+				);
 			// $$: the shell Pi starts in its own process group, whose id is its own.
-			`printf '%s\\n' $$ >> ${quote(groups)}; ${sandboxed(
-				`export TMPDIR=${quote(tmp)} XDG_CONFIG_HOME=${quote(settingsFolder(tmp))}\n${command}`,
-				[cwd, tmp],
-				network,
-				sockets,
-			)}`,
+			return `printf '%s\\n' $$ >> ${quote(groups)}; ${line}`;
+		},
+		settle: async () => {
+			endedGroups(groups, ended);
+			return (await ask({})).note ?? "";
+		},
+		close,
 	};
 }
 
-/**
- * Kills the process groups the run's commands started, read from the file each command's line
- * wrote: what a command left running, `nohup … &` included, ends with the run.
- * shortcut: a process that leaves its group (setsid) escapes it; follow it by its session once a command does.
- */
-export function killGroups(file: string): void {
+/** The process groups a run's commands recorded, as ids a kill may name: never 0, 1, a negative id (every process of the user) nor the engine's own group. */
+function recordedGroups(file: string): number[] {
 	let text = "";
 	try {
 		text = readFileSync(file, "utf8");
 	} catch {
-		return;
+		return [];
 	}
-	for (const line of new Set(text.split("\n"))) {
-		const group = Number(line);
-		// Never 0, 1 or a negative id, which name every process of the user, nor the engine's own group.
-		if (!Number.isInteger(group) || group <= 1 || group === process.pid)
-			continue;
+	return [...new Set(text.split("\n").map(Number))].filter(
+		(group) => Number.isInteger(group) && group > 1 && group !== process.pid,
+	);
+}
+
+/**
+ * Adds to `ended` the recorded groups that have no process left: their ids are free, and a later
+ * process may get one, which the end of the run must not kill.
+ * shortcut: an id freed and taken again between a command's end and this call is still killed; record each group's start time once that bites.
+ */
+export function endedGroups(file: string, ended: Set<number>): void {
+	for (const group of recordedGroups(file))
 		try {
-			process.kill(-group, "SIGKILL");
-		} catch {}
-	}
+			process.kill(-group, 0);
+		} catch {
+			ended.add(group);
+		}
+}
+
+/**
+ * Kills the process groups the run's commands started, but those already `ended`: what a command
+ * left running, `nohup … &` included, ends with the run.
+ * shortcut: a process that leaves its group (setsid) escapes it; follow it by its session once a command does.
+ */
+export function killGroups(file: string, ended: Set<number> = new Set()): void {
+	for (const group of recordedGroups(file))
+		if (!ended.has(group))
+			try {
+				process.kill(-group, "SIGKILL");
+			} catch {}
 }

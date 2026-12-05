@@ -30,7 +30,10 @@ import {
 	type ToolAnswer,
 } from "../../src/agent/port.js";
 import type { Proposal } from "../../src/agent/proposals.js";
-import { killGroups } from "../../src/workspace/sandboxed-commands.js";
+import {
+	endedGroups,
+	killGroups,
+} from "../../src/workspace/sandboxed-commands.js";
 
 const worktree = () =>
 	realpathSync(mkdtempSync(join(tmpdir(), "openfabriq-pi-test-")));
@@ -98,30 +101,74 @@ const lines = (file: string) =>
 		.map((line) => JSON.parse(line));
 
 describe("the file tools' guard", () => {
-	it("keeps reads in the worktree and the folders it adds, writes in the worktree", () => {
+	const block = (result: unknown) =>
+		(result as { block?: string } | undefined)?.block;
+
+	it("keeps reads in the worktree and the folders it adds, writes in the worktree, and gives Pi the checked file", () => {
 		const cwd = worktree();
 		const extra = worktree();
+		mkdirSync(join(cwd, "src"));
+		writeFileSync(join(cwd, "src/a.ts"), "");
+		writeFileSync(join(extra, "shot.png"), "");
 		const guard = insideWorktree(cwd, [extra]);
-		expect(guard("read", { path: "src/a.ts" })).toBeUndefined();
-		expect(guard("write", { path: join(cwd, "new/file.ts") })).toBeUndefined();
-		expect(guard("read", { path: join(extra, "shot.png") })).toBeUndefined();
-		expect(guard("write", { path: join(extra, "shot.png") })).toMatch(
+		expect(guard("read", { path: "src/a.ts", offset: 2 })).toEqual({
+			arguments: { path: join(cwd, "src/a.ts"), offset: 2 },
+		});
+		expect(guard("write", { path: "new/file.ts" })).toEqual({
+			arguments: { path: join(cwd, "new/file.ts") },
+		});
+		expect(block(guard("read", { path: join(extra, "shot.png") }))).toBe(
+			undefined,
+		);
+		expect(block(guard("write", { path: join(extra, "shot.png") }))).toMatch(
 			/outside the working directory/,
 		);
-		expect(guard("read", { path: "../elsewhere" })).toMatch(/outside/);
-		expect(guard("edit", { path: "/etc/hosts" })).toMatch(/outside/);
-		expect(guard("write", { path: ".claude/settings.json" })).toMatch(
+		expect(block(guard("read", { path: "../elsewhere" }))).toMatch(/outside/);
+		expect(block(guard("edit", { path: "/etc/hosts" }))).toMatch(/outside/);
+		expect(block(guard("write", { path: ".claude/settings.json" }))).toMatch(
 			/settings file/,
 		);
+		expect(block(guard("read", { path: "src/missing.ts" }))).toMatch(
+			/no such file/,
+		);
 		expect(guard("bash", { command: "cat /etc/hosts" })).toBeUndefined();
+	});
+
+	it("checks the file Pi would open, not the words: @, ~, file:// and odd spaces", () => {
+		const cwd = worktree();
+		const outside = worktree();
+		writeFileSync(join(outside, "secret.txt"), "");
+		const guard = insideWorktree(cwd);
+		for (const path of [
+			`@${outside}/secret.txt`,
+			`file://${outside}/secret.txt`,
+			"~/.ssh/id_ed25519",
+			"~",
+		])
+			expect([path, block(guard("read", { path }))]).toEqual([
+				path,
+				expect.stringMatching(/outside/),
+			]);
+		expect(
+			block(guard("write", { path: `file://${outside}/planted` })),
+		).toMatch(/outside/);
+		mkdirSync(join(cwd, "a b"));
+		writeFileSync(join(cwd, "a b/c.txt"), "");
+		expect(guard("read", { path: "@a\u00A0b/c.txt" })).toEqual({
+			arguments: { path: join(cwd, "a b/c.txt") },
+		});
 	});
 
 	it("follows links: one to ~/.ssh set in the worktree is refused", () => {
 		const cwd = worktree();
 		symlinkSync(join(homedir(), ".ssh"), join(cwd, "keys"));
 		const guard = insideWorktree(cwd);
-		expect(guard("read", { path: "keys/id_ed25519" })).toMatch(/outside/);
-		expect(guard("write", { path: "keys/authorized_keys" })).toMatch(/outside/);
+		expect(block(guard("read", { path: "keys/id_ed25519" }))).toMatch(
+			/outside/,
+		);
+		expect(block(guard("write", { path: "keys/authorized_keys" }))).toMatch(
+			/outside/,
+		);
 	});
 
 	it("refuses a link that points nowhere yet: writing through it would create a file outside", () => {
@@ -129,7 +176,7 @@ describe("the file tools' guard", () => {
 		const outside = worktree();
 		symlinkSync(join(outside, "not-yet"), join(cwd, "planted"));
 		expect(canonicalPath(join(cwd, "planted"))).toBeUndefined();
-		expect(insideWorktree(cwd)("write", { path: "planted" })).toMatch(
+		expect(block(insideWorktree(cwd)("write", { path: "planted" }))).toMatch(
 			/outside/,
 		);
 		expect(canonicalPath(join(cwd, "a/b/new.ts"))).toBe(
@@ -291,6 +338,21 @@ describe("a run on Pi", () => {
 });
 
 describe("the end of a run", () => {
+	it("leaves alone a group that ended before: its id may name another process by then", async () => {
+		const dir = worktree();
+		const done = spawn("true", { detached: true, stdio: "ignore" });
+		await new Promise((exit) => done.on("exit", exit));
+		const running = spawn("sleep", ["60"], { detached: true, stdio: "ignore" });
+		const file = join(dir, "groups");
+		writeFileSync(file, `${done.pid}\n${running.pid}\n`);
+		const ended = new Set<number>();
+		endedGroups(file, ended);
+		expect([...ended]).toEqual([done.pid]);
+		const exited = new Promise((exit) => running.on("exit", exit));
+		killGroups(file, ended);
+		expect(await exited).toBeNull();
+	});
+
 	it("kills the process groups its commands started, background ones included", async () => {
 		const dir = worktree();
 		const child = spawn("sh", ["-c", "sleep 60 & sleep 60"], {
@@ -324,6 +386,18 @@ describe("the engine's logins of providers", () => {
 		expect(await store.list()).toEqual([
 			{ providerId: "openai-codex", type: "oauth" },
 		]);
+		// Two runs that refresh at once: the second sees what the first wrote, never the spent login.
+		const refreshed: string[] = [];
+		await Promise.all(
+			["b", "c"].map((access) =>
+				store.modify("openai-codex", async (current) => {
+					refreshed.push((current as { access: string }).access);
+					await new Promise((wait) => setTimeout(wait, 20));
+					return { ...(current as object), access } as never;
+				}),
+			),
+		);
+		expect(refreshed).toEqual(["a", "b"]);
 		mkdirSync(join(dir, "none"));
 		expect(await fileCredentials(join(dir, "none/x.json")).list()).toEqual([]);
 	});

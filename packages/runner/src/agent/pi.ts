@@ -1,4 +1,7 @@
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
 	awaitWithContext,
 	BACKGROUND_CONTEXT,
@@ -18,6 +21,7 @@ import {
 	GenerationTask,
 	Harness,
 	hook,
+	type JsonObject,
 	MemoryStorage,
 	type ToolExecutionResult,
 	type ToolRegistration,
@@ -42,8 +46,11 @@ import {
 import { z } from "zod";
 import { errorText, writeFileAtomic } from "../files.js";
 import { piAuthPath } from "../state/secrets.js";
-import { agentShell } from "../workspace/sandboxed-commands.js";
-import { fileGuard, outsideReason } from "./guard.js";
+import {
+	type AgentShell,
+	agentShell,
+} from "../workspace/sandboxed-commands.js";
+import { canonicalPath, fileGuard, outsideReason } from "./guard.js";
 import {
 	type AgentLauncher,
 	type AgentRun,
@@ -82,22 +89,47 @@ function piRefusal(run: AgentRun): string | undefined {
 }
 
 /**
- * The file tools' guard: the Claude adapter's boundary, on Pi's tool names.
- * shortcut: a link the shell swaps in between this check and the tool's own open passes; open the file by its checked path once Pi takes one.
+ * The file a path names as Pi's file tools open it (pi-durable 1.6.0): odd spaces made plain, a
+ * leading @ dropped, ~ and file:// expanded. The guard checks this file, never the words.
+ */
+export function piPath(cwd: string, path: string): string {
+	let p = path.replace(/[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g, " ");
+	if (p.startsWith("@")) p = p.slice(1);
+	if (p === "~") p = homedir();
+	else if (p.startsWith("~/")) p = join(homedir(), p.slice(2));
+	else if (p.startsWith("file://"))
+		try {
+			p = fileURLToPath(p);
+		} catch {}
+	return resolve(cwd, p);
+}
+
+/**
+ * The file tools' guard: the Claude adapter's boundary, on Pi's tool names. A call it lets through
+ * gets the checked file's real path in place of its own, so Pi opens what was checked; a file to
+ * read must exist, or Pi would try look-alike names (curly quotes, decomposed accents) unchecked.
+ * shortcut: a link the shell swaps in between this check and the tool's own open passes; open the file by a descriptor once Pi takes one.
  */
 export function insideWorktree(
 	cwd: string,
 	readAlso: string[] = [],
-): (name: string, args: unknown) => string | undefined {
+): (
+	name: string,
+	args: unknown,
+) => { block: string } | { arguments: JsonObject } | undefined {
 	const refused = fileGuard(cwd, readAlso);
 	return (name, args) => {
 		const tool = FILE_TOOLS[name];
 		if (!tool) return undefined;
-		const path = (args as { path?: unknown } | undefined)?.path;
-		if (typeof path !== "string") return "a file tool needs a path";
-		return refused(tool.kind, [path]) === undefined
-			? undefined
-			: outsideReason(path);
+		const given = (args ?? {}) as JsonObject;
+		const path = given.path;
+		if (typeof path !== "string") return { block: "a file tool needs a path" };
+		const target = piPath(cwd, path);
+		if (refused(tool.kind, [target]) !== undefined)
+			return { block: outsideReason(path) };
+		if (tool.kind === "read" && !existsSync(target))
+			return { block: `${path}: no such file` };
+		return { arguments: { ...given, path: canonicalPath(target) ?? target } };
 	};
 }
 
@@ -128,6 +160,10 @@ function piTools(tools: EngineTool[]): ToolRegistration[] {
 	});
 }
 
+// One change of the logins at a time, for every run of the engine: two runs that refreshed the same
+// login at once would both spend its refresh token, which the provider replaces at the first use.
+let loginChanges: Promise<unknown> = Promise.resolve();
+
 /**
  * The logins of providers that use one, such as a ChatGPT plan, in the engine's own file: Pi reads
  * and refreshes them, the agent's shell never sees the file. Never Anthropic's: Pi's Claude login
@@ -152,17 +188,21 @@ export function fileCredentials(file: string): CredentialStore {
 					providerId,
 					type: credential.type,
 				})),
-		modify: async (providerId, change) => {
-			if (!usable(providerId)) return undefined;
-			const logins = all();
-			const next = await change(logins[providerId]);
-			if (next)
-				writeFileAtomic(
-					file,
-					`${JSON.stringify({ ...logins, [providerId]: next }, null, 2)}\n`,
-					0o600,
-				);
-			return next ?? logins[providerId];
+		modify: (providerId, change) => {
+			const changed = loginChanges.then(async () => {
+				if (!usable(providerId)) return undefined;
+				const logins = all();
+				const next = await change(logins[providerId]);
+				if (next)
+					writeFileAtomic(
+						file,
+						`${JSON.stringify({ ...logins, [providerId]: next }, null, 2)}\n`,
+						0o600,
+					);
+				return next ?? logins[providerId];
+			});
+			loginChanges = changed.catch(() => {});
+			return changed;
 		},
 		delete: async () => {},
 	};
@@ -186,7 +226,7 @@ export function piLauncher(deps: { models: () => Models }): AgentLauncher {
 		const tokens = { input: 0, output: 0 };
 		let servedModel: string | undefined;
 		let stopped: string | undefined;
-		let shell: Awaited<ReturnType<typeof agentShell>> | undefined;
+		let shell: AgentShell | undefined;
 		let harness: Harness | undefined;
 		let timer: NodeJS.Timeout | undefined;
 		const totals = () => ({ costUsd, turns, tokens });
@@ -197,13 +237,13 @@ export function piLauncher(deps: { models: () => Models }): AgentLauncher {
 			if (run.tools.includes("shell"))
 				shell = await agentShell(run.cwd, run.network);
 			const guard = insideWorktree(run.cwd, shell ? [shell.tmp] : []);
-			const coding = codingTools(run.tools, (execution) => {
+			const coding = codingTools(run.tools, async (execution) => {
 				if (!shell)
 					throw new Error("the shell is not one of this agent's tools");
 				// Nothing of the engine's environment: the agent's own, credential-free.
 				execution.inheritEnv = false;
 				execution.env = { ...run.env };
-				execution.command = shell.wrap(execution.command);
+				execution.command = await shell.wrap(execution.command);
 			});
 			let stop: (why: string) => void = () => {};
 			const engine = defineExtension({
@@ -212,13 +252,25 @@ export function piLauncher(deps: { models: () => Models }): AgentLauncher {
 				hooks: [
 					hook(ToolTask, {
 						beforeTool: (call) => {
-							const block = guard(call.name, call.arguments);
-							if (block) return { block };
+							const checked = guard(call.name, call.arguments);
+							if (checked && "block" in checked) return checked;
 							run.onStep?.(describeTool(shownName(call.name), call.arguments));
-							return undefined;
+							return checked;
 						},
-						afterTool: (call, result) => {
+						afterTool: async (call, ran) => {
 							run.stop?.afterTool();
+							// What the network refused, at the end of the command's output, where the agent reads it.
+							const note =
+								call.name === "bash" && shell ? await shell.settle() : "";
+							const result = note
+								? {
+										...ran,
+										output: [
+											...(ran.output ?? []),
+											{ type: "text" as const, text: note },
+										],
+									}
+								: ran;
 							transcript({
 								type: "user",
 								message: {
@@ -239,7 +291,7 @@ export function piLauncher(deps: { models: () => Models }): AgentLauncher {
 									],
 								},
 							});
-							return undefined;
+							return note ? result : undefined;
 						},
 					}),
 					hook(GenerationTask, {
@@ -323,7 +375,7 @@ export function piLauncher(deps: { models: () => Models }): AgentLauncher {
 			clearTimeout(timer);
 			await harness?.close(context).catch(() => {});
 			await files.cleanup(context);
-			shell?.close();
+			await shell?.close();
 		}
 	};
 }

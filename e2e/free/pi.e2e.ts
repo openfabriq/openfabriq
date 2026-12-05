@@ -71,6 +71,8 @@ Do the work.
 					`test -r ${join(home, "secrets.json")} && echo secrets-readable || echo secrets-closed`,
 					'echo "key=$OPENAI_API_KEY"',
 					"echo made > made.txt",
+					`echo x > ${join(home, "planted")} 2>/dev/null && echo planted || echo write-refused`,
+					"curl -sS --max-time 10 https://off-the-list.invalid >/dev/null 2>&1 || true",
 					// Out of the worktree, where the engine's sweep of the worktree's processes does not look.
 					`(cd "$TMPDIR" && nohup node -e "setTimeout(() => {}, 120000)" ${MARKER} >/dev/null 2>&1 &)`,
 				].join("; "),
@@ -128,6 +130,11 @@ Do the work.
 	expect(shellSaw).toContain("secrets-closed");
 	expect(shellSaw).toContain("key=\\n");
 	expect(shellSaw).not.toContain("sk-e2e");
+	// One sandbox for the run: it writes only in the worktree, and says what its network refused.
+	expect(shellSaw).toContain("write-refused");
+	expect(shellSaw).toContain(
+		"openfabriq: the network refused off-the-list.invalid: it is not in network.",
+	);
 	// The command's background child started, and ended with the run.
 	expect(left()).toEqual([]);
 	expect(seenRunning).toBe(true);
