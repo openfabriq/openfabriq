@@ -1,6 +1,6 @@
 import { readFileSync, rmSync } from "node:fs";
 import {
-	claudeAgent,
+	agentLauncher,
 	claudeKeyPath,
 	claudeLogin,
 	closeHome,
@@ -102,7 +102,7 @@ async function start(options: {
 	const awake = keepAwake();
 	engine = startEngine({
 		github: gh,
-		launch: claudeAgent,
+		launch: agentLauncher(),
 		workspace,
 		identity,
 		log,

@@ -1,6 +1,8 @@
 export * from "./agent/claude.js";
 export { claudeLogin, credentialFreeEnv } from "./agent/env.js";
 export { insideOnly } from "./agent/guard.js";
+export { agentLauncher } from "./agent/launcher.js";
+export { piLauncher } from "./agent/pi.js";
 export * from "./agent/port.js";
 export type { Finding, Proposal } from "./agent/proposals.js";
 export { repoSettings } from "./agent/repo-settings.js";
