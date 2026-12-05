@@ -46,7 +46,7 @@ export {
 } from "./factory/learning.js";
 export { loadFactory } from "./factory/load.js";
 export { MODEL_CATALOG } from "./factory/model-catalog.js";
-export { modelProvider, outsideClaudeCode } from "./factory/models.js";
+export { modelProvider, namesProvider } from "./factory/models.js";
 export { machineNeeds } from "./factory/needs.js";
 export {
 	agentNetwork,

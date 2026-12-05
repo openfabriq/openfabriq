@@ -24,7 +24,7 @@ import { readLearning } from "./learning.js";
 import {
 	factoryModelProblems,
 	modelProblem,
-	outsideClaudeCodeProblems,
+	providerModelProblems,
 } from "./models.js";
 import {
 	AgentShape,
@@ -113,9 +113,10 @@ export function loadFactory(files: FactoryFiles): {
 		errors.push(
 			...inFile(
 				path,
-				outsideClaudeCodeProblems(agent.model ?? fields.model ?? "sonnet", {
+				providerModelProblems(agent.model ?? fields.model ?? "sonnet", {
 					skills: skillsOf(agents[name], layout),
 					mcp: agent.mcp !== undefined,
+					web: agent.tools.includes("web"),
 				}),
 			),
 		);
