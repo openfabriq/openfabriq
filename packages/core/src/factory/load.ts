@@ -22,6 +22,11 @@ import {
 import { importedSkillsProblems } from "./imported.js";
 import { readLearning } from "./learning.js";
 import {
+	factoryModelProblems,
+	modelProblem,
+	outsideClaudeCodeProblems,
+} from "./models.js";
+import {
 	AgentShape,
 	AutomationShape,
 	FactoryShape,
@@ -89,6 +94,13 @@ export function loadFactory(files: FactoryFiles): {
 		...inFile("factory.yaml", learningProblems),
 		...reservedNameClashes(layout, WIKI),
 		...reservedNameClashes(layout, LEARNING),
+		...inFile(
+			"factory.yaml",
+			factoryModelProblems(fields.model ?? "sonnet", {
+				wiki: wiki !== undefined,
+				learning: learning !== undefined,
+			}),
+		),
 	);
 
 	const agentFiles = [...layout.agentFiles].sort();
@@ -96,7 +108,17 @@ export function loadFactory(files: FactoryFiles): {
 	for (const [name, path] of agentFiles) {
 		const { agent, problems } = readAgent(name, files[path], fields, layout);
 		errors.push(...inFile(path, problems));
-		if (agent) agents[name] = withArea(agent, path, layout);
+		if (!agent) continue;
+		agents[name] = withArea(agent, path, layout);
+		errors.push(
+			...inFile(
+				path,
+				outsideClaudeCodeProblems(agent.model ?? fields.model ?? "sonnet", {
+					skills: skillsOf(agents[name], layout),
+					mcp: agent.mcp !== undefined,
+				}),
+			),
+		);
 	}
 	const automations: Record<string, Automation> = {};
 	for (const [name, path] of [...layout.automationFiles].sort()) {
@@ -156,6 +178,17 @@ export function loadFactory(files: FactoryFiles): {
 			? toFactory(fields, { wiki, learning, layout, agents, automations })
 			: undefined;
 	return factory ? { factory, problems } : { problems };
+}
+
+/** The skills an agent's runs get: the shared ones, its area's and its own. */
+function skillsOf(agent: Agent, layout: Layout): string[] {
+	return [
+		...[...layout.skillFolders.keys()]
+			.filter((folder) => folder.startsWith("skills/"))
+			.map((folder) => folder.slice("skills/".length)),
+		...(agent.area ? (layout.areaSkills.get(agent.area) ?? []) : []),
+		...agent.skills,
+	];
 }
 
 /** An agent or automation with the area its file is in. */
@@ -225,7 +258,10 @@ function readAgent(
 	if (!header) return { problems };
 	const { fields, body } = header;
 	const { tools, problems: toolProblems } = parseTools(fields.tools);
+	const model =
+		fields.model === undefined ? undefined : modelProblem(fields.model);
 	problems.push(
+		...(model ? [model] : []),
 		...toolProblems,
 		...agentProblems(
 			{ tools, mcp: fields.mcp, network: fields.network, body },

@@ -1,0 +1,4 @@
+name: A factory with a model outside Claude Code
+repository: acme/app
+maintainers: [alice]
+model: sonnet

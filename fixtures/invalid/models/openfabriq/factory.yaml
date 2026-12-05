@@ -1,0 +1,9 @@
+name: Models the engine cannot run
+repository: acme/app
+maintainers: [alice]
+model: openai-codex/gpt-6-luna
+mcp:
+  linear:
+    url: https://mcp.linear.app/mcp
+    secret: TRACKER_TOKEN
+wiki: true

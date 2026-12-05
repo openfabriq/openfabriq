@@ -11,7 +11,8 @@
 			"**",
 			"!**/*.md",
 			"!**/worker-configuration.d.ts",
-			"!packages/docs/public/studio-demo"
+			"!packages/docs/public/studio-demo",
+			"!packages/core/src/factory/model-catalog.ts"
 		]
 	},
 	"formatter": {
