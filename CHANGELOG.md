@@ -1,5 +1,3 @@
-# Changelog
-
 All notable changes to openfabriq are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
@@ -93,7 +91,7 @@ The first public release, 0.1.0, built from November 1 to 7, 2026: a factory des
 
 - **The `openfabriq/` format**: agents, automations (`when`, `agent`, `can`), limits and the factory's settings in readable Markdown and YAML files, validated with clear messages.
 - **The CLI**: `init`, `validate`, `doctor`, `plan`, `apply`, `start`, `status`, `run`, `mcp`, `connect`, `secret` and `update`. `plan` shows what will change, `apply` applies it, and `start` shows the plan and applies it once you type yes.
-- **AI onboarding**: `openfabriq init` opens a Claude Code session that reads the repository, asks a few questions and writes the factory; `init --example <name>` copies one of the templates in [`examples/`](examples).
+- **AI onboarding**: `openfabriq init` opens a Claude Code session that reads the repository, asks a few questions and writes the factory; `init --example <name>` copies one of the templates in [`examples/`](https://github.com/openfabriq/openfabriq/tree/main/examples).
 - **The local engine**: watches GitHub through `gh`, runs agents with the user's Claude Code in a worktree, and applies only the outputs `can` allows (pull requests, comments, labels, issues, closing an issue or a pull request, merging a pull request under the factory's conditions). Pull requests that fall into conflict can be resolved by an agent. A persistent queue, `setup` commands, ignored paths, and reliable schedules with a time zone and catch-up after sleep.
 - **The harness**: named `commands` for agents, `checks` run by the engine before it applies code, the factory's own `scripts/`, environment variables and secrets kept on the engine's machine.
 - **The internal review**: `reviewed_by` on an automation names an agent that reviews the change before the pull request exists. Its verdict (`approved`, `needs_changes`, `needs_human`) goes back to the implementer at most `review_rounds` times; the pull request reaches people with one line on the review and the labels `ready-to-merge` and `risk:low`, `risk:medium` or `risk:high`, or with `needs-human` and only the findings still open. The rounds are on the run's page in the studio, and the `02-sdlc` template reviews this way instead of on GitHub.
@@ -105,4 +103,4 @@ The first public release, 0.1.0, built from November 1 to 7, 2026: a factory des
 - **A GitHub App of your team** instead of a token (trial): `openfabriq connect github` creates it from a manifest, and the engine works as it with a token per repository, renewed by itself, that reads the CI's checks; no bot account to create.
 - **Sign-in with GitHub** to the studio and to the connector on a server: whoever can write to a repository of the factory enters with their own GitHub account, through the team's GitHub App, and is out within the hour once removed. Failed sign-ins count per address, so a stranger on the public domain can no longer lock the team out.
 - **Distribution**: an npm package and a Homebrew formula.
-- **Documentation**: a static site in [`packages/docs`](packages/docs).
+- **Documentation**: a static site in [`packages/docs`](https://github.com/openfabriq/openfabriq/tree/main/packages/docs).
