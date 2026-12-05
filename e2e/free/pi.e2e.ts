@@ -6,7 +6,8 @@ import {
 	fauxProvider,
 	fauxToolCall,
 } from "@earendil-works/pi-ai/providers/faux";
-import { agentLauncher, piLauncher, requestRun } from "@openfabriq/runner";
+import { agentLauncher, requestRun } from "@openfabriq/runner";
+import { piLauncher } from "@openfabriq/runner/pi";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { settled, testEngine } from "../support/engine.js";
 import { fakeGitHub } from "../support/github.js";

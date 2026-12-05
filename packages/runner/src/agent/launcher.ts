@@ -1,7 +1,10 @@
 import { namesProvider } from "@openfabriq/core";
 import { claudeAgent } from "./claude.js";
-import { piAgent } from "./pi.js";
 import type { AgentLauncher } from "./port.js";
+
+// Pi and its providers load with the first run that needs them, not with every command of the CLI.
+const piAgent: AgentLauncher = async (run) =>
+	(await import("./pi.js")).piAgent(run);
 
 /**
  * The engine's launcher: the agent engine its model names. A model written alone (sonnet) runs on

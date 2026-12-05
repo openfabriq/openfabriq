@@ -16,6 +16,7 @@ export default defineConfig({
 	},
 	resolve: {
 		alias: {
+			"@openfabriq/runner/pi": `${root}packages/runner/src/agent/pi.ts`,
 			"@openfabriq/runner": `${root}packages/runner/src/index.ts`,
 			"@openfabriq/core": `${root}packages/core/src/index.ts`,
 		},

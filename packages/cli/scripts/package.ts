@@ -33,7 +33,9 @@ const dependencies = Object.fromEntries(
 rmSync(OUT, { recursive: true, force: true });
 await build({
 	entryPoints: [join(ROOT, "packages/cli/dist/index.js")],
-	outfile: join(STAGE, "dist/index.js"),
+	outdir: join(STAGE, "dist"),
+	// What the engine imports when it needs it (Pi and its providers) stays out of every command's start.
+	splitting: true,
 	bundle: true,
 	platform: "node",
 	format: "esm",
