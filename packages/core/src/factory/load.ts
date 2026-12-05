@@ -259,9 +259,9 @@ function readAgent(
 	if (!header) return { problems };
 	const { fields, body } = header;
 	const { tools, problems: toolProblems } = parseTools(fields.tools);
-	const modelProblems = fields.model ? [modelProblem(fields.model)] : [];
+	const modelError = fields.model && modelProblem(fields.model);
 	problems.push(
-		...modelProblems.filter((p) => p !== undefined),
+		...(modelError ? [modelError] : []),
 		...toolProblems,
 		...agentProblems(
 			{ tools, mcp: fields.mcp, network: fields.network, body },

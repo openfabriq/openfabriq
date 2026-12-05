@@ -15,7 +15,7 @@ Before any task, read `CONTRIBUTING.md` and the documentation site's pages about
 - pnpm workspaces
 - Biome (lint and format), Vitest
 - Zod for the format schemas
-- Claude Agent SDK to run agents, driving the user's installed Claude Code
+- Claude Agent SDK to run agents, driving the user's installed Claude Code; Pi Durable (`@earendil-works/pi-durable`) runs the agents whose `model` names a provider, inside the engine
 - No CLI framework: Node's `parseArgs` and `util.styleText`, with `@clack/prompts` for the prompts, styled only in a terminal; the studio is a Vite + React + Tailwind app, with assistant-ui for conversations and React Flow for the workflow graph, and its logic stays in tested pure functions on the Node side
 
 ## Structure

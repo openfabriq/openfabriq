@@ -6,6 +6,9 @@ import { MODEL_CATALOG } from "./model-catalog.js";
 
 const CLAUDE_CODE = "claude-code";
 
+/** The most models of a provider an error lists in full. */
+const LISTED_IN_FULL = 12;
+
 /** The model of an agent and of factory.yaml that set none: Claude Code's. */
 export const DEFAULT_MODEL = "sonnet";
 
@@ -38,10 +41,13 @@ export function modelProblem(model: string): string | undefined {
 			Object.keys(MODEL_CATALOG),
 		);
 	if (ids.includes(id)) return undefined;
-	const sentence = `model: ${provider} has no model "${id}".`;
-	const text = suggested(sentence, id, ids);
-	// A long catalog listed in full would drown the sentence: only a close name is worth it.
-	return ids.length > 12 && !text.includes("Did you mean") ? sentence : text;
+	// A long catalog listed in full would drown the sentence: only a close name is worth it then.
+	return suggested(
+		`model: ${provider} has no model "${id}".`,
+		id,
+		ids,
+		ids.length <= LISTED_IN_FULL,
+	);
 }
 
 /**

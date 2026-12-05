@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import {
 	mkdirSync,
 	mkdtempSync,
@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createModels } from "@earendil-works/pi-ai/models";
 import {
 	type FauxResponseStep,
@@ -16,21 +17,20 @@ import {
 	fauxProvider,
 	fauxToolCall,
 } from "@earendil-works/pi-ai/providers/faux";
+import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { canonicalPath } from "../../src/agent/guard.js";
-import {
-	fileCredentials,
-	insideWorktree,
-	piLauncher,
-} from "../../src/agent/pi.js";
+import { insideWorktree, piLauncher, piPath } from "../../src/agent/pi.js";
 import {
 	type AgentRun,
 	engineTool,
 	type ToolAnswer,
 } from "../../src/agent/port.js";
 import type { Proposal } from "../../src/agent/proposals.js";
+import { fileCredentials } from "../../src/state/pi-logins.js";
 import {
+	agentShellSandbox,
 	endedGroups,
 	killGroups,
 } from "../../src/workspace/sandboxed-commands.js";
@@ -157,6 +157,25 @@ describe("the file tools' guard", () => {
 		expect(guard("read", { path: "@a\u00A0b/c.txt" })).toEqual({
 			arguments: { path: join(cwd, "a b/c.txt") },
 		});
+	});
+
+	it("resolves a path as Pi's own environment does, so an update of Pi that changes it fails here", async () => {
+		const cwd = worktree();
+		const env = new NodeExecutionEnv({ cwd });
+		for (const path of [
+			"a/b.txt",
+			"../c",
+			"/etc/hosts",
+			"~",
+			"~/x",
+			`file://${cwd}/y`,
+		]) {
+			const opened = await env.absolutePath(path, BACKGROUND_CONTEXT);
+			expect([path, piPath(cwd, path)]).toEqual([
+				path,
+				opened.ok ? opened.value : undefined,
+			]);
+		}
 	});
 
 	it("follows links: one to ~/.ssh set in the worktree is refused", () => {
@@ -334,6 +353,40 @@ describe("a run on Pi", () => {
 		const result = await launch(run);
 		expect(result.status).toBe("failed");
 		expect(result.reason).toBeTruthy();
+	});
+});
+
+describe("the agent's shell", () => {
+	it("writes the .git its worktree shares, for git add and commit, but not the clone's refs, config and hooks", () => {
+		const root = worktree();
+		const clone = join(root, "clone");
+		const git = (cwd: string, ...args: string[]) =>
+			execFileSync("git", args, { cwd, stdio: "ignore" });
+		mkdirSync(clone);
+		git(clone, "init", "-q");
+		git(
+			clone,
+			"-c",
+			"user.email=a@b",
+			"-c",
+			"user.name=a",
+			"commit",
+			"-q",
+			"--allow-empty",
+			"-m",
+			"init",
+		);
+		git(clone, "worktree", "add", "-q", join(root, "run"), "-b", "work");
+		const { filesystem } = agentShellSandbox(
+			join(root, "run"),
+			join(root, "tmp"),
+			[],
+		);
+		const common = join(clone, ".git");
+		expect(filesystem.allowWrite).toContain(common);
+		expect(filesystem.denyWrite).toEqual(
+			expect.arrayContaining([join(common, "config"), join(common, "hooks")]),
+		);
 	});
 });
 

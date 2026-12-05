@@ -40,23 +40,38 @@ function distance(a: string, b: string): number {
 	return previous[b.length] ?? 0;
 }
 
-/** `Did you mean "issue.labeled"?`, the full list when nothing is close, or nothing when there is nothing to choose from. */
-function suggestion(word: string, options: readonly string[]): string {
-	if (options.length === 0) return "";
+/** The option close enough to `word` to be what was meant, if any. */
+function closest(word: string, options: readonly string[]): string | undefined {
 	const best = options
 		.map((option) => ({ option, d: distance(word, option) }))
 		.sort((x, y) => x.d - y.d)[0];
-	if (best && best.d <= Math.max(1, Math.floor(word.length / 3)))
-		return `Did you mean "${best.option}"?`;
-	return `Use one of: ${options.join(", ")}`;
+	return best && best.d <= Math.max(1, Math.floor(word.length / 3))
+		? best.option
+		: undefined;
 }
 
-/** A sentence, then the suggestion for a word when there is one. */
+/**
+ * `Did you mean "issue.labeled"?`, else the full list (when `listAll`), or nothing when there is
+ * nothing to choose from.
+ */
+function suggestion(
+	word: string,
+	options: readonly string[],
+	listAll: boolean,
+): string {
+	if (options.length === 0) return "";
+	const near = closest(word, options);
+	if (near) return `Did you mean "${near}"?`;
+	return listAll ? `Use one of: ${options.join(", ")}` : "";
+}
+
+/** A sentence, then the suggestion for a word when there is one; a long list is left out with `listAll: false`. */
 export const suggested = (
 	sentence: string,
 	word: string,
 	options: readonly string[],
-) => [sentence, suggestion(word, options)].filter(Boolean).join(" ");
+	listAll = true,
+) => [sentence, suggestion(word, options, listAll)].filter(Boolean).join(" ");
 
 /** `unknown event "issue.label" in when. Did you mean "issue.labeled"?` */
 export const unknownWord = (
