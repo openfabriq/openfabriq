@@ -6,14 +6,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
-import { SandboxManager } from "@anthropic-ai/sandbox-runtime";
+import {
+	SandboxManager,
+	type SandboxRuntimeConfig,
+} from "@anthropic-ai/sandbox-runtime";
 import { type Network, scriptOf } from "@openfabriq/core";
 import {
 	commandSandbox,
+	gitCommonDir,
 	machineSockets,
+	otherSessions,
 	otherWorktrees,
 	runTemp,
 	settingsFolder,
+	sharedRefs,
 } from "../agent/sandbox.js";
 import { errorText } from "../files.js";
 import { ensureFactorySecretsDir } from "../state/factory-secrets.js";
@@ -422,15 +428,7 @@ export async function agentShell(
 			"-e",
 			SANDBOX_HOST,
 			sandboxLibrary,
-			JSON.stringify(
-				commandSandbox(
-					[cwd, tmp],
-					engineSecretPaths(),
-					commandsTmp(),
-					network,
-					sockets,
-				),
-			),
+			JSON.stringify(agentShellSandbox(cwd, tmp, network, sockets)),
 		],
 		{ stdio: ["pipe", "pipe", "inherit"] },
 	);
@@ -495,6 +493,31 @@ export async function agentShell(
 		},
 		close,
 	};
+}
+
+/**
+ * The engine's commands' sandbox, with what an agent's shell is held to besides, as under Claude
+ * Code: it writes the clone's .git the worktree shares (git add, commit), but not the refs, config
+ * and hooks the other runs and the engine share, and it never reads the other Claude Code sessions'
+ * folders.
+ */
+export function agentShellSandbox(
+	cwd: string,
+	tmp: string,
+	network: Network,
+	sockets?: string[],
+): SandboxRuntimeConfig {
+	const common = gitCommonDir(cwd);
+	const config = commandSandbox(
+		[cwd, tmp, ...(common ? [common] : [])],
+		engineSecretPaths(),
+		commandsTmp(),
+		network,
+		sockets,
+	);
+	config.filesystem.denyRead.push(...otherSessions(cwd));
+	config.filesystem.denyWrite.push(...sharedRefs(cwd));
+	return config;
 }
 
 /** The process groups a run's commands recorded, as ids a kill may name: never 0, 1, a negative id (every process of the user) nor the engine's own group. */

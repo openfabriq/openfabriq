@@ -287,28 +287,35 @@ export function machineSockets(
 	];
 }
 
-/**
- * What of the clone a run's worktree shares with the other runs, read from the worktree's .git
- * file the engine just wrote: Claude Code lets the shell write that .git. Another run's agent would
- * move origin's branches in its refs, and its config runs commands in the engine's own git
- * (`remote.origin.uploadpack` on a fetch, a filter on a status), while that agent still works.
- */
-export function sharedRefs(cwd: string): string[] {
+/** The clone's .git folder a run's worktree shares, read from the worktree's .git file; undefined outside a linked worktree. */
+export function gitCommonDir(cwd: string): string | undefined {
 	let gitdir: string | undefined;
 	try {
 		gitdir = readFileSync(join(cwd, ".git"), "utf8").match(
 			/^gitdir: (.+)$/m,
 		)?.[1];
 	} catch {
-		return [];
+		return undefined;
 	}
-	if (!gitdir) return [];
-	const common = resolve(gitdir.trim(), "..", "..");
+	return gitdir ? resolve(gitdir.trim(), "..", "..") : undefined;
+}
+
+/**
+ * What of the clone a run's worktree shares with the other runs, read from the worktree's .git
+ * file the engine just wrote: Claude Code lets the shell write that .git. Another run's agent would
+ * move origin's branches in its refs, and its config and hooks run commands in the engine's own git
+ * (`remote.origin.uploadpack` on a fetch, a filter on a status, a hook on a checkout), while that
+ * agent still works.
+ */
+export function sharedRefs(cwd: string): string[] {
+	const common = gitCommonDir(cwd);
+	if (!common) return [];
 	// Only what exists: on Linux the sandbox mounts something on each denied path.
 	return [
 		join(common, "refs/remotes"),
 		join(common, "packed-refs"),
 		join(common, "config"),
+		join(common, "hooks"),
 	].filter((p) => existsSync(p));
 }
 

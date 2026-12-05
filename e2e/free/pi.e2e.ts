@@ -72,6 +72,8 @@ Do the work.
 					`test -r ${join(home, "secrets.json")} && echo secrets-readable || echo secrets-closed`,
 					'echo "key=$OPENAI_API_KEY"',
 					"echo made > made.txt",
+					"git add made.txt && git -c user.email=e2e@example.com -c user.name=e2e commit -qm made && echo committed",
+					'echo "#!/bin/sh" > "$(git rev-parse --git-common-dir)/hooks/post-checkout" 2>/dev/null && echo hook-planted || echo hook-refused',
 					`echo x > ${join(home, "planted")} 2>/dev/null && echo planted || echo write-refused`,
 					"curl -sS --max-time 10 https://off-the-list.invalid >/dev/null 2>&1 || true",
 					// Out of the worktree, where the engine's sweep of the worktree's processes does not look.
@@ -133,6 +135,8 @@ Do the work.
 	expect(shellSaw).not.toContain("sk-e2e");
 	// One sandbox for the run: it writes only in the worktree, and says what its network refused.
 	expect(shellSaw).toContain("write-refused");
+	expect(shellSaw).toContain("committed");
+	expect(shellSaw).toContain("hook-refused");
 	expect(shellSaw).toContain(
 		"openfabriq: the network refused off-the-list.invalid: it is not in network.",
 	);
