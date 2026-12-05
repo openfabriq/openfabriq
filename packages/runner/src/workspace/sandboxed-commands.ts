@@ -339,3 +339,37 @@ export async function sandboxedMcpServer(
 		sockets,
 	);
 }
+
+/**
+ * The shell of an agent whose engine has no sandbox of its own (Pi): each command runs in the
+ * sandbox of the engine's commands, writes in the worktree and its own temp folder only, and
+ * reaches the sites of `network`. Rejects when the sandbox cannot start: that shell never runs
+ * unsandboxed, the engine keeps the provider's login. `groups` is where each command's line writes
+ * its process group, beside the temp folder where the command cannot write: the engine kills them
+ * at the run's end, with what they left running in the background.
+ */
+export async function agentShell(
+	cwd: string,
+	network: Network,
+): Promise<{ tmp: string; groups: string; wrap: (command: string) => string }> {
+	const unavailable = await sandboxReady();
+	if (unavailable)
+		throw new Error(
+			`the sandbox of the agent's shell cannot start: ${unavailable}`,
+		);
+	const { tmp, sockets } = await commandTemp("agent-", cwd, true);
+	mkdirSync(settingsFolder(tmp));
+	const groups = `${tmp}.groups`;
+	return {
+		tmp,
+		groups,
+		wrap: (command) =>
+			// $$: the shell Pi starts in its own process group, whose id is its own.
+			`printf '%s\\n' $$ >> ${quote(groups)}; ${sandboxed(
+				`export TMPDIR=${quote(tmp)} XDG_CONFIG_HOME=${quote(settingsFolder(tmp))}\n${command}`,
+				[cwd, tmp],
+				network,
+				sockets,
+			)}`,
+	};
+}

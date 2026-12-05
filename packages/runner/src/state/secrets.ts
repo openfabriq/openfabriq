@@ -34,9 +34,13 @@ const ENV: [keyof Secrets, string, string][] = [
 
 export const secretsPath = () => join(home(), "secrets.json");
 
+/** The logins of the providers Pi reaches that use one, such as a ChatGPT plan: Pi reads them. */
+export const piAuthPath = () => join(home(), "pi-auth.json");
+
 /** What no command or agent shell of a run reads: the engine's tokens, the chat's, and every project's secret values. */
 export const engineSecretPaths = () => [
 	secretsPath(),
+	piAuthPath(),
 	studioTokenPath(),
 	factorySecretsDir(),
 ];
