@@ -116,10 +116,13 @@ async function converse(
 	const chat = (stop: (why: string) => void) =>
 		defineExtension({
 			name: "openfabriq",
-			tools: piTools([
-				...tools,
-				...codeSearchTools((args) => cloneGit(repo, args)),
-			]),
+			tools: [
+				createReadTool(),
+				...piTools([
+					...tools,
+					...codeSearchTools((args) => cloneGit(repo, args)),
+				]),
+			] as ToolRegistration[],
 			hooks: [
 				hook(ToolTask, {
 					beforeTool: (call) => {
@@ -174,14 +177,10 @@ async function converse(
 				join(dir, "chats", sessionId),
 				context,
 			),
-			extensions: (stop) => [
-				defineExtension({
-					name: "reading",
-					tools: [createReadTool()] as ToolRegistration[],
-				}),
-				chat(stop),
-			],
+			extensions: (stop) => [chat(stop)],
 		});
+		// The abort that came while Pi opened found nothing to stop.
+		if (left.aborted) pi.stop("left");
 		const watch = await pi.root.watch(context);
 		watch.start(async (call) => {
 			if (call.kind !== "value") return;

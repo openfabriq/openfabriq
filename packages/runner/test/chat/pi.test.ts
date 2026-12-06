@@ -59,6 +59,7 @@ async function turn(
 	message: string,
 	models: ReturnType<typeof faux>,
 	sessionId?: string,
+	signal?: AbortSignal,
 ) {
 	const out: ChatEvent[] = [];
 	for await (const e of chatTurn(
@@ -67,6 +68,7 @@ async function turn(
 			message,
 			model: MODEL,
 			...(sessionId ? { sessionId } : {}),
+			...(signal ? { signal } : {}),
 		},
 		undefined,
 		[],
@@ -173,6 +175,24 @@ it("streams the text as the provider sends it, each part once", async () => {
 		.map((e) => (e as { delta: string }).delta);
 	expect(parts.length).toBeGreaterThan(1);
 	expect(parts.join("")).toBe(answer);
+});
+
+it("asks nothing of the provider for a person who left before Pi opened", async () => {
+	let asked = false;
+	const events = await turn(
+		"Hi",
+		faux([
+			() => {
+				asked = true;
+				return fauxAssistantMessage("Nobody reads this.");
+			},
+		]),
+		undefined,
+		AbortSignal.abort(),
+	);
+	expect(asked).toBe(false);
+	expect(events.map((e) => e.type)).toEqual(["session"]);
+	expect(readChats(REPO)).toEqual([]);
 });
 
 it("stops at the factory's cost limit and says so", async () => {

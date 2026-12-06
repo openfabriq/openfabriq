@@ -411,6 +411,8 @@ export async function openPi(setup: {
 		stop,
 		stopped: () => stopped,
 		ask: async (content) => {
+			// Stopped before it was asked, such as by a person who already left: nothing is sent.
+			if (stopped) return stopped;
 			const submission = await opened.submit(
 				{ type: "input", content },
 				context,
