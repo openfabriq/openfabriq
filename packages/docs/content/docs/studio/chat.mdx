@@ -49,4 +49,4 @@ The chat **writes nowhere**: not to GitHub, not to the factory. It starts no run
 
 ## On another provider [#on-another-provider]
 
-When the `model` of `factory.yaml` names [another provider](/factory/agents/#other-providers), such as `openai-codex/gpt-6-luna`, the chat runs on it too, through Pi, with the engine's login or key for it. It has the same tools, reads only the project's folders, and has no shell. Pi has no search of its own, so the chat searches the code with two more tools, `search_code` and `list_files`, which read what git tracks in the clone. It does not suggest a next message yet.
+When the `model` of `factory.yaml` names [another provider](/factory/agents/#other-providers), such as `openai-codex/gpt-6-luna`, the chat runs on it too, through Pi, with the engine's login or key for it. It has the same tools, reads only the project's folders, and has no shell. Pi has no search of its own, so the chat searches the code with two more tools, `search_code` and `list_files`, which use git on the clone and skip the files `.gitignore` names. It does not suggest a next message yet.

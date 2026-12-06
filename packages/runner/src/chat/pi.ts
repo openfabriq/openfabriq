@@ -17,7 +17,8 @@ import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
 import { openNodeJsonlStorage } from "@earendil-works/pi-durable/storage/jsonl/node";
 import { createReadTool } from "@earendil-works/pi-durable/tools";
 import type { Factory } from "@openfabriq/core";
-import { z } from "zod";
+import type { z } from "zod";
+import { codeSearchTools } from "../agent/code-search.js";
 import {
 	engineModels,
 	insideWorktree,
@@ -26,6 +27,7 @@ import {
 	responseText,
 	settledReason,
 	shownInput,
+	toolName,
 } from "../agent/pi.js";
 import type { EngineTool } from "../agent/port.js";
 import { errorText } from "../files.js";
@@ -33,8 +35,7 @@ import { cloneGit } from "../workspace/hardened-git.js";
 import type { ChatTurnInput } from "./chat.js";
 import type { ChatEvent } from "./events.js";
 import { recordTurn } from "./records.js";
-import { type ChatTool, readTool } from "./tools.js";
-import { cut } from "./transcript.js";
+import type { ChatTool } from "./tools.js";
 
 // The chat on Pi, for a factory whose model names a provider: the same tools and instructions as on
 // Claude Code, read-only, each conversation kept in its own folder so the next message resumes it.
@@ -71,39 +72,6 @@ const engineTools = (tools: ChatTool[]): EngineTool[] =>
 			};
 		},
 	}));
-
-/** What Claude Code's Grep and Glob give the chat, which Pi has no tool for: git's, on the engine's clone. */
-function codeTools(clone: string): ChatTool[] {
-	const git = (args: string[], none: string) =>
-		cloneGit(clone, args).then(
-			(out) => cut(out || none, 20_000),
-			// git grep finds nothing with code 1 and no message.
-			(error) =>
-				/exited with code 1, without a message/.test(errorText(error))
-					? none
-					: errorText(error),
-		);
-	// Git's own glob, which a pathspec cannot use to leave the clone.
-	const where = (path?: string) => (path ? ["--", `:(glob)${path}`] : []);
-	return [
-		readTool(
-			"search_code",
-			"Lines of the project's code that match a regular expression (extended syntax), with their file and line number. `path` keeps the files that match a glob, like src/**/*.ts.",
-			{ pattern: z.string().min(1), path: z.string().optional() },
-			({ pattern, path }) =>
-				git(
-					["grep", "-n", "-I", "-E", "-e", pattern, ...where(path)],
-					"No match.",
-				),
-		),
-		readTool(
-			"list_files",
-			"The project's files, those git tracks. `path` keeps those that match a glob, like src/**/*.ts.",
-			{ path: z.string().optional() },
-			({ path }) => git(["ls-files", ...where(path)], "No file."),
-		),
-	];
-}
 
 /** One message of a conversation on Pi, streamed as the chat events the studio already shows. */
 export async function* piChatTurn(
@@ -163,7 +131,7 @@ async function converse(
 		push({
 			type: "tool-call",
 			id: call.id,
-			name: call.name === "read" ? "Read" : call.name,
+			name: toolName(call.name),
 			args: shownInput(call.name, call.arguments),
 		});
 	};
@@ -171,7 +139,10 @@ async function converse(
 	const guard = insideWorktree(repo, [join(dir, "factory"), join(dir, "runs")]);
 	const chat = defineExtension({
 		name: "openfabriq",
-		tools: piTools(engineTools([...tools, ...codeTools(repo)])),
+		tools: piTools([
+			...engineTools(tools),
+			...codeSearchTools((args) => cloneGit(repo, args)),
+		]),
 		hooks: [
 			hook(ToolTask, {
 				beforeTool: (call) => {

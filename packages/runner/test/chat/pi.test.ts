@@ -107,7 +107,7 @@ it("answers with the chat's tools, read-only in the project's folders, and notes
 	expect(session).toMatchObject({ type: "session" });
 	const results = events.filter((e) => e.type === "tool-result");
 	expect(events.filter((e) => e.type === "tool-call")).toMatchObject([
-		{ name: "search_code", args: { pattern: "vat" } },
+		{ name: "Grep", args: { pattern: "vat", glob: "src/**" } },
 		{ name: "Read", args: { file_path: "src/price.js" } },
 		{ name: "Read" },
 		{ name: "list_runs" },

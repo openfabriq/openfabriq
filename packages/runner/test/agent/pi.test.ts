@@ -322,6 +322,48 @@ describe("a run on Pi", () => {
 		expect(JSON.stringify(result)).toMatch(/outside the working directory/);
 	});
 
+	it("searches the code with git, which Pi has no tool for, and the studio reads it as Grep and Glob", async () => {
+		const cwd = worktree();
+		execFileSync("git", ["init", "-q"], { cwd });
+		mkdirSync(join(cwd, "src"));
+		writeFileSync(join(cwd, "src", "price.js"), "export const vat = 0.2;\n");
+		writeFileSync(join(cwd, ".gitignore"), "build/\n");
+		mkdirSync(join(cwd, "build"));
+		writeFileSync(join(cwd, "build", "price.js"), "const vat = 0.2;\n");
+		const launch = scripted([
+			call("search_code", { pattern: "vat" }),
+			call("list_files", { path: "src/**" }),
+			call("search_code", { pattern: "nowhere" }),
+			fauxAssistantMessage("Found it."),
+		]);
+		// No shell: the search is all the agent has to find code.
+		const { run } = runIn(cwd, { tools: ["read"] });
+		expect(await launch(run)).toMatchObject({ status: "succeeded" });
+		const transcript = lines(run.transcript);
+		const uses = transcript.flatMap((line) =>
+			line.type === "assistant"
+				? line.message.content.filter(
+						(b: { type: string }) => b.type === "tool_use",
+					)
+				: [],
+		);
+		expect(
+			uses.map((b: { name: string; input: unknown }) => [b.name, b.input]),
+		).toEqual([
+			["Grep", { pattern: "vat" }],
+			["Glob", { pattern: "src/**" }],
+			["Grep", { pattern: "nowhere" }],
+		]);
+		const results = transcript
+			.filter((line) => line.message?.content?.[0]?.type === "tool_result")
+			.map((line) => JSON.stringify(line.message.content[0].content));
+		// The file the agent made counts; the one .gitignore names does not.
+		expect(results[0]).toContain("src/price.js:1:export const vat");
+		expect(results[0]).not.toContain("build/");
+		expect(results[1]).toContain("src/price.js");
+		expect(results[2]).toContain("No match.");
+	});
+
 	it("checks an engine tool's arguments by its schema before it runs", async () => {
 		const cwd = worktree();
 		const launch = scripted([

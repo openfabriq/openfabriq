@@ -47,10 +47,12 @@ import { z } from "zod";
 import { errorText } from "../files.js";
 import { fileCredentials } from "../state/pi-logins.js";
 import { piAuthPath } from "../state/secrets.js";
+import { git } from "../workspace/hardened-git.js";
 import {
 	type AgentShell,
 	agentShell,
 } from "../workspace/sandboxed-commands.js";
+import { codeSearchTools, SEARCH_TOOLS, searchInput } from "./code-search.js";
 import { canonicalPath, fileGuard, outsideReason } from "./guard.js";
 import {
 	type AgentLauncher,
@@ -71,17 +73,22 @@ const FILE_TOOLS: Record<string, { kind: "read" | "write"; shown: string }> = {
 	edit: { kind: "write", shown: "Edit" },
 };
 
-/** A tool call as the studio names it: Pi's own tools by Claude Code's names, the engine's with its prefix. */
-const shownName = (name: string) =>
+/** Pi's own tools by Claude Code's names, and any other tool by its own. */
+export const toolName = (name: string) =>
 	name === "bash"
 		? "Bash"
-		: (FILE_TOOLS[name]?.shown ?? `${OUTPUT_TOOL_PREFIX}${name}`);
+		: (FILE_TOOLS[name]?.shown ?? SEARCH_TOOLS[name] ?? name);
+
+/** A tool call as the studio names it in a run: Pi's own tools by Claude Code's names, the engine's with its prefix. */
+const shownName = (name: string) =>
+	toolName(name) === name ? `${OUTPUT_TOOL_PREFIX}${name}` : toolName(name);
 
 /**
  * A tool call's arguments as the studio reads them: Pi's file tools by Claude Code's names, so it shows
  * the file, the change and its line counts. Pi's edit takes its pairs in `edits`, or one beside the path.
  */
 export function shownInput(name: string, args: unknown): unknown {
+	if (SEARCH_TOOLS[name]) return searchInput(name, args);
 	if (!FILE_TOOLS[name] || !args || typeof args !== "object") return args;
 	const { path, edits, oldText, newText, ...rest } = args as Record<
 		string,
@@ -216,7 +223,7 @@ export function piLauncher(deps: { models: () => Models }): AgentLauncher {
 			if (run.tools.includes("shell"))
 				shell = await agentShell(run.cwd, run.network);
 			const guard = insideWorktree(run.cwd, shell ? [shell.tmp] : []);
-			const coding = codingTools(run.tools, async (execution) => {
+			const coding = codingTools(run.tools, run.cwd, async (execution) => {
 				if (!shell)
 					throw new Error("the shell is not one of this agent's tools");
 				// Nothing of the engine's environment: the agent's own, credential-free.
@@ -390,11 +397,16 @@ export const settledReason = (settled: {
 			"Pi ended without an answer";
 
 /** Pi's tools the agent's `tools` give it; `prepare` runs each shell command in the sandbox. */
-function codingTools(tools: Tool[], prepare: BashPrepare) {
+function codingTools(tools: Tool[], cwd: string, prepare: BashPrepare) {
 	return defineExtension({
 		name: "coding",
 		tools: [
-			...(tools.includes("read") ? [createReadTool()] : []),
+			...(tools.includes("read")
+				? [
+						createReadTool(),
+						...piTools(codeSearchTools((args) => git(cwd, args))),
+					]
+				: []),
 			...(tools.includes("edit") ? [createWriteTool(), createEditTool()] : []),
 			...(tools.includes("shell") ? [createBashTool({ prepare })] : []),
 		] as ToolRegistration[],
