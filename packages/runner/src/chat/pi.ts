@@ -1,11 +1,9 @@
-import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { PassThrough } from "node:stream";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { AssistantMessage, Models } from "@earendil-works/pi-ai";
-import { calculateCost } from "@earendil-works/pi-ai/models";
-import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import {
 	createRegistry,
 	defineExtension,
@@ -18,13 +16,20 @@ import {
 import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
 import { openNodeJsonlStorage } from "@earendil-works/pi-durable/storage/jsonl/node";
 import { createReadTool } from "@earendil-works/pi-durable/tools";
-import { type Factory, modelProvider } from "@openfabriq/core";
+import type { Factory } from "@openfabriq/core";
 import { z } from "zod";
-import { insideWorktree, piTools, shownInput } from "../agent/pi.js";
+import {
+	engineModels,
+	insideWorktree,
+	piTools,
+	responseCost,
+	responseText,
+	settledReason,
+	shownInput,
+} from "../agent/pi.js";
 import type { EngineTool } from "../agent/port.js";
 import { errorText } from "../files.js";
-import { fileCredentials } from "../state/pi-logins.js";
-import { piAuthPath } from "../state/secrets.js";
+import { cloneGit } from "../workspace/hardened-git.js";
 import type { ChatTurnInput } from "./chat.js";
 import type { ChatEvent } from "./events.js";
 import { recordTurn } from "./records.js";
@@ -39,7 +44,7 @@ export interface PiChatSetup {
 	factory: Factory;
 	/** The project's folder: the clone, the applied factory, the runs. */
 	dir: string;
-	model: string;
+	model: { provider: string; id: string };
 	tools: ChatTool[];
 	instructions: string;
 }
@@ -49,10 +54,6 @@ const SESSION_ID =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const BUDGET_REASON = "stopped at the cost limit of the factory (usd_per_run)";
-
-/** The engine's logins and keys, as for runs. */
-const engineModels = () =>
-	builtinModels({ credentials: fileCredentials(piAuthPath()) });
 
 /** The chat's tools as engine tools, so Pi checks their arguments the way it checks the engine's. */
 const engineTools = (tools: ChatTool[]): EngineTool[] =>
@@ -71,22 +72,17 @@ const engineTools = (tools: ChatTool[]): EngineTool[] =>
 		},
 	}));
 
-/** What Claude Code's Grep and Glob give the chat, which Pi has no tool for: git's, on the clone. */
-function codeTools(repo: string): ChatTool[] {
-	const git = (...args: string[]) => {
-		try {
-			return execFileSync("git", ["-C", repo, ...args], {
-				encoding: "utf8",
-				maxBuffer: 32 * 1024 * 1024,
-				stdio: ["ignore", "pipe", "pipe"],
-			});
-		} catch (error) {
-			// git grep says "no match" with status 1 and nothing on stderr.
-			const { status, stderr } = error as { status?: number; stderr?: string };
-			if (status === 1 && !stderr) return "";
-			return `git ${args[0]} failed: ${stderr?.trim() || errorText(error)}`;
-		}
-	};
+/** What Claude Code's Grep and Glob give the chat, which Pi has no tool for: git's, on the engine's clone. */
+function codeTools(clone: string): ChatTool[] {
+	const git = (args: string[], none: string) =>
+		cloneGit(clone, args).then(
+			(out) => cut(out || none, 20_000),
+			// git grep finds nothing with code 1 and no message.
+			(error) =>
+				/exited with code 1, without a message/.test(errorText(error))
+					? none
+					: errorText(error),
+		);
 	// Git's own glob, which a pathspec cannot use to leave the clone.
 	const where = (path?: string) => (path ? ["--", `:(glob)${path}`] : []);
 	return [
@@ -95,55 +91,42 @@ function codeTools(repo: string): ChatTool[] {
 			"Lines of the project's code that match a regular expression (extended syntax), with their file and line number. `path` keeps the files that match a glob, like src/**/*.ts.",
 			{ pattern: z.string().min(1), path: z.string().optional() },
 			({ pattern, path }) =>
-				cut(
-					git("grep", "-n", "-I", "-E", "-e", pattern, ...where(path)) ||
-						"No match.",
-					20_000,
+				git(
+					["grep", "-n", "-I", "-E", "-e", pattern, ...where(path)],
+					"No match.",
 				),
 		),
 		readTool(
 			"list_files",
 			"The project's files, those git tracks. `path` keeps those that match a glob, like src/**/*.ts.",
 			{ path: z.string().optional() },
-			({ path }) => cut(git("ls-files", ...where(path)) || "No file.", 20_000),
+			({ path }) => git(["ls-files", ...where(path)], "No file."),
 		),
 	];
 }
-
-const textOf = (message: Pick<AssistantMessage, "content">) =>
-	message.content
-		.flatMap((block) => (block.type === "text" ? [block.text] : []))
-		.join("");
 
 /** One message of a conversation on Pi, streamed as the chat events the studio already shows. */
 export async function* piChatTurn(
 	setup: PiChatSetup,
 	models: () => Models = engineModels,
 ): AsyncIterable<ChatEvent> {
-	const queue: ChatEvent[] = [];
-	let wake = () => {};
-	let finished = false;
+	const events = new PassThrough({ objectMode: true });
+	const left = new AbortController();
+	const stop = setup.input.signal
+		? AbortSignal.any([left.signal, setup.input.signal])
+		: left.signal;
+	// Once the person left, the stream is gone: what Pi still says goes nowhere.
 	const push = (event: ChatEvent) => {
-		queue.push(event);
-		wake();
+		if (!events.destroyed) events.write(event);
 	};
-	const abort = new AbortController();
-	const work = converse(setup, models, push, abort.signal).finally(() => {
-		finished = true;
-		wake();
+	void converse(setup, models, push, stop).finally(() => {
+		if (!events.destroyed) events.end();
 	});
 	try {
-		while (true) {
-			while (queue.length > 0) yield queue.shift() as ChatEvent;
-			if (finished) break;
-			await new Promise<void>((resolve) => {
-				wake = resolve;
-			});
-		}
-		await work;
+		yield* events as AsyncIterable<ChatEvent>;
 	} finally {
 		// The person left the conversation: Pi stops answering.
-		abort.abort();
+		left.abort();
 	}
 }
 
@@ -153,23 +136,19 @@ async function converse(
 	push: (event: ChatEvent) => void,
 	left: AbortSignal,
 ): Promise<void> {
-	const named = modelProvider(model);
-	if (!named) {
-		push({ type: "error", message: `${model} names no provider` });
-		return;
-	}
 	const context = BACKGROUND_CONTEXT;
 	const started = Date.now();
-	const resumes =
+	const sessionId =
 		input.sessionId &&
 		SESSION_ID.test(input.sessionId) &&
-		existsSync(join(dir, "chats", input.sessionId));
-	const sessionId = resumes ? (input.sessionId as string) : randomUUID();
+		existsSync(join(dir, "chats", input.sessionId))
+			? input.sessionId
+			: randomUUID();
 	push({ type: "session", sessionId });
 	const repo = join(dir, "repo");
 	const files = new NodeExecutionEnv({ cwd: repo });
 	const catalog = models();
-	const info = catalog.getModel(named.provider, named.id);
+	const info = catalog.getModel(model.provider, model.id);
 	let costUsd = 0;
 	let stopped: string | undefined;
 	let stop: (why: string) => void = () => {};
@@ -219,11 +198,8 @@ async function converse(
 			}),
 			hook(GenerationTask, {
 				afterResponse: (message) => {
-					// The provider's price, else the catalog's: the limit never counts a response as free.
-					costUsd +=
-						message.usage.cost.total ||
-						(info ? calculateCost(info, message.usage).total : 0);
-					const text = textOf(message);
+					costUsd += responseCost(message, info);
+					const text = responseText(message, "");
 					const rest =
 						streaming !== undefined && text.startsWith(shown)
 							? text.slice(shown.length)
@@ -248,7 +224,6 @@ async function converse(
 	let harness: Harness | undefined;
 	const leave = () => stop("left");
 	left.addEventListener("abort", leave);
-	input.signal?.addEventListener("abort", leave);
 	try {
 		const storage = await openNodeJsonlStorage(
 			join(dir, "chats", sessionId),
@@ -260,7 +235,7 @@ async function converse(
 			context,
 		);
 		const agent = {
-			model: { provider: named.provider, modelId: named.id },
+			model: { provider: model.provider, modelId: model.id },
 			cwd: repo,
 			instructions,
 		};
@@ -284,7 +259,7 @@ async function converse(
 				streaming = partial.timestamp;
 				shown = "";
 			}
-			const text = textOf(partial);
+			const text = responseText(partial, "");
 			if (text.length > shown.length && text.startsWith(shown)) {
 				push({ type: "text", delta: text.slice(shown.length) });
 				shown = text;
@@ -295,16 +270,10 @@ async function converse(
 				{ type: "input", content: input.message },
 				context,
 			);
-			const settled = await submission.wait(context);
+			const reason = settledReason(await submission.wait(context));
 			if (stopped === BUDGET_REASON)
 				push({ type: "error", message: BUDGET_REASON });
-			else if (!stopped && settled.status !== "done")
-				push({
-					type: "error",
-					message:
-						[settled.reason, settled.detail].filter(Boolean).join(": ") ||
-						"Pi ended without an answer",
-				});
+			else if (!stopped && reason) push({ type: "error", message: reason });
 		} finally {
 			await watch.stop();
 		}
@@ -312,7 +281,6 @@ async function converse(
 		if (!stopped) push({ type: "error", message: errorText(error) });
 	} finally {
 		left.removeEventListener("abort", leave);
-		input.signal?.removeEventListener("abort", leave);
 		await harness?.close(context).catch(() => {});
 		await files.cleanup(context);
 	}

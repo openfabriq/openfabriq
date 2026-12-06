@@ -1,5 +1,5 @@
 import { readFileSync, rmSync } from "node:fs";
-import { type Factory, modelProvider, providerAgents } from "@openfabriq/core";
+import { CLAUDE_CODE, type Factory, modelUsers } from "@openfabriq/core";
 import {
 	agentLauncher,
 	claudeKeyPath,
@@ -96,15 +96,8 @@ async function start(options: {
 	);
 	// Pi loads here only when the chat or an agent names a provider.
 	const named = [
-		...new Set(
-			factories.flatMap((f) => [
-				...(modelProvider(f.model)
-					? [modelProvider(f.model)?.provider as string]
-					: []),
-				...Object.keys(providerAgents(f)),
-			]),
-		),
-	];
+		...new Set(factories.flatMap((f) => Object.keys(modelUsers(f)))),
+	].filter((p) => p !== CLAUDE_CODE);
 	const reach = Object.fromEntries(
 		await Promise.all(
 			named.map(async (p) => [p, await providerAccess(p)] as const),

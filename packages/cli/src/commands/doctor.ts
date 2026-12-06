@@ -1,8 +1,9 @@
 import { join } from "node:path";
 import {
+	CLAUDE_CODE,
 	IMPORTED_SKILLS,
 	machineNeeds,
-	providerAgents,
+	modelUsers,
 	readImportedSkills,
 	sentenceList,
 	skillPlace,
@@ -68,8 +69,9 @@ export async function doctorCommand(
 			if (line.startsWith("✗")) lacking.push(line);
 			lines.push(line);
 		}
-		// The agents whose model names a provider run on Pi, with the engine's login or key for it.
-		for (const [provider, agents] of Object.entries(providerAgents(factory))) {
+		// The chat and the agents whose model names a provider run on Pi, with the engine's login or key for it.
+		for (const [provider, agents] of Object.entries(modelUsers(factory))) {
+			if (provider === CLAUDE_CODE) continue;
 			const access = await reach(provider);
 			const who = sentenceList(agents);
 			if (access.ready)

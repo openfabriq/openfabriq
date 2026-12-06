@@ -5,7 +5,8 @@ import type { Factory } from "./types.js";
 // `model` names a model alone (sonnet, claude-sonnet-5-5), which Claude Code runs, or a provider and
 // one of its models (openai-codex/gpt-6-luna), which Pi runs. Claude Code is never written as a provider.
 
-const CLAUDE_CODE = "claude-code";
+/** The provider name Claude Code would have, which `model` refuses: its models are written alone. */
+const CLAUDE_CODE_PREFIX = "claude-code";
 
 /** The most models of a provider an error lists in full. */
 const LISTED_IN_FULL = 12;
@@ -32,7 +33,7 @@ export function modelProblem(model: string): string | undefined {
 	const named = modelProvider(model);
 	if (!named) return undefined;
 	const { provider, id } = named;
-	if (provider === CLAUDE_CODE)
+	if (provider === CLAUDE_CODE_PREFIX)
 		return `model: ${model}: Claude Code's models are written without a provider, like ${id || "claude-sonnet-5-5"} or sonnet`;
 	const ids = MODEL_CATALOG[provider];
 	if (!ids)
@@ -100,15 +101,21 @@ export function factoryModelProblems(
 	];
 }
 
-/** The agents of each provider the factory reaches, by their own model or factory.yaml's: Pi runs them. */
-export function providerAgents(factory: Factory): Record<string, string[]> {
-	const byProvider: Record<string, string[]> = {};
+/** Where a model that names no provider runs. */
+export const CLAUDE_CODE = "Claude Code";
+
+/**
+ * What runs on each provider the factory reaches, Claude Code included: the studio's chat first, on
+ * factory.yaml's model, then the agents, on their own model or that one.
+ */
+export function modelUsers(factory: Factory): Record<string, string[]> {
+	const on = (model: string) => modelProvider(model)?.provider ?? CLAUDE_CODE;
+	const users: Record<string, string[]> = { [on(factory.model)]: ["the chat"] };
 	for (const agent of Object.values(factory.agents).sort((x, y) =>
 		x.name.localeCompare(y.name),
 	)) {
-		const provider = modelProvider(agent.model ?? factory.model)?.provider;
-		if (provider)
-			byProvider[provider] = [...(byProvider[provider] ?? []), agent.name];
+		const provider = on(agent.model ?? factory.model);
+		users[provider] = [...(users[provider] ?? []), agent.name];
 	}
-	return byProvider;
+	return users;
 }

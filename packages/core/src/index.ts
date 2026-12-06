@@ -47,10 +47,11 @@ export {
 export { loadFactory } from "./factory/load.js";
 export { MODEL_CATALOG } from "./factory/model-catalog.js";
 export {
+	CLAUDE_CODE,
 	DEFAULT_MODEL,
 	modelProvider,
+	modelUsers,
 	namesProvider,
-	providerAgents,
 } from "./factory/models.js";
 export { machineNeeds } from "./factory/needs.js";
 export {

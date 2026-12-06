@@ -5,7 +5,7 @@ import {
 	query,
 } from "@anthropic-ai/claude-agent-sdk";
 import type { Models } from "@earendil-works/pi-ai";
-import { type Factory, namesProvider } from "@openfabriq/core";
+import { type Factory, modelProvider } from "@openfabriq/core";
 import { claudeExecutable } from "../agent/claude.js";
 import { credentialFreeEnv, prepareClaudeAuth } from "../agent/env.js";
 import { insideOnly } from "../agent/guard.js";
@@ -130,8 +130,8 @@ export async function* chatTurn(
 	}
 	const dir = projectDir(input.repository);
 	const tools = chatTools(input.repository, factory, extra);
-	const model = input.model ?? factory.model;
-	if (namesProvider(model)) {
+	const model = modelProvider(input.model ?? factory.model);
+	if (model) {
 		// Pi loads with the first chat that needs it.
 		const { piChatTurn } = await import("./pi.js");
 		yield* piChatTurn(

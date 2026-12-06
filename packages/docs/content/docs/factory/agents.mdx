@@ -83,7 +83,7 @@ The engine reaches the provider with what its machine has:
 | An API key | The provider's variable in the engine's environment, such as `OPENAI_API_KEY` |
 | A plan's login, such as ChatGPT | Log in with Pi's tool in the engine's folder, then rename its file: `cd ~/.openfabriq && npx @earendil-works/pi-ai@1.6.0 login openai-codex && mv auth.json pi-auth.json` |
 
-`openfabriq doctor` checks the engine has a login or a key for each provider the agents' models name, and gives the command when it does not. The plan says which agent newly runs on a provider: the code and the issues it reads go to that provider.
+`openfabriq doctor` checks the engine has a login or a key for each provider the agents' models and the chat's name, and gives the command when it does not. The plan says which agent newly runs on a provider: the code and the issues it reads go to that provider.
 
 The agent never sees them: its shell has neither the variable nor the file. Pi's own Claude login is never used, since it is billed as extra usage.
 

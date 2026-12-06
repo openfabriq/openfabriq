@@ -1,4 +1,9 @@
-import { type Factory, modelProvider, sentenceList } from "@openfabriq/core";
+import {
+	CLAUDE_CODE,
+	type Factory,
+	modelUsers,
+	sentenceList,
+} from "@openfabriq/core";
 import type { ProviderAccess, WikiView } from "@openfabriq/runner";
 import type { StudioAccess } from "@openfabriq/studio";
 import { brand, dim } from "../../ui.js";
@@ -28,38 +33,28 @@ export function signInAddress(access: StudioAccess, port: number) {
 		: undefined;
 }
 
-const CLAUDE_CODE = "Claude Code";
-
 /**
  * Each provider the applied factories send work to, what goes through it, and the credential the
- * engine reaches it with. The chat runs on the factory's own model; with no factory yet, on Claude Code.
+ * engine reaches it with. With no factory yet, the chat runs on Claude Code.
  */
 export function providerRows(
 	factories: Factory[],
 	claude: string,
 	access: Record<string, ProviderAccess>,
 ): string[] {
-	const on = (model: string) => modelProvider(model)?.provider ?? CLAUDE_CODE;
-	const chat = new Set<string>(factories.length ? [] : [CLAUDE_CODE]);
-	const agents = new Map<string, Set<string>>();
-	// In the order the factories name them, Claude Code first.
-	const providers = new Set<string>([CLAUDE_CODE]);
-	for (const factory of factories) {
-		chat.add(on(factory.model));
-		providers.add(on(factory.model));
-		for (const agent of Object.values(factory.agents)) {
-			const provider = on(agent.model ?? factory.model);
-			providers.add(provider);
-			agents.set(provider, (agents.get(provider) ?? new Set()).add(agent.name));
-		}
-	}
-	return [...providers]
-		.filter((p) => chat.has(p) || agents.has(p))
-		.map((provider) => {
-			const what = [
-				...(chat.has(provider) ? ["the chat"] : []),
-				...[...(agents.get(provider) ?? [])].sort(),
-			];
+	const users = new Map<string, Set<string>>(
+		factories.length ? [] : [[CLAUDE_CODE, new Set(["the chat"])]],
+	);
+	for (const factory of factories)
+		for (const [provider, names] of Object.entries(modelUsers(factory)))
+			users.set(provider, new Set([...(users.get(provider) ?? []), ...names]));
+	const chatFirst = (a: string, b: string) =>
+		a === "the chat" ? -1 : b === "the chat" ? 1 : a.localeCompare(b);
+	// Claude Code first, then the providers in the order the factories name them.
+	return [...users]
+		.sort(([a], [b]) => Number(b === CLAUDE_CODE) - Number(a === CLAUDE_CODE))
+		.map(([provider, names]) => {
+			const what = [...names].sort(chatFirst);
 			const reach = access[provider];
 			const how =
 				provider === CLAUDE_CODE

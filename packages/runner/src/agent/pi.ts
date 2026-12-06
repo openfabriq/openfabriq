@@ -6,7 +6,12 @@ import {
 	awaitWithContext,
 	BACKGROUND_CONTEXT,
 } from "@earendil-works/chord/context";
-import type { AssistantMessage, Models } from "@earendil-works/pi-ai";
+import type {
+	Api,
+	AssistantMessage,
+	Model,
+	Models,
+} from "@earendil-works/pi-ai";
 import { calculateCost } from "@earendil-works/pi-ai/models";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import {
@@ -278,20 +283,14 @@ export function piLauncher(deps: { models: () => Models }): AgentLauncher {
 							turns++;
 							const served = message.responseModel ?? message.model;
 							servedModel = served;
-							// The provider's price, else the catalog's: a budget never counts a response as free.
-							costUsd +=
-								message.usage.cost.total ||
-								(info ? calculateCost(info, message.usage).total : 0);
+							costUsd += responseCost(message, info);
 							tokens.input +=
 								message.usage.input +
 								message.usage.cacheRead +
 								message.usage.cacheWrite;
 							tokens.output += message.usage.output;
 							transcript(assistantLine(message, served));
-							report = message.content
-								.flatMap((block) => (block.type === "text" ? [block.text] : []))
-								.join("\n")
-								.trim();
+							report = responseText(message, "\n").trim();
 							if (costUsd > run.budgetUsd) stop(budgetReason(run));
 						},
 						onYield: async () => {
@@ -333,12 +332,7 @@ export function piLauncher(deps: { models: () => Models }): AgentLauncher {
 				context,
 			);
 			const settled = await submission.wait(context);
-			const reason =
-				stopped ??
-				(settled.status === "done"
-					? undefined
-					: [settled.reason, settled.detail].filter(Boolean).join(": ") ||
-						"Pi ended without an answer");
+			const reason = stopped ?? settledReason(settled);
 			transcript({
 				type: "result",
 				subtype: reason ? "error" : "success",
@@ -363,10 +357,37 @@ export function piLauncher(deps: { models: () => Models }): AgentLauncher {
 	};
 }
 
-/** The engine's launcher for models that name a provider: every provider Pi knows, with the engine's logins. */
-export const piAgent: AgentLauncher = piLauncher({
-	models: () => builtinModels({ credentials: fileCredentials(piAuthPath()) }),
-});
+/** Every provider Pi knows, with the engine's logins (read at each run) and the keys of its environment. */
+export const engineModels = () =>
+	builtinModels({ credentials: fileCredentials(piAuthPath()) });
+
+/** The engine's launcher for models that name a provider. */
+export const piAgent: AgentLauncher = piLauncher({ models: engineModels });
+
+/** What a response cost: the provider's price, else the catalog's, so a limit never counts it as free. */
+export const responseCost = (message: AssistantMessage, info?: Model<Api>) =>
+	message.usage.cost.total ||
+	(info ? calculateCost(info, message.usage).total : 0);
+
+/** The text of a response, without its thinking or its tool calls. */
+export const responseText = (
+	message: Pick<AssistantMessage, "content">,
+	separator: string,
+) =>
+	message.content
+		.flatMap((block) => (block.type === "text" ? [block.text] : []))
+		.join(separator);
+
+/** Why a submission ended without an answer; undefined when it answered. */
+export const settledReason = (settled: {
+	status: string;
+	reason?: string | undefined;
+	detail?: unknown;
+}) =>
+	settled.status === "done"
+		? undefined
+		: [settled.reason, settled.detail].filter(Boolean).join(": ") ||
+			"Pi ended without an answer";
 
 /** Pi's tools the agent's `tools` give it; `prepare` runs each shell command in the sandbox. */
 function codingTools(tools: Tool[], prepare: BashPrepare) {

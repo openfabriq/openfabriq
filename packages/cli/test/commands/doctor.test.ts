@@ -263,12 +263,12 @@ it("checks the engine reaches each provider the agents' models name, and says ho
 	const missing = await doctor();
 	expect(missing.code).toBe(1);
 	expect(missing.output).toContain(
-		"✗ openai-codex: coder runs on it, and the engine has no login or key for it: log in: the command",
+		"✗ openai-codex: the chat and coder run on it, and the engine has no login or key for it: log in: the command",
 	);
 	const there = await doctor("login");
 	expect(there.code).toBe(0);
 	expect(there.output).toContain(
-		"✓ openai-codex: the engine reaches it with a login, for coder",
+		"✓ openai-codex: the engine reaches it with a login, for the chat and coder",
 	);
 	expect(asked).toEqual(["openai-codex", "openai-codex"]);
 });
