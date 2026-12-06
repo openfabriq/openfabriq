@@ -35,6 +35,23 @@ it("writes secrets readable by the user only, and lets variables win", () => {
 	});
 });
 
+it("takes a model provider's key from OPENFABRIQ_PROVIDER_<ID>_API_KEY, over the file", () => {
+	writeSecrets("providers", {
+		openai: { api_key: "file" },
+		mistral: { api_key: "m" },
+	});
+	expect(
+		readSecrets({
+			OPENFABRIQ_PROVIDER_OPENAI_API_KEY: "env",
+			OPENFABRIQ_PROVIDER_FIREWORKS_AI_API_KEY: "fw",
+		}).providers,
+	).toEqual({
+		openai: { api_key: "env" },
+		mistral: { api_key: "m" },
+		"fireworks-ai": { api_key: "fw" },
+	});
+});
+
 it("names the file when it is not valid JSON, and leaves no temporary file", () => {
 	writeSecrets("sentry", { token: "sntryu-file" });
 	expect(readdirSync(dirname(secretsPath()))).toEqual(["secrets.json"]);

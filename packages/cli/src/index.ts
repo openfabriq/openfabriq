@@ -59,7 +59,8 @@ Commands:
   connect slack|linear|sentry  connect a service through the relay: everything it sends waits
                            there, even while this machine sleeps
   connect webhook <name>   let the relay receive a webhook of factory.yaml; --remove to stop
-  connect mistral          the Mistral key of the agents with runtime: opencode
+  connect provider <id>    the key of a model provider for runtime: opencode (openai,
+                           anthropic, mistral… as models.dev names them); --remove to stop
   connect endpoint <name> --url u
                            an OpenAI-compatible server (vLLM, Ollama) for runtime: opencode:
                            its models are <name>/<model>; --remove to stop

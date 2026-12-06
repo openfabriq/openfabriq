@@ -71,7 +71,7 @@ it("starts OpenCode with settings of the run's own, then takes the provider's ke
 	chmodSync(binary, 0o755);
 	const result = await opencode({
 		binary,
-		connections: () => ({ mistral: { api_key: "m-secret" } }),
+		connections: () => ({ providers: { mistral: { api_key: "m-secret" } } }),
 		sandbox: false,
 	}).launch(
 		run({
@@ -113,7 +113,7 @@ it("fails the run with what is missing when the model's provider is not connecte
 	}).launch(run());
 	expect(result).toMatchObject({
 		status: "failed",
-		reason: expect.stringContaining('run "openfabriq connect mistral"'),
+		reason: expect.stringContaining('run "openfabriq connect provider mistral"'),
 		costUsd: 0,
 	});
 });

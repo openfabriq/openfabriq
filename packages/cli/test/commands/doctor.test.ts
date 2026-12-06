@@ -278,7 +278,7 @@ it("for agents on opencode, checks OpenCode's version and that each model's prov
 	const repo = openCodeFactory("mistral/mistral-large-latest");
 	writeFileSync(
 		join(process.env.OPENFABRIQ_HOME as string, "secrets.json"),
-		JSON.stringify({ mistral: { api_key: "k" } }),
+		JSON.stringify({ providers: { mistral: { api_key: "k" } } }),
 	);
 	const result = await doctorCommand(
 		repo,
@@ -293,7 +293,7 @@ it("for agents on opencode, checks OpenCode's version and that each model's prov
 		"✓ mistral/mistral-large-latest: Mistral is connected",
 	);
 	expect(result.output).toContain(
-		'✗ lab/qwen-coder: model lab/qwen-coder names provider "lab", not connected on this engine',
+		'✗ lab/qwen-coder: model lab/qwen-coder names provider "lab", which OpenCode does not know',
 	);
 });
 

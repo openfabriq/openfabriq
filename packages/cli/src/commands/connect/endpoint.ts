@@ -1,5 +1,6 @@
 import {
 	errorText,
+	PROVIDERS,
 	readSecrets,
 	secretsPath,
 	writeSecrets,
@@ -19,10 +20,11 @@ export async function connectEndpoint(
 	options: { url?: string; remove?: boolean },
 ): Promise<CommandResult> {
 	if (!name) return { code: 1, output: USAGE };
-	if (name === "mistral")
+	const provider = PROVIDERS[name];
+	if (provider)
 		return {
 			code: 1,
-			output: `"mistral" is Mistral's own name: run "openfabriq connect mistral", or give the endpoint another name.`,
+			output: `"${name}" is ${provider.name}'s own name: run "openfabriq connect provider ${name}", or give the endpoint another name.`,
 		};
 	if (!/^[a-z0-9][a-z0-9-]*$/.test(name))
 		return {

@@ -6,7 +6,9 @@ import {
 	withoutKeys,
 } from "../../../src/agent/opencode/config.js";
 
-const mistral = { mistral: { api_key: "m-key" } };
+const keys = {
+	providers: { mistral: { api_key: "m-key" }, openai: { api_key: "o-key" } },
+};
 const endpoints = {
 	endpoints: {
 		lab: {
@@ -17,29 +19,38 @@ const endpoints = {
 	},
 };
 
-it("calls a Mistral model with the engine's key, at Mistral's host, priced from the catalog", () => {
-	expect(modelProvider("mistral/mistral-large-latest", mistral)).toEqual({
+it("calls a model of any provider OpenCode knows with the engine's key, at that provider's host, priced by OpenCode", () => {
+	expect(modelProvider("mistral/mistral-large-latest", keys)).toEqual({
 		id: "mistral",
 		provider: { mistral: { options: { apiKey: "m-key" } } },
 		hosts: ["api.mistral.ai"],
 		priced: true,
 	});
+	expect(modelProvider("openai/gpt-4.1", keys)).toMatchObject({
+		provider: { openai: { options: { apiKey: "o-key" } } },
+		hosts: ["api.openai.com"],
+	});
+	// A provider of the catalog with its own URL: its host comes from there.
+	expect(
+		modelProvider("deepseek/deepseek-chat", {
+			providers: { deepseek: { api_key: "d" } },
+		}),
+	).toMatchObject({ hosts: ["api.deepseek.com"] });
 });
 
-it("says what is missing for a model: Mistral's key, a model of its catalog, a provider of this engine", () => {
-	expect(modelProvider("mistral/mistral-large-latest", {})).toEqual({
+it("says what is missing for a model: the provider's key, a provider that takes more than a key, a provider OpenCode knows", () => {
+	expect(modelProvider("anthropic/claude-sonnet-4-5", keys)).toEqual({
 		problem:
-			'model mistral/mistral-large-latest needs Mistral, not connected on this engine: run "openfabriq connect mistral"',
+			'model anthropic/claude-sonnet-4-5 needs Anthropic, not connected on this engine: run "openfabriq connect provider anthropic"',
 	});
 	expect(
-		(modelProvider("mistral/devstral-medium", mistral) as { problem: string })
-			.problem,
+		(modelProvider("amazon-bedrock/m", keys) as { problem: string }).problem,
 	).toMatch(
-		/^mistral\/devstral-medium is not a Mistral model OpenCode calls with tools: .*mistral\/mistral-large-latest/,
+		/^model amazon-bedrock\/m needs Amazon Bedrock, which takes more than a key/,
 	);
-	expect(modelProvider("acme/m", mistral)).toEqual({
+	expect(modelProvider("acme/m", keys)).toEqual({
 		problem:
-			'model acme/m names provider "acme", not connected on this engine: connect Mistral ("openfabriq connect mistral") or an OpenAI-compatible endpoint ("openfabriq connect endpoint acme --url <its base URL>")',
+			'model acme/m names provider "acme", which OpenCode does not know: connect an OpenAI-compatible endpoint under that name ("openfabriq connect endpoint acme --url <its base URL>"), or name a provider of models.dev',
 	});
 });
 
@@ -146,7 +157,6 @@ it("points every folder OpenCode reads or writes into the run's temp folder, and
 		XDG_CACHE_HOME: "/t/xdg/cache",
 		OPENCODE_CONFIG: "/t/opencode/opencode.json",
 		OPENCODE_CONFIG_DIR: "/t/opencode",
-		OPENCODE_MODELS_PATH: "/t/opencode/models.json",
 		OPENCODE_DISABLE_PROJECT_CONFIG: "1",
 		OPENCODE_DISABLE_MODELS_FETCH: "1",
 		OPENCODE_PURE: "1",

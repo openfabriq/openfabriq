@@ -26,24 +26,63 @@ function deps(
 	};
 }
 
-it("tests the Mistral key, then keeps it on this machine", async () => {
-	const result = await connectCommand("mistral", deps(["m-key"]));
+it("tests a provider's key, then keeps it on this machine beside the others", async () => {
+	writeFileSync(
+		join(home, "secrets.json"),
+		JSON.stringify({ providers: { openai: { api_key: "o" } } }),
+	);
+	const result = await connectCommand("provider", deps(["m-key"]), {
+		name: "mistral",
+	});
 	expect(result).toMatchObject({
 		code: 0,
 		output: expect.stringContaining("Mistral connected."),
 	});
 	expect(calls).toEqual(["GET https://api.mistral.ai/v1/models Bearer m-key"]);
-	expect(saved()).toEqual({ mistral: { api_key: "m-key" } });
-	expect(printed.join("\n")).toContain("console.mistral.ai");
+	expect(saved()).toEqual({
+		providers: { openai: { api_key: "o" }, mistral: { api_key: "m-key" } },
+	});
 });
 
-it("saves no Mistral key that Mistral refuses", async () => {
+it("saves no key the provider refuses, and one it cannot test with a warning", async () => {
 	expect(
-		await connectCommand("mistral", deps(["bad"], { status: 401 })),
+		await connectCommand("provider", deps(["bad"], { status: 401 }), {
+			name: "openai",
+		}),
 	).toEqual({
 		code: 1,
-		output: "The key does not work (Mistral answered 401). Nothing was saved.",
+		output: "The key does not work (OpenAI answered 401). Nothing was saved.",
 	});
+	const untested = await connectCommand("provider", deps(["a-key"]), {
+		name: "anthropic",
+	});
+	expect(calls).toEqual(["GET https://api.openai.com/v1/models Bearer bad"]);
+	expect(untested.output).toContain(
+		"The key could not be tested here: the first run will tell.",
+	);
+	expect(saved().providers.anthropic).toEqual({ api_key: "a-key" });
+});
+
+it("refuses a provider it cannot connect, and removes one", async () => {
+	const output = async (name: string) =>
+		(await connectCommand("provider", deps(["k"]), { name })).output;
+	expect(await output("amazon-bedrock")).toMatch(
+		/^Amazon Bedrock takes more than a key/,
+	);
+	expect(await output("acme")).toMatch(
+		/^"acme" is not a provider OpenCode calls with a key/,
+	);
+	expect((await connectCommand("provider", deps([]))).output).toMatch(
+		/^Usage: openfabriq connect provider <id>/,
+	);
+	await connectCommand("provider", deps(["k"]), { name: "openai" });
+	expect(
+		await connectCommand("provider", deps([]), {
+			name: "openai",
+			remove: true,
+		}),
+	).toEqual({ code: 0, output: "OpenAI removed." });
+	expect(saved().providers).toEqual({});
 });
 
 it("connects an OpenAI-compatible endpoint: the models it serves, under its name", async () => {
@@ -110,7 +149,7 @@ it("refuses an endpoint it cannot use, and says why", async () => {
 		"Usage: openfabriq connect endpoint <name> --url <base URL> [--remove], like openfabriq connect endpoint lab --url http://10.0.0.5:8000/v1",
 	);
 	expect(await refused("mistral", "https://x/v1")).toBe(
-		'"mistral" is Mistral\'s own name: run "openfabriq connect mistral", or give the endpoint another name.',
+		'"mistral" is Mistral\'s own name: run "openfabriq connect provider mistral", or give the endpoint another name.',
 	);
 	expect(await refused("Lab", "https://x/v1")).toBe(
 		"An endpoint's name is lowercase letters, digits and dashes, like lab: models are named lab/<model>.",

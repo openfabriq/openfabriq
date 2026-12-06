@@ -25,8 +25,8 @@ export interface Secrets {
 		client_secret?: string;
 		studio_url?: string;
 	};
-	/** OpenCode's model providers: "openfabriq connect mistral" and "openfabriq connect endpoint". */
-	mistral?: { api_key?: string };
+	/** OpenCode's model providers, by their id in models.dev: "openfabriq connect provider". */
+	providers?: Record<string, { api_key?: string }>;
 	/** OpenAI-compatible endpoints, by name: the models are `<name>/<model>`. */
 	endpoints?: Record<string, { url: string; api_key?: string; models: string[] }>;
 }
@@ -34,7 +34,6 @@ export interface Secrets {
 const ENV: [keyof Secrets, string, string][] = [
 	["slack", "bot_token", "OPENFABRIQ_SLACK_BOT_TOKEN"],
 	["sentry", "token", "OPENFABRIQ_SENTRY_TOKEN"],
-	["mistral", "api_key", "OPENFABRIQ_MISTRAL_API_KEY"],
 ];
 
 export const secretsPath = () => join(home(), "secrets.json");
@@ -65,6 +64,15 @@ export function readSecrets(env: NodeJS.ProcessEnv = process.env): Secrets {
 				...(secrets[service] as Record<string, string> | undefined),
 				[key]: value,
 			};
+	}
+	// OPENFABRIQ_PROVIDER_<ID>_API_KEY: a provider's key, its id in capitals and _ for -.
+	for (const [name, value] of Object.entries(env)) {
+		const id = /^OPENFABRIQ_PROVIDER_(.+)_API_KEY$/.exec(name)?.[1];
+		if (!id || !value) continue;
+		secrets.providers = {
+			...secrets.providers,
+			[id.toLowerCase().replaceAll("_", "-")]: { api_key: value },
+		};
 	}
 	return secrets;
 }

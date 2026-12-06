@@ -2,7 +2,7 @@ import type { CommandResult } from "../../result.js";
 import { connectEndpoint } from "./endpoint.js";
 import { connectGithub } from "./github.js";
 import { connectLinear } from "./linear.js";
-import { connectMistral } from "./mistral.js";
+import { connectProvider } from "./provider.js";
 import { connectRelay } from "./relay.js";
 import { connectSentry } from "./sentry.js";
 import type { RelayDeps } from "./shared.js";
@@ -12,7 +12,7 @@ import { connectWebhook } from "./webhook.js";
 // openfabriq connect slack | linear | sentry | relay | webhook: guides the setup, tests the tokens, and
 // gives the relay what it needs; every service comes through it. One file per service.
 // connect github is apart: the engine's own GitHub App, no relay. So are the model providers of the
-// agents that run on opencode: connect mistral and connect endpoint.
+// agents that run on opencode: connect provider and connect endpoint.
 
 export async function connectCommand(
 	service: string | undefined,
@@ -35,7 +35,10 @@ export async function connectCommand(
 			...(options.repository ? { repository: options.repository } : {}),
 		});
 	if (service === "webhook") return connectWebhook(options.name, deps, options);
-	if (service === "mistral") return connectMistral(deps);
+	if (service === "provider")
+		return connectProvider(options.name, deps, {
+			...(options.remove ? { remove: true } : {}),
+		});
 	if (service === "endpoint")
 		return connectEndpoint(options.name, deps, {
 			...(options.url ? { url: options.url } : {}),
@@ -48,6 +51,6 @@ export async function connectCommand(
 	return {
 		code: 1,
 		output:
-			"Usage: openfabriq connect github [--org name] [--workflows] [--url u] | relay [--url <url>] | slack | linear | sentry | webhook <name> [--remove] | mistral | endpoint <name> --url <base URL> [--remove]",
+			"Usage: openfabriq connect github [--org name] [--workflows] [--url u] | relay [--url <url>] | slack | linear | sentry | webhook <name> [--remove] | provider <id> [--remove] | endpoint <name> --url <base URL> [--remove]",
 	};
 }

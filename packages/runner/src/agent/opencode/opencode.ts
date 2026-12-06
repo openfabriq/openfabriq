@@ -3,13 +3,11 @@ import { delimiter, join } from "node:path";
 import { readSecrets } from "../../state/secrets.js";
 import { acpAgent } from "../acp/run.js";
 import type { AgentRuntime } from "../port.js";
-import { MISTRAL_CATALOG } from "./catalog.js";
 import {
 	type Connections,
 	modelProvider,
 	openCodeConfig,
 	openCodeEnv,
-	openCodeFolder,
 	withoutKeys,
 } from "./config.js";
 
@@ -62,10 +60,6 @@ export function opencode({
 				}
 				const instructions = join(temp, "instructions.md");
 				writeFileSync(instructions, run.instructions);
-				writeFileSync(
-					join(openCodeFolder(temp), "models.json"),
-					JSON.stringify({ mistral: MISTRAL_CATALOG }),
-				);
 				const config = openCodeConfig({
 					model: run.model,
 					provider: found.provider,

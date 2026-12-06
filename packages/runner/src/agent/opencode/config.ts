@@ -1,16 +1,17 @@
 import { join } from "node:path";
 import { type Network, networkSites, type Tool } from "@openfabriq/core";
 import { BRIDGE_SERVER } from "../mcp-bridge/server.js";
-import { MISTRAL_CATALOG } from "./catalog.js";
+import { MORE_THAN_A_KEY, PROVIDERS } from "./providers.js";
 
 // What the engine gives OpenCode for a run, from pure data: the provider of the agent's model, the
 // only settings OpenCode reads, and the environment that keeps it off the repository's settings and
 // the machine's. Measured on OpenCode 1.19.6: with these, nothing of the repository nor of the
 // home folder reaches the model or runs (AGENTS.md, opencode.json, .opencode/, ~/.claude, plugins).
 
-/** The model providers the operator connected ("openfabriq connect mistral", "connect endpoint"). */
+/** The model providers the operator connected ("openfabriq connect provider", "connect endpoint"). */
 export interface Connections {
-	mistral?: { api_key?: string };
+	/** Providers of OpenCode's catalog, by id: openai, anthropic, mistral… */
+	providers?: Record<string, { api_key?: string }>;
 	endpoints?: Record<
 		string,
 		{ url: string; api_key?: string; models: string[] }
@@ -27,15 +28,16 @@ export interface ModelProvider {
 	priced: boolean;
 }
 
-const MISTRAL_HOST = "api.mistral.ai";
-
 /**
  * An endpoint says neither its model's context nor its output limit.
  * shortcut: fixed limits; ask them at "connect endpoint" when a model needs others.
  */
 const ENDPOINT_LIMIT = { context: 128000, output: 16384 };
 
-/** The provider of `model` (provider/model) on this engine, or why it cannot be called. */
+/**
+ * The provider of `model` (provider/model) on this engine, or why it cannot be called. Whether the
+ * provider serves the model, OpenCode says when the session starts: its catalog lists them.
+ */
 export function modelProvider(
 	model: string,
 	connections: Connections,
@@ -43,62 +45,60 @@ export function modelProvider(
 	const slash = model.indexOf("/");
 	const id = model.slice(0, slash);
 	const name = model.slice(slash + 1);
-	if (id === "mistral") {
-		const key = connections.mistral?.api_key;
-		if (!key)
+	const endpoint = connections.endpoints?.[id];
+	if (endpoint) {
+		if (!endpoint.models.includes(name))
 			return {
-				problem: `model ${model} needs Mistral, not connected on this engine: run "openfabriq connect mistral"`,
-			};
-		if (!(name in MISTRAL_CATALOG.models))
-			return {
-				problem: `${model} is not a Mistral model OpenCode calls with tools: ${Object.keys(
-					MISTRAL_CATALOG.models,
-				)
-					.filter((m) => m.endsWith("-latest"))
-					.map((m) => `mistral/${m}`)
-					.join(", ")}`,
+				problem: `model ${model} is not a model of the endpoint ${id}, which serves: ${endpoint.models
+					.map((m) => `${id}/${m}`)
+					.join(
+						", ",
+					)}. Run "openfabriq connect endpoint ${id} --url ${endpoint.url}" again once it serves it`,
 			};
 		return {
 			id,
-			provider: { mistral: { options: { apiKey: key } } },
-			hosts: [MISTRAL_HOST],
+			provider: {
+				[id]: {
+					npm: "@ai-sdk/openai-compatible",
+					name: id,
+					options: {
+						baseURL: endpoint.url,
+						// The SDK sends a key; a server without one ignores it.
+						apiKey: endpoint.api_key ?? "none",
+					},
+					models: Object.fromEntries(
+						endpoint.models.map((m) => [
+							m,
+							{ name: m, tool_call: true, limit: ENDPOINT_LIMIT },
+						]),
+					),
+				},
+			},
+			hosts: [new URL(endpoint.url).hostname],
+			priced: false,
+		};
+	}
+	const known = PROVIDERS[id];
+	if (known) {
+		const key = connections.providers?.[id]?.api_key;
+		if (!key)
+			return {
+				problem: `model ${model} needs ${known.name}, not connected on this engine: run "openfabriq connect provider ${id}"`,
+			};
+		return {
+			id,
+			provider: { [id]: { options: { apiKey: key } } },
+			hosts: [known.host],
 			priced: true,
 		};
 	}
-	const endpoint = connections.endpoints?.[id];
-	if (!endpoint)
+	const more = MORE_THAN_A_KEY[id];
+	if (more)
 		return {
-			problem: `model ${model} names provider "${id}", not connected on this engine: connect Mistral ("openfabriq connect mistral") or an OpenAI-compatible endpoint ("openfabriq connect endpoint ${id} --url <its base URL>")`,
-		};
-	if (!endpoint.models.includes(name))
-		return {
-			problem: `model ${model} is not a model of the endpoint ${id}, which serves: ${endpoint.models
-				.map((m) => `${id}/${m}`)
-				.join(
-					", ",
-				)}. Run "openfabriq connect endpoint ${id} --url ${endpoint.url}" again once it serves it`,
+			problem: `model ${model} needs ${more}, which takes more than a key: the engine does not connect it yet. Connect its OpenAI-compatible endpoint, if it has one ("openfabriq connect endpoint ${id} --url <its base URL>")`,
 		};
 	return {
-		id,
-		provider: {
-			[id]: {
-				npm: "@ai-sdk/openai-compatible",
-				name: id,
-				options: {
-					baseURL: endpoint.url,
-					// The SDK sends a key; a server without one ignores it.
-					apiKey: endpoint.api_key ?? "none",
-				},
-				models: Object.fromEntries(
-					endpoint.models.map((m) => [
-						m,
-						{ name: m, tool_call: true, limit: ENDPOINT_LIMIT },
-					]),
-				),
-			},
-		},
-		hosts: [new URL(endpoint.url).hostname],
-		priced: false,
+		problem: `model ${model} names provider "${id}", which OpenCode does not know: connect an OpenAI-compatible endpoint under that name ("openfabriq connect endpoint ${id} --url <its base URL>"), or name a provider of models.dev`,
 	};
 }
 
@@ -172,7 +172,7 @@ export function withoutKeys<T extends { provider?: Record<string, unknown> }>(
 	};
 }
 
-/** Where OpenCode keeps its settings and the catalog of models, in the run's temp folder. */
+/** Where OpenCode keeps its settings, in the run's temp folder. */
 export const openCodeFolder = (temp: string) => join(temp, "opencode");
 
 /**
@@ -194,7 +194,6 @@ export function openCodeEnv(
 		XDG_CACHE_HOME: xdg("cache"),
 		OPENCODE_CONFIG: join(folder, "opencode.json"),
 		OPENCODE_CONFIG_DIR: folder,
-		OPENCODE_MODELS_PATH: join(folder, "models.json"),
 		// All of them, as measured: which one matters alone was not tried.
 		OPENCODE_DISABLE_PROJECT_CONFIG: "1",
 		OPENCODE_DISABLE_CLAUDE_CODE: "1",

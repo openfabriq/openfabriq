@@ -18,6 +18,7 @@ import {
 	githubApp,
 	modelProvider,
 	OPENCODE_VERSION,
+	PROVIDERS,
 	readSecrets,
 	recentRefusals,
 	skillFiles,
@@ -252,7 +253,7 @@ async function openCodeLines(
 		lines.push(
 			"problem" in provider
 				? `✗ ${model}: ${provider.problem}`
-				: `✓ ${model}: ${provider.id === "mistral" ? "Mistral" : `the endpoint ${provider.id}`} is connected`,
+				: `✓ ${model}: ${provider.priced ? PROVIDERS[provider.id]?.name : `the endpoint ${provider.id}`} is connected`,
 		);
 	}
 	return lines;

@@ -7,6 +7,6 @@ it("names the services it knows", async () => {
 	).toEqual({
 		code: 1,
 		output:
-			"Usage: openfabriq connect github [--org name] [--workflows] [--url u] | relay [--url <url>] | slack | linear | sentry | webhook <name> [--remove] | mistral | endpoint <name> --url <base URL> [--remove]",
+			"Usage: openfabriq connect github [--org name] [--workflows] [--url u] | relay [--url <url>] | slack | linear | sentry | webhook <name> [--remove] | provider <id> [--remove] | endpoint <name> --url <base URL> [--remove]",
 	});
 });
