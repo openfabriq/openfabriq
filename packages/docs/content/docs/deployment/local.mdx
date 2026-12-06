@@ -36,7 +36,7 @@ In a terminal, it starts with the studio's address, then the log:
 
 ![openfabriq start in a terminal: the mark, then the studio's address, what the engine watches and its providers, then the activity.](/screenshots/cli/start.png)
 
-**Providers** names each one the engine sends work to, what goes through it, and the login or key it uses. Claude Code is always there, for the studio's chat at least; an agent whose `model` names a provider adds a line, which says what to do when the engine has no login or key for it yet.
+**Providers** names each one the engine sends work to, what goes through it, and the login or key it uses. The studio's chat runs on the `model` of `factory.yaml`. A provider whose line says it has no login or key yet also says what to do.
 
 Open that address, with its token, to follow the runs in the [studio](/studio/overview/). In a pipe or in Docker's logs, the same facts are log lines, the address on the one that starts with `studio on`.
 

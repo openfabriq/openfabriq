@@ -42,7 +42,11 @@ The chat **writes nowhere**: not to GitHub, not to the factory. It starts no run
 
 - Conversations are listed on the left. Reopen one to continue it, or delete it in two clicks. They are stored on the machine, in the project's folder.
 - While the chat answers, a line shows what it is doing ("Read run…") and for how long. The answer continues if you open another page. The stop button ends it.
-- After an answer, the empty input suggests a next message. Press `Tab` or `→` to take it.
+- After an answer, the empty input suggests a next message. Press `Tab` or `→` to take it. Not yet on [another provider](#on-another-provider).
 - Each answer shows its cost. A message cannot cost more than `usd_per_run`.
 - One message at a time per project.
-- The chat runs with your Claude Code, like the runs, and with the same protections: no repository hooks, and file tools limited to the project.
+- The chat runs on the `model` of `factory.yaml`, with your Claude Code, like the runs, and with the same protections: no repository hooks, and file tools limited to the project.
+
+## On another provider [#on-another-provider]
+
+When the `model` of `factory.yaml` names [another provider](/factory/agents/#other-providers), such as `openai-codex/gpt-6-luna`, the chat runs on it too, through Pi, with the engine's login or key for it. It has the same tools, reads only the project's folders, and has no shell. Pi has no search of its own, so the chat searches the code with two more tools, `search_code` and `list_files`, which read what git tracks in the clone. It does not suggest a next message yet.

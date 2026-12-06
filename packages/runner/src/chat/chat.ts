@@ -4,7 +4,8 @@ import {
 	type Options,
 	query,
 } from "@anthropic-ai/claude-agent-sdk";
-import { DEFAULT_MODEL, type Factory, namesProvider } from "@openfabriq/core";
+import type { Models } from "@earendil-works/pi-ai";
+import { type Factory, namesProvider } from "@openfabriq/core";
 import { claudeExecutable } from "../agent/claude.js";
 import { credentialFreeEnv, prepareClaudeAuth } from "../agent/env.js";
 import { insideOnly } from "../agent/guard.js";
@@ -90,10 +91,7 @@ function chatOptions({
 					preset: "claude_code",
 					append: instructions(input.repository, dir),
 				},
-				// The chat runs on Claude Code only: a factory whose model names a provider chats with Claude Code's default.
-				model:
-					input.model ??
-					(namesProvider(factory.model) ? DEFAULT_MODEL : factory.model),
+				model: input.model ?? factory.model,
 				tools: READ,
 				allowedTools: tools.names,
 				mcpServers: { [SERVER]: tools.server },
@@ -118,6 +116,8 @@ export async function* chatTurn(
 	input: ChatTurnInput,
 	run: typeof query = query,
 	extra: ChatTool[] = [],
+	/** The providers a model that names one reaches: the engine's logins, a faux model in tests. */
+	piModels?: () => Models,
 ): AsyncIterable<ChatEvent> {
 	const applied = loadApplied(input.repository);
 	const factory = applied?.factory;
@@ -130,6 +130,23 @@ export async function* chatTurn(
 	}
 	const dir = projectDir(input.repository);
 	const tools = chatTools(input.repository, factory, extra);
+	const model = input.model ?? factory.model;
+	if (namesProvider(model)) {
+		// Pi loads with the first chat that needs it.
+		const { piChatTurn } = await import("./pi.js");
+		yield* piChatTurn(
+			{
+				input,
+				factory,
+				dir,
+				model,
+				tools: tools.tools,
+				instructions: instructions(input.repository, dir),
+			},
+			piModels,
+		);
+		return;
+	}
 	const costBefore = sessionCost(input.repository, input.sessionId);
 	const auth = prepareClaudeAuth(
 		credentialFreeEnv({ name: "openfabriq", email: "openfabriq@localhost" }),

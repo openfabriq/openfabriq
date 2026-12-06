@@ -32,34 +32,45 @@ const CLAUDE_CODE = "Claude Code";
 
 /**
  * Each provider the applied factories send work to, what goes through it, and the credential the
- * engine reaches it with: Claude Code always, for the chat at least, then each provider an agent names.
+ * engine reaches it with. The chat runs on the factory's own model; with no factory yet, on Claude Code.
  */
 export function providerRows(
 	factories: Factory[],
 	claude: string,
 	access: Record<string, ProviderAccess>,
 ): string[] {
-	const uses = new Map<string, Set<string>>([[CLAUDE_CODE, new Set()]]);
-	for (const factory of factories)
+	const on = (model: string) => modelProvider(model)?.provider ?? CLAUDE_CODE;
+	const chat = new Set<string>(factories.length ? [] : [CLAUDE_CODE]);
+	const agents = new Map<string, Set<string>>();
+	// In the order the factories name them, Claude Code first.
+	const providers = new Set<string>([CLAUDE_CODE]);
+	for (const factory of factories) {
+		chat.add(on(factory.model));
+		providers.add(on(factory.model));
 		for (const agent of Object.values(factory.agents)) {
-			const provider =
-				modelProvider(agent.model ?? factory.model)?.provider ?? CLAUDE_CODE;
-			uses.set(provider, (uses.get(provider) ?? new Set()).add(agent.name));
+			const provider = on(agent.model ?? factory.model);
+			providers.add(provider);
+			agents.set(provider, (agents.get(provider) ?? new Set()).add(agent.name));
 		}
-	return [...uses].map(([provider, agents]) => {
-		const names = [...agents].sort();
-		const what = provider === CLAUDE_CODE ? ["the chat", ...names] : names;
-		const reach = access[provider];
-		const how =
-			provider === CLAUDE_CODE
-				? claude
-				: reach?.ready === "login"
-					? "a login in pi-auth.json"
-					: reach?.ready === "key"
-						? "a key in the engine's environment"
-						: `no login or key yet: ${reach?.fix}`;
-		return `${provider} for ${sentenceList(what)}: ${how}`;
-	});
+	}
+	return [...providers]
+		.filter((p) => chat.has(p) || agents.has(p))
+		.map((provider) => {
+			const what = [
+				...(chat.has(provider) ? ["the chat"] : []),
+				...[...(agents.get(provider) ?? [])].sort(),
+			];
+			const reach = access[provider];
+			const how =
+				provider === CLAUDE_CODE
+					? claude
+					: reach?.ready === "login"
+						? "a login in pi-auth.json"
+						: reach?.ready === "key"
+							? "a key in the engine's environment"
+							: `no login or key yet: ${reach?.fix}`;
+			return `${provider} for ${sentenceList(what)}: ${how}`;
+		});
 }
 
 /** The hint under the studio's address. */

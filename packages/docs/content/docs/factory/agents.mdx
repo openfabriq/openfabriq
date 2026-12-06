@@ -94,6 +94,8 @@ An agent on another provider keeps the same [boundaries](#boundaries): its file 
 
 The cost of a run is the provider's, or, on a plan, an estimate at the provider's list price: [`usd_per_run`](/factory/factory-yaml/#limits) counts it after each response of the model.
 
+The studio's [chat](/studio/chat/#on-another-provider) takes the `model` of `factory.yaml`: when it names a provider, the chat runs on that provider too.
+
 ## Tools
 
 | Tool | What the agent can do |

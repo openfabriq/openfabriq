@@ -431,8 +431,18 @@ it("names each provider, what goes through it and how the engine reaches it", ()
 	).toEqual([
 		"Claude Code for the chat, reviewer and wiki: this machine's login",
 		"openai-codex for implementer: a login in pi-auth.json",
-		"google for triage: a key in the engine's environment",
-		"openrouter for reviewer: no login or key yet: set OPENROUTER_API_KEY in the engine's environment",
+		"google for the chat and triage: a key in the engine's environment",
+		"openrouter for the chat and reviewer: no login or key yet: set OPENROUTER_API_KEY in the engine's environment",
+	]);
+	// A factory all on a provider: its chat too, and Claude Code is not used.
+	expect(
+		providerRows(
+			[factory("openai-codex/gpt-6-luna", { implementer: undefined })],
+			login,
+			{ "openai-codex": { ready: "login", fix: "log in" } },
+		),
+	).toEqual([
+		"openai-codex for the chat and implementer: a login in pi-auth.json",
 	]);
 });
 

@@ -154,13 +154,13 @@ export function insideWorktree(
 }
 
 /** The engine's tools as Pi tools: their arguments checked by their own schema before they run. */
-function piTools(tools: EngineTool[]): ToolRegistration[] {
+export function piTools(tools: EngineTool[]): ToolRegistration[] {
 	return tools.map((t) => {
 		const schema = z.object(t.schema);
-		const { $schema: _, ...json } = z.toJSONSchema(schema) as Record<
-			string,
-			unknown
-		>;
+		// The arguments as the model writes them: one with a default may be left out.
+		const { $schema: _, ...json } = z.toJSONSchema(schema, {
+			io: "input",
+		}) as Record<string, unknown>;
 		return defineTool({
 			name: t.name,
 			description: t.description,
