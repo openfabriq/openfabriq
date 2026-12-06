@@ -1,4 +1,4 @@
-import { cronWords } from "@openfabriq/core";
+import { cronWords, modelProvider } from "@openfabriq/core";
 import { capitalized, money, serverWhere } from "../../lib/format.js";
 import type { FactorySettings } from "../../lib/types.js";
 
@@ -74,7 +74,7 @@ function factorySection(s: FactorySettings): Section {
 				key: "model",
 				value: s.model,
 				mono: true,
-				note: "The Claude model agents use, unless an agent's own file names another.",
+				note: defaultModelNote(s.model),
 			},
 			{
 				label: "Time zone",
@@ -113,6 +113,14 @@ function factorySection(s: FactorySettings): Section {
 			},
 		],
 	};
+}
+
+/** Who runs the default model: Claude Code, or the provider it names, through Pi. */
+function defaultModelNote(model: string): string {
+	const named = modelProvider(model);
+	return named
+		? `Agents run on ${named.provider}'s model, through Pi, unless an agent's own file names another.`
+		: "The Claude model agents use, unless an agent's own file names another.";
 }
 
 function limitsSection(s: FactorySettings): Section {

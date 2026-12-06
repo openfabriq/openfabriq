@@ -352,3 +352,13 @@ it("says whether the engine keeps a wiki, and whether what it writes on GitHub i
 		note: "signature: false: what the factory writes on GitHub does not say an agent wrote it.",
 	});
 });
+
+it("says who runs the default model: Claude Code, or another provider through Pi", () => {
+	expect(row(bare, "Default model")?.note).toMatch(/Claude/);
+	const codex = row(
+		{ ...bare, model: "openai-codex/gpt-6-luna" },
+		"Default model",
+	)?.note;
+	expect(codex).toMatch(/openai-codex/);
+	expect(codex).not.toMatch(/Claude/);
+});
