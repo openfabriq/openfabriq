@@ -1,4 +1,13 @@
-import { type ContentBlock, PROTOCOL_VERSION } from "@agentclientprotocol/sdk";
+import {
+	type ContentBlock,
+	type McpServer,
+	PROTOCOL_VERSION,
+} from "@agentclientprotocol/sdk";
+import {
+	BRIDGE_SERVER,
+	type Bridge,
+	startBridge,
+} from "../mcp-bridge/server.js";
 import type { AgentLauncher, AgentRun } from "../port.js";
 import { type AcpCommand, startAcp } from "./client.js";
 import {
@@ -53,6 +62,7 @@ export function acpAgent(
 			onPermission: (request) => permissionAnswer(request, run.tools),
 		});
 		const timers: NodeJS.Timeout[] = [];
+		let bridge: Bridge | undefined;
 		/** Cancels the turn, then stops the process if the agent does not end it. */
 		const stop = () => {
 			if (sessionId)
@@ -83,9 +93,27 @@ export function acpAgent(
 			});
 			const systemPrompt =
 				!!init.agentCapabilities?.sessionCapabilities?.systemPrompt;
+			// The engine's tools and the factory's, through the bridge: the agent's only MCP server.
+			if (run.outputs.tools.length || run.mcp) {
+				bridge = await startBridge(run.outputs.tools, run.mcp);
+				state.mcpUnavailable = bridge.unavailable;
+			}
+			const mcpServers: McpServer[] = bridge
+				? [
+						{
+							name: BRIDGE_SERVER,
+							command: bridge.stdio.command,
+							args: bridge.stdio.args,
+							env: Object.entries(bridge.stdio.env).map(([name, value]) => ({
+								name,
+								value,
+							})),
+						},
+					]
+				: [];
 			const session = await api.request("session/new", {
 				cwd: run.cwd,
-				mcpServers: [],
+				mcpServers,
 				...(systemPrompt
 					? {
 							systemPrompt: {
@@ -133,6 +161,7 @@ export function acpAgent(
 			for (const t of timers) clearTimeout(t);
 			agent.kill("SIGKILL");
 			await agent.exited;
+			await bridge?.close();
 		}
 		return acpResult(run, state);
 	};

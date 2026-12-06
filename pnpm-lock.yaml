@@ -154,6 +154,9 @@ importers:
       '@anthropic-ai/sandbox-runtime':
         specifier: 0.0.83
         version: 0.0.83
+      '@modelcontextprotocol/sdk':
+        specifier: 1.32.2
+        version: 1.32.2(zod@4.6.7)
       '@openfabriq/core':
         specifier: workspace:*
         version: link:../core

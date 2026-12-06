@@ -4,6 +4,8 @@ import { spawn } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { Readable, Writable } from "node:stream";
 import { agent, ndJsonStream } from "@agentclientprotocol/sdk";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
 const scenario = JSON.parse(process.env.FAKE_ACP ?? "{}");
 const log = (entry) =>
@@ -12,6 +14,23 @@ const log = (entry) =>
 		`${JSON.stringify(entry)}\n`,
 	);
 let turn = 0;
+/** The MCP servers session/new gave, and a client of the first, once a step calls a tool. */
+let mcpServers = [];
+let mcp;
+async function mcpClient() {
+	if (mcp) return mcp;
+	const [server] = mcpServers;
+	mcp = new Client({ name: "fake", version: "1" });
+	await mcp.connect(
+		new StdioClientTransport({
+			command: server.command,
+			args: server.args,
+			env: Object.fromEntries(server.env.map((v) => [v.name, v.value])),
+		}),
+	);
+	log({ mcpTools: (await mcp.listTools()).tools.map((t) => t.name) });
+	return mcp;
+}
 let cancelled = false;
 let wake = () => {};
 const sleep = (ms) =>
@@ -35,6 +54,7 @@ const app = agent({ name: "fake" })
 	})
 	.onRequest("session/new", ({ params }) => {
 		log({ method: "session/new", params });
+		mcpServers = params.mcpServers;
 		return {
 			sessionId: "s1",
 			...(scenario.models
@@ -87,6 +107,11 @@ const app = agent({ name: "fake" })
 					],
 				});
 				log({ permission: step.permission.kind, answer });
+			}
+			if (step.mcp) {
+				const client = await mcpClient();
+				const result = await client.callTool(step.mcp);
+				log({ mcp: step.mcp.name, result });
 			}
 			if (step.command) {
 				const child = spawn(step.command[0], step.command.slice(1), {

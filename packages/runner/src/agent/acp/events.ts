@@ -88,6 +88,8 @@ export interface AcpRunState {
 	/** Why the run failed otherwise. */
 	failure?: string;
 	error?: unknown;
+	/** What the MCP bridge could not offer. */
+	mcpUnavailable?: string[];
 }
 
 /** How the run went. The cost is the agent's; stopped without one, a run that reached the model counts its whole budget. */
@@ -110,5 +112,8 @@ export function acpResult(
 		// ACP v1 reports no tokens.
 		tokens: { input: 0, output: 0 },
 		...(state.model ? { model: state.model } : {}),
+		...(state.mcpUnavailable?.length
+			? { mcpUnavailable: state.mcpUnavailable }
+			: {}),
 	};
 }

@@ -2,8 +2,13 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
+import { z } from "zod";
 import { acpAgent, MAX_STOP_ROUNDS } from "../../../src/agent/acp/run.js";
-import type { AgentRun, Stop } from "../../../src/agent/port.js";
+import {
+	type AgentRun,
+	engineTool,
+	type Stop,
+} from "../../../src/agent/port.js";
 
 const FAKE = join(import.meta.dirname, "fake-agent.mjs");
 
@@ -294,4 +299,61 @@ it("fails a run whose agent does not start", async () => {
 	});
 	expect(result).toMatchObject({ status: "failed", costUsd: 0, turns: 0 });
 	expect(result.reason).toBeTruthy();
+});
+
+it("gives the agent the engine's tools and the factory's listed tools through the MCP bridge", async () => {
+	const proposed: string[] = [];
+	const comment = engineTool({
+		name: "add_comment",
+		description: "Comment on the issue.",
+		schema: { body: z.string() },
+		run: async ({ body }) => {
+			proposed.push(body);
+			return { text: "Recorded." };
+		},
+	});
+	const server = join(
+		import.meta.dirname,
+		"../../../../../e2e/support/mcp-server.mjs",
+	);
+	const { result, received } = await play(
+		{
+			turns: [
+				[
+					{
+						mcp: {
+							name: "add_comment",
+							arguments: { body: "Looked into it." },
+						},
+					},
+					{ mcp: { name: "tracker__echo", arguments: { text: "ping" } } },
+					usage(0.2),
+				],
+			],
+		},
+		{
+			outputs: { tools: [comment], propose: () => {} },
+			mcp: {
+				servers: {
+					tracker: { command: process.execPath, args: [server], env: {} },
+				},
+				tools: { tracker: ["echo", "missing"] },
+			},
+		},
+	);
+	expect(proposed).toEqual(["Looked into it."]);
+	expect(received.find((r) => r.mcpTools)?.mcpTools).toEqual([
+		"add_comment",
+		"tracker__echo",
+	]);
+	expect(
+		JSON.stringify(received.find((r) => r.mcp === "tracker__echo")?.result),
+	).toContain("ping");
+	expect(result).toMatchObject({
+		status: "succeeded",
+		mcpUnavailable: ["tracker.missing"],
+	});
+	expect(received[1]?.params).toMatchObject({
+		mcpServers: [{ name: "openfabriq" }],
+	});
 });
