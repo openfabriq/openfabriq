@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { type Factory, factoryRuntime, type Runtime } from "@openfabriq/core";
+import { opencodeChat } from "../agent/opencode/opencode.js";
 import type { EngineTool } from "../agent/port.js";
 import { errorText } from "../files.js";
 import { loadApplied, notLoadedText, projectDir } from "../state/projects.js";
@@ -73,7 +74,7 @@ Your job: help the user understand and improve their factory, and answer questio
 /** One message of a conversation with a project's factory, streamed as chat events. */
 export async function* chatTurn(
 	input: ChatTurnInput,
-	runtimes: ChatRuntime[] = [claudeChat()],
+	runtimes: ChatRuntime[] = [claudeChat(), opencodeChat()],
 	extra: EngineTool[] = [],
 ): AsyncIterable<ChatEvent> {
 	const applied = loadApplied(input.repository);

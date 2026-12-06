@@ -47,6 +47,10 @@ const server = createServer((req, res) => {
 				results: messages
 					.filter((m) => m.role === "tool")
 					.map((m) => JSON.stringify(m.content).slice(0, 2000)),
+				// The person's messages: a resumed conversation carries the earlier ones.
+				users: messages
+					.filter((m) => m.role === "user")
+					.map((m) => JSON.stringify(m.content).slice(0, 2000)),
 			})}\n`,
 		);
 		const done = messages.filter((m) => m.role === "tool").length;

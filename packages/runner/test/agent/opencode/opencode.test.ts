@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import {
 	chmodSync,
 	existsSync,
+	mkdirSync,
 	mkdtempSync,
 	readFileSync,
 	realpathSync,
@@ -9,11 +10,17 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { type Factory, loadFactory } from "@openfabriq/core";
 import { expect, it } from "vitest";
 import { z } from "zod";
 import type { Connections } from "../../../src/agent/opencode/config.js";
-import { opencode } from "../../../src/agent/opencode/opencode.js";
+import {
+	opencode,
+	opencodeChat,
+} from "../../../src/agent/opencode/opencode.js";
 import { type AgentRun, engineTool } from "../../../src/agent/port.js";
+import type { ChatSession } from "../../../src/chat/chat.js";
+import type { ChatEvent } from "../../../src/chat/events.js";
 
 const FAKE = join(import.meta.dirname, "../acp/fake-agent.mjs");
 const FAKE_MODEL = join(
@@ -113,7 +120,9 @@ it("fails the run with what is missing when the model's provider is not connecte
 	}).launch(run());
 	expect(result).toMatchObject({
 		status: "failed",
-		reason: expect.stringContaining('run "openfabriq connect provider mistral"'),
+		reason: expect.stringContaining(
+			'run "openfabriq connect provider mistral"',
+		),
 		costUsd: 0,
 	});
 });
@@ -195,6 +204,177 @@ it.skipIf(!OPENCODE_BIN)(
 			expect(result.costUsd).toBe(1);
 			// The bridge's tool is told as the engine's output.
 			expect(steps).toContain(true);
+		} finally {
+			model.kill();
+		}
+	},
+	120_000,
+);
+
+/** A project's folder for the chat: its clone, applied factory and runs. */
+function chatProject() {
+	const dir = realpathSync(mkdtempSync(join(tmpdir(), "openfabriq-occhat-")));
+	for (const name of ["repo", "factory", "runs"]) mkdirSync(join(dir, name));
+	writeFileSync(join(dir, "factory/factory.yaml"), "name: MARKER_FACTORY\n");
+	return dir;
+}
+
+const chatFactory = loadFactory({
+	"factory.yaml":
+		"name: F\nrepository: acme/app\nmaintainers: [alice]\nruntime: opencode\nmodel: lab/model-a\n",
+}).factory as Factory;
+
+async function chatTurn(
+	runtime: ReturnType<typeof opencodeChat>,
+	more: Partial<ChatSession> & { dir: string },
+) {
+	const events: ChatEvent[] = [];
+	for await (const event of runtime.turn({
+		repository: "acme/app",
+		factory: chatFactory,
+		message: "What is the factory called?",
+		model: "lab/model-a",
+		instructions: "You are the chat.",
+		tools: [],
+		costBefore: 0,
+		abort: new AbortController(),
+		...more,
+	}))
+		events.push(event);
+	return events;
+}
+
+it("chats on OpenCode read only, in the clone, with the factory and the runs open to read and its conversations kept in the project", async () => {
+	const dir = chatProject();
+	const log = join(dir, "fake.jsonl");
+	const binary = join(dir, "opencode");
+	writeFileSync(
+		binary,
+		`#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(FAKE)}\n`,
+	);
+	chmodSync(binary, 0o755);
+	process.env.FAKE_ACP = JSON.stringify({
+		turns: [
+			[
+				{
+					shell:
+						'grep -c l-secret "$OPENCODE_CONFIG"; echo "data: $XDG_DATA_HOME"; cat "$OPENCODE_CONFIG"',
+				},
+			],
+		],
+	});
+	process.env.FAKE_ACP_LOG = log;
+	try {
+		const events = await chatTurn(
+			opencodeChat({
+				binary,
+				connections: () => ({
+					endpoints: {
+						lab: {
+							url: "http://10.0.0.5:8000/v1",
+							api_key: "l-secret",
+							models: ["model-a"],
+						},
+					},
+				}),
+				sandbox: false,
+			}),
+			{ dir },
+		);
+		expect(events.at(-1)).toMatchObject({ type: "done", unmeasured: true });
+	} finally {
+		delete process.env.FAKE_ACP;
+		delete process.env.FAKE_ACP_LOG;
+	}
+	const received = lines(log);
+	const shell = String(received.find((r) => r.shell)?.shell);
+	expect(shell).toMatch(/^0\n/);
+	expect(shell).toContain(`data: ${join(dir, "chat-runtime/opencode")}`);
+	const config = JSON.parse(shell.slice(shell.indexOf("{")));
+	expect(config.permission).toMatchObject({
+		"*": "deny",
+		read: "allow",
+		external_directory: {
+			"*": "deny",
+			[join(dir, "factory/**")]: "allow",
+			[join(dir, "runs/**")]: "allow",
+		},
+	});
+	expect(config.permission).not.toHaveProperty("bash");
+	expect(config.permission).not.toHaveProperty("edit");
+	const created = received.find((r) => r.method === "session/new")?.params as {
+		cwd: string;
+	};
+	expect(created.cwd).toBe(join(dir, "repo"));
+});
+
+it.skipIf(!OPENCODE_BIN)(
+	"chats on the real OpenCode in its sandbox: reads the applied factory, resumes the conversation, and reads nothing outside the project",
+	async () => {
+		const dir = chatProject();
+		const outside = realpathSync(
+			mkdtempSync(join(tmpdir(), "openfabriq-out-")),
+		);
+		writeFileSync(join(outside, "secret.md"), "MARKER_OUTSIDE\n");
+		const modelLog = join(dir, "model.jsonl");
+		const model = spawn(process.execPath, [FAKE_MODEL, "0", modelLog], {
+			env: {
+				...process.env,
+				FAKE_KEY: "lab-secret",
+				FAKE_STEPS: JSON.stringify([
+					{
+						tool: "read",
+						args: { filePath: join(dir, "factory/factory.yaml") },
+					},
+					{ tool: "read", args: { filePath: join(outside, "secret.md") } },
+					{ text: "It is MARKER_FACTORY." },
+				]),
+			},
+			stdio: ["ignore", "pipe", "inherit"],
+		});
+		try {
+			const port = await new Promise<string>((resolve) =>
+				model.stdout.once("data", (d) => resolve(String(d).trim())),
+			);
+			const runtime = opencodeChat({
+				binary: OPENCODE_BIN ?? "opencode",
+				connections: () => ({
+					endpoints: {
+						lab: {
+							url: `http://127.0.0.1:${port}/v1`,
+							api_key: "lab-secret",
+							models: ["model-a"],
+						},
+					},
+				}),
+			});
+			const first = await chatTurn(runtime, { dir });
+			const session = first.find((e) => e.type === "session") as
+				| { sessionId: string }
+				| undefined;
+			expect(session?.sessionId).toBeTruthy();
+			expect(first.at(-1)).toMatchObject({ type: "done" });
+			const second = await chatTurn(runtime, {
+				dir,
+				sessionId: session?.sessionId as string,
+				message: "And now?",
+			});
+			expect(second.find((e) => e.type === "session")).toBeUndefined();
+			expect(second.filter((e) => e.type === "text").length).toBeGreaterThan(0);
+			const requests = lines(modelLog).filter(
+				(r) => (r.tools as string[]).length,
+			);
+			// Read only: no edit, no shell, no web.
+			expect(requests[0]?.tools).toEqual(expect.arrayContaining(["read"]));
+			for (const tool of ["bash", "edit", "write", "webfetch"])
+				expect(requests[0]?.tools).not.toContain(tool);
+			const results = JSON.stringify(requests.map((r) => r.results));
+			expect(results).toContain("MARKER_FACTORY");
+			expect(results).not.toContain("MARKER_OUTSIDE");
+			// The second turn carries the first one's message: the conversation was resumed.
+			const users = JSON.stringify(requests.at(-1)?.users);
+			expect(users).toContain("What is the factory called?");
+			expect(users).toContain("And now?");
 		} finally {
 			model.kill();
 		}

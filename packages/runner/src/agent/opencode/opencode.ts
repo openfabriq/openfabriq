@@ -1,7 +1,10 @@
 import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
+import { acpChat } from "../../chat/acp.js";
+import type { ChatRuntime } from "../../chat/chat.js";
 import { readSecrets } from "../../state/secrets.js";
 import { acpAgent } from "../acp/run.js";
+import { credentialFreeEnv } from "../env.js";
 import type { AgentRuntime } from "../port.js";
 import {
 	type Connections,
@@ -20,6 +23,27 @@ const onPath = (name: string, path = process.env.PATH ?? "") =>
 		.split(delimiter)
 		.map((dir) => join(dir, name))
 		.find((file) => existsSync(file));
+
+/** Makes the folders of OpenCode's environment, and gives it the machine's ripgrep. */
+function openCodeHome(env: Record<string, string>): Record<string, string> {
+	for (const key of [
+		"HOME",
+		"XDG_CONFIG_HOME",
+		"XDG_DATA_HOME",
+		"XDG_STATE_HOME",
+		"XDG_CACHE_HOME",
+		"OPENCODE_CONFIG_DIR",
+	])
+		mkdirSync(env[key] as string, { recursive: true });
+	// Its skill, grep and glob tools need ripgrep, which it would download from GitHub: the machine's.
+	const rg = onPath("rg", env.PATH);
+	const bin = join(env.XDG_CACHE_HOME as string, "opencode", "bin");
+	if (rg && !existsSync(join(bin, "rg"))) {
+		mkdirSync(bin, { recursive: true });
+		symlinkSync(rg, join(bin, "rg"));
+	}
+	return env;
+}
 
 /**
  * The opencode runtime: OpenCode over ACP, in the sandbox of its whole process. Each run gets its
@@ -41,23 +65,7 @@ export function opencode({
 			(run, temp) => {
 				const found = modelProvider(run.model, connections());
 				if ("problem" in found) throw new Error(found.problem);
-				const env = openCodeEnv(run.env, temp);
-				for (const key of [
-					"HOME",
-					"XDG_CONFIG_HOME",
-					"XDG_DATA_HOME",
-					"XDG_STATE_HOME",
-					"XDG_CACHE_HOME",
-					"OPENCODE_CONFIG_DIR",
-				])
-					mkdirSync(env[key] as string, { recursive: true });
-				// OpenCode's skill tool needs ripgrep, which it would download from GitHub: the machine's.
-				const rg = onPath("rg", run.env.PATH);
-				if (rg) {
-					const bin = join(env.XDG_CACHE_HOME as string, "opencode", "bin");
-					mkdirSync(bin, { recursive: true });
-					symlinkSync(rg, join(bin, "rg"));
-				}
+				const env = openCodeHome(openCodeEnv(run.env, temp));
 				const instructions = join(temp, "instructions.md");
 				writeFileSync(instructions, run.instructions);
 				const config = openCodeConfig({
@@ -86,4 +94,66 @@ export function opencode({
 			{ sandbox },
 		),
 	};
+}
+
+/**
+ * The chat on OpenCode: read only (its read tools, the chat's tools through the bridge, no edit, no
+ * shell, no web), in the project's clone, with its applied factory and runs open to read. Its
+ * conversations stay in `state`, the runtime's chat folder of the project, between turns.
+ */
+export function opencodeChat({
+	binary = "opencode",
+	connections = (): Connections => readSecrets(),
+	sandbox = true,
+}: {
+	binary?: string;
+	connections?: () => Connections;
+	sandbox?: boolean;
+} = {}): ChatRuntime {
+	return acpChat(
+		"opencode",
+		// Reasoning streams when the model gives it; OpenCode suggests no next message.
+		{ resume: true, reasoning: true, suggestions: false },
+		(session, temp, state) => {
+			const found = modelProvider(session.model, connections());
+			if ("problem" in found) throw new Error(found.problem);
+			const env = openCodeHome({
+				...openCodeEnv(
+					credentialFreeEnv({
+						name: "openfabriq",
+						email: "openfabriq@localhost",
+					}),
+					temp,
+				),
+				// Its database of conversations: the one folder kept between turns.
+				XDG_DATA_HOME: state,
+			});
+			const instructions = join(temp, "instructions.md");
+			writeFileSync(instructions, session.instructions);
+			const config = openCodeConfig({
+				model: session.model,
+				provider: found.provider,
+				providerId: found.id,
+				tools: ["read"],
+				network: [],
+				instructions,
+				readable: [join(session.dir, "factory"), join(session.dir, "runs")],
+			});
+			const file = env.OPENCODE_CONFIG as string;
+			writeFileSync(file, JSON.stringify(config, null, 2));
+			const cwd = join(session.dir, "repo");
+			return {
+				command: binary,
+				args: ["acp", "--cwd", cwd],
+				cwd,
+				env,
+				modelHosts: found.hosts,
+				instructionsGiven: true,
+				priced: found.priced,
+				afterSession: () =>
+					writeFileSync(file, JSON.stringify(withoutKeys(config), null, 2)),
+			};
+		},
+		{ sandbox },
+	);
 }

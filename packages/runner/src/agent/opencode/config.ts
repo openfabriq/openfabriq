@@ -123,6 +123,8 @@ export function openCodeConfig(run: {
 	instructions: string;
 	/** The folder of the agent's skills, skills/<name>/SKILL.md. */
 	skills?: string;
+	/** Folders besides the working one its file tools read: the chat's applied factory and runs. */
+	readable?: string[];
 }) {
 	const allowed = run.tools.flatMap((tool) => PERMISSIONS[tool]);
 	if (run.tools.includes("web") && networkSites(run.network) === "any")
@@ -142,7 +144,14 @@ export function openCodeConfig(run: {
 			skill: "allow",
 			// The engine's tools: the factory already chose which exist.
 			[`${BRIDGE_SERVER}_*`]: "allow",
-			external_directory: "deny",
+			external_directory: run.readable?.length
+				? {
+						"*": "deny",
+						...Object.fromEntries(
+							run.readable.map((dir) => [join(dir, "**"), "allow"]),
+						),
+					}
+				: "deny",
 		},
 		instructions: [run.instructions],
 		...(run.skills ? { skills: { paths: [join(run.skills, "skills")] } } : {}),
