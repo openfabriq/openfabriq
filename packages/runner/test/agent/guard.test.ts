@@ -33,6 +33,8 @@ mkdirSync(worktree);
 mkdirSync(plugin);
 writeFileSync(join(root, "secrets.json"), "{}");
 symlinkSync(join(root, "secrets.json"), join(worktree, "link.json"));
+symlinkSync(join(root, "not-yet.sh"), join(worktree, "planted.sh"));
+symlinkSync(join(root, "nowhere"), join(worktree, "planted-dir"));
 
 const decision = async (tool: string, input: Record<string, unknown>) => {
 	const out = await insideOnly(worktree, [plugin])(
@@ -100,6 +102,8 @@ it("keeps the file tools in the worktree", async () => {
 		["Read", { file_path: join(root, "secrets.json") }],
 		["Read", { file_path: "../secrets.json" }],
 		["Read", { file_path: "link.json" }], // a link of the repo, to outside
+		["Write", { file_path: "planted.sh" }], // a link to nowhere: writing through it creates a file outside
+		["Write", { file_path: "planted-dir/x.sh" }], // the same, through a folder that does not exist yet
 		["Grep", { pattern: "x", path: root }],
 		["Glob", { pattern: "../*" }],
 		["Edit", { file_path: join(plugin, "SKILL.md") }],

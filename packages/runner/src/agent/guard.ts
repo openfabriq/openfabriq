@@ -1,4 +1,4 @@
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, realpathSync } from "node:fs";
 import {
 	basename,
 	dirname,
@@ -28,6 +28,31 @@ export function realPath(path: string): string {
 		dir = dirname(dir);
 	}
 	return join(realpathSync(dir), rest);
+}
+
+/**
+ * The real path of a file that may not exist yet, links followed; undefined when a link on the way
+ * points nowhere: writing through it would create its target, wherever it is.
+ */
+export function canonicalPath(path: string): string | undefined {
+	let existing = resolve(path);
+	const rest: string[] = [];
+	for (;;) {
+		try {
+			// lstat, unlike existsSync, sees a link whose target is missing.
+			lstatSync(existing);
+			break;
+		} catch {
+			if (dirname(existing) === existing) return undefined;
+			rest.unshift(basename(existing));
+			existing = dirname(existing);
+		}
+	}
+	try {
+		return join(realpathSync(existing), ...rest);
+	} catch {
+		return undefined;
+	}
 }
 
 export const within = (path: string, root: string) => {
@@ -89,8 +114,9 @@ export function insideOnly(cwd: string, readAlso: string[] = []): HookCallback {
 		].filter((p): p is string => typeof p === "string");
 		const allowed = kind === "read" ? roots : roots.slice(0, 1);
 		const refused = paths.find((p) => {
-			const target = realPath(resolve(input.cwd || cwd, p));
+			const target = canonicalPath(resolve(input.cwd || cwd, p));
 			return (
+				!target ||
 				!allowed.some((root) => within(target, root)) ||
 				(kind === "write" &&
 					// Case-insensitive: APFS and NTFS take .CLAUDE/Settings.JSON for the same file.
