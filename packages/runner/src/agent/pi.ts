@@ -47,7 +47,6 @@ import { z } from "zod";
 import { errorText } from "../files.js";
 import { fileCredentials } from "../state/pi-logins.js";
 import { piAuthPath } from "../state/secrets.js";
-import { git } from "../workspace/hardened-git.js";
 import {
 	type AgentShell,
 	agentShell,
@@ -220,7 +219,7 @@ export function piLauncher(deps: { models: () => Models }): AgentLauncher {
 			if (run.tools.includes("shell"))
 				shell = await agentShell(run.cwd, run.network);
 			const guard = insideWorktree(run.cwd, shell ? [shell.tmp] : []);
-			const coding = codingTools(run.tools, run.cwd, async (execution) => {
+			const coding = codingTools(run.tools, run.git, async (execution) => {
 				if (!shell)
 					throw new Error("the shell is not one of this agent's tools");
 				// Nothing of the engine's environment: the agent's own, credential-free.
@@ -457,15 +456,16 @@ const settledReason = (settled: {
 			"Pi ended without an answer";
 
 /** Pi's tools the agent's `tools` give it; `prepare` runs each shell command in the sandbox. */
-function codingTools(tools: Tool[], cwd: string, prepare: BashPrepare) {
+function codingTools(
+	tools: Tool[],
+	git: AgentRun["git"],
+	prepare: BashPrepare,
+) {
 	return defineExtension({
 		name: "coding",
 		tools: [
 			...(tools.includes("read")
-				? [
-						createReadTool(),
-						...piTools(codeSearchTools((args) => git(cwd, args))),
-					]
+				? [createReadTool(), ...piTools(codeSearchTools(git))]
 				: []),
 			...(tools.includes("edit") ? [createWriteTool(), createEditTool()] : []),
 			...(tools.includes("shell") ? [createBashTool({ prepare })] : []),

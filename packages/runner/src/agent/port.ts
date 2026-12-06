@@ -50,6 +50,8 @@ export interface AgentRun {
 	instructions: string;
 	/** The worktree: the only folder its file tools reach. */
 	cwd: string;
+	/** git in the worktree, from the engine, for an adapter's own search tools: never the agent's `.git`. */
+	git: (args: string[]) => Promise<string>;
 	model: string;
 	tools: Tool[];
 	/** What its shell and web tool reach. */

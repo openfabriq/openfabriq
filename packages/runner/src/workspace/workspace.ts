@@ -208,6 +208,8 @@ export interface Workspace {
 	 * (.npmrc, node_modules) come from the branch (VULN-011). Rejects when the sandbox cannot start.
 	 */
 	mcpServer(clone: string, command: string, network: Network): Promise<string>;
+	/** git in the worktree, from the engine: a `.git` the agent rewrote never sends it out of `dir`. */
+	git(clone: string, dir: string, args: string[]): Promise<string>;
 }
 
 /** The engine's worktrees, and where origin's branches were when each was created. */
@@ -511,6 +513,7 @@ export function createWorkspace(): Workspace {
 		},
 		run: runSandboxed,
 		mcpServer: sandboxedMcpServer,
+		git: worktreeGit,
 		plugin: buildPlugin,
 	};
 	return self;

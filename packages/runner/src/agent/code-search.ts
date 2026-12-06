@@ -4,7 +4,8 @@ import { errorText } from "../files.js";
 import { type EngineTool, engineTool } from "./port.js";
 
 // What Claude Code's Grep and Glob give an agent that reads, for Pi, which has no search of its own:
-// git's, on the checkout. A pathspec cannot leave it, and the engine's hardened git runs no hook.
+// git's, on the checkout. A pathspec cannot leave it; the caller's git must not trust a `.git` the agent
+// can write, or a work tree it points elsewhere would be searched instead.
 
 /** Pi's search tools, and the names the transcript and the studio know them by: Claude Code's. */
 export const SEARCH_TOOLS: Record<string, string> = {
@@ -12,7 +13,7 @@ export const SEARCH_TOOLS: Record<string, string> = {
 	list_files: "Glob",
 };
 
-/** `git` runs git in the checkout with these arguments and returns its output. */
+/** `git` runs the engine's git in the checkout with these arguments and returns its output. */
 export function codeSearchTools(
 	git: (args: string[]) => Promise<string>,
 ): EngineTool[] {

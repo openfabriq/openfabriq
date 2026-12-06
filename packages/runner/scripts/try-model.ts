@@ -16,6 +16,7 @@ import { namesProvider } from "@openfabriq/core";
 import { z } from "zod";
 import { piAgent } from "../dist/agent/pi.js";
 import { credentialFreeEnv, engineTool } from "../dist/index.js";
+import { worktreeGit } from "../dist/workspace/hardened-git.js";
 
 const models = process.argv.slice(2);
 if (models.length === 0) {
@@ -52,7 +53,7 @@ function workspace() {
 	git(clone, "commit", "-qm", "price");
 	const cwd = join(root, "worktree");
 	git(clone, "worktree", "add", "-q", "-b", "fix", cwd);
-	return { root, cwd };
+	return { root, clone, cwd };
 }
 
 const testPasses = (cwd: string) =>
@@ -66,7 +67,7 @@ for (const model of models) {
 		);
 		continue;
 	}
-	const { root, cwd } = workspace();
+	const { root, clone, cwd } = workspace();
 	const comments: string[] = [];
 	let checks = 0;
 	const started = Date.now();
@@ -76,6 +77,7 @@ for (const model of models) {
 		instructions:
 			"You work on a repository for openfabriq. Change only what the task needs.",
 		cwd,
+		git: (args) => worktreeGit(clone, cwd, args),
 		model,
 		tools: ["read", "edit", "shell"],
 		network: [],

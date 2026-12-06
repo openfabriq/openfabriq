@@ -38,6 +38,7 @@ import {
 	PI_AI_VERSION,
 	providerAccess,
 } from "../../src/state/pi-logins.js";
+import { worktreeGit } from "../../src/workspace/hardened-git.js";
 import {
 	agentShellSandbox,
 	endedGroups,
@@ -46,6 +47,26 @@ import {
 
 const worktree = () =>
 	realpathSync(mkdtempSync(join(tmpdir(), "openfabriq-pi-test-")));
+
+/** A clone whose one commit has `files`, and a run's worktree of it, as the engine makes them. */
+function checkout(files: Record<string, string>) {
+	const root = worktree();
+	const clone = join(root, "repo");
+	mkdirSync(clone);
+	const git = (...args: string[]) => execFileSync("git", args, { cwd: clone });
+	git("init", "-q");
+	for (const [path, text] of Object.entries(files))
+		writeFileSync(join(clone, path), text);
+	git("add", "--all");
+	git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base");
+	const dir = join(root, "worktrees", "run-1");
+	git("worktree", "add", "-q", "--detach", dir);
+	return {
+		root,
+		dir,
+		git: (args: string[]) => worktreeGit(clone, dir, args),
+	};
+}
 
 /** A launcher whose model answers what `steps` say, priced like a small model so a budget counts. */
 function scripted(steps: FauxResponseStep[]) {
@@ -77,6 +98,7 @@ function runIn(cwd: string, change: Partial<AgentRun> = {}) {
 		prompt: "Do the work.",
 		instructions: "You work for openfabriq.",
 		cwd,
+		git: async () => "",
 		model: "faux/faux-1",
 		tools: ["read", "edit"],
 		network: [],
@@ -323,11 +345,9 @@ describe("a run on Pi", () => {
 	});
 
 	it("searches the code with git, which Pi has no tool for, and the studio reads it as Grep and Glob", async () => {
-		const cwd = worktree();
-		execFileSync("git", ["init", "-q"], { cwd });
+		const { dir: cwd, git } = checkout({ ".gitignore": "build/\n" });
 		mkdirSync(join(cwd, "src"));
 		writeFileSync(join(cwd, "src", "price.js"), "export const vat = 0.2;\n");
-		writeFileSync(join(cwd, ".gitignore"), "build/\n");
 		mkdirSync(join(cwd, "build"));
 		writeFileSync(join(cwd, "build", "price.js"), "const vat = 0.2;\n");
 		const launch = scripted([
@@ -337,7 +357,7 @@ describe("a run on Pi", () => {
 			fauxAssistantMessage("Found it."),
 		]);
 		// No shell: the search is all the agent has to find code.
-		const { run } = runIn(cwd, { tools: ["read"] });
+		const { run } = runIn(cwd, { tools: ["read"], git });
 		expect(await launch(run)).toMatchObject({ status: "succeeded" });
 		const transcript = lines(run.transcript);
 		const uses = transcript.flatMap((line) =>
@@ -362,6 +382,45 @@ describe("a run on Pi", () => {
 		expect(results[0]).not.toContain("build/");
 		expect(results[1]).toContain("src/price.js");
 		expect(results[2]).toContain("No match.");
+	});
+
+	it("keeps the search in the checkout when the agent pointed its .git elsewhere", async () => {
+		const { root, dir, git } = checkout({
+			"price.js": "export const vat = 0.2;\n",
+		});
+		const outside = join(root, "outside");
+		mkdirSync(outside);
+		writeFileSync(join(outside, "secret.txt"), "vat=hunter2\n");
+		// What the agent's edit tool can do: a git dir of its own, whose work tree is anywhere.
+		const fake = join(dir, "fake");
+		execFileSync("git", ["init", "-q", "--bare", fake]);
+		execFileSync("git", [
+			"config",
+			"--file",
+			join(fake, "config"),
+			"core.bare",
+			"false",
+		]);
+		execFileSync("git", [
+			"config",
+			"--file",
+			join(fake, "config"),
+			"core.worktree",
+			outside,
+		]);
+		writeFileSync(join(dir, ".git"), "gitdir: ./fake\n");
+		const launch = scripted([
+			call("search_code", { pattern: "vat" }),
+			call("list_files", {}),
+			fauxAssistantMessage("Done."),
+		]);
+		const { run } = runIn(dir, { tools: ["read"], git });
+		expect(await launch(run)).toMatchObject({ status: "succeeded" });
+		const results = lines(run.transcript)
+			.filter((line) => line.message?.content?.[0]?.type === "tool_result")
+			.map((line) => JSON.stringify(line.message.content[0].content));
+		expect(results[0]).toContain("price.js:1:export const vat");
+		expect(results.join()).not.toContain("secret");
 	});
 
 	it("checks an engine tool's arguments by its schema before it runs", async () => {

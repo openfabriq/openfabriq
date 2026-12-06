@@ -87,6 +87,7 @@ function fakeGitHub(): GitHub {
 const workspace: Workspace = {
 	settle: async () => "judged",
 	mcpServer: async (_clone, command) => command,
+	git: async () => "",
 	create: async () => {},
 	remove: async (_clone, dir) => {
 		removed.push(dir);
