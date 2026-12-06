@@ -1,5 +1,5 @@
 import {
-	type ChatTool,
+	type EngineTool,
 	type RunRecord,
 	readAppliedFactory,
 	readChats,
@@ -35,7 +35,7 @@ export function appChatTools(
 	repository: string,
 	subjectStates: (urls: string[], maxAgeMs?: number) => Promise<SubjectStates>,
 	now = () => new Date(),
-): ChatTool[] {
+): EngineTool[] {
 	return [
 		readTool(
 			"metrics",

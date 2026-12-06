@@ -1,10 +1,11 @@
 import { createInterface, type Interface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
-import { createSdkMcpServer } from "@anthropic-ai/claude-agent-sdk";
+import { createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk";
 import type { Factory } from "@openfabriq/core";
 import { z } from "zod";
+import type { EngineTool, ToolAnswer } from "../agent/port.js";
 import { listProjects, loadApplied, notLoadedText } from "../state/projects.js";
-import { type ChatTool, chatTools } from "./tools.js";
+import { chatTools } from "./tools.js";
 
 type McpServer = ReturnType<typeof createSdkMcpServer>["instance"];
 type Transport = Parameters<McpServer["connect"]>[0];
@@ -22,8 +23,8 @@ const PROJECT = z
 		"The project, owner/repo; needed only when this machine runs several",
 	);
 
-const failed = (message: string) => ({
-	content: [{ type: "text" as const, text: message }],
+const failed = (message: string): ToolAnswer => ({
+	text: message,
 	isError: true,
 });
 
@@ -48,32 +49,40 @@ function projectOf(asked: unknown, projects: string[]) {
  * Each tool takes the project, and reads its applied factory at each call: an apply shows at once.
  */
 export function factoryMcpServer(
-	appTools: (repository: string) => ChatTool[] = () => [],
+	appTools: (repository: string) => EngineTool[] = () => [],
 	projects = () => listProjects().map((p) => p.repository),
 ): McpServer {
 	const toolsOf = (repository: string, factory: Factory) =>
-		chatTools(repository, factory, appTools(repository)).tools;
+		chatTools(repository, factory, appTools(repository));
 	// Only their names, descriptions and inputs: a call runs the tools of the project it names.
 	const listed = toolsOf("owner/repo", {} as Factory);
-	const tools = listed.map(
-		(listing): ChatTool => ({
-			...listing,
-			inputSchema: { project: PROJECT, ...listing.inputSchema },
-			annotations: { readOnlyHint: true },
-			handler: async ({ project, ...args }, extra) => {
-				const repository = projectOf(project, projects());
-				if (typeof repository !== "string") return repository;
-				const applied = loadApplied(repository);
-				if (!applied?.factory)
-					return failed(notLoadedText(repository, applied));
-				const tool = toolsOf(repository, applied.factory).find(
-					(t) => t.name === listing.name,
-				);
-				return tool
-					? tool.handler(args, extra)
-					: failed(`No tool ${listing.name}.`);
+	const answer = async (
+		{ project, ...args }: Record<string, unknown>,
+		name: string,
+	) => {
+		const repository = projectOf(project, projects());
+		if (typeof repository !== "string") return repository;
+		const applied = loadApplied(repository);
+		if (!applied?.factory) return failed(notLoadedText(repository, applied));
+		const found = toolsOf(repository, applied.factory).find(
+			(t) => t.name === name,
+		);
+		return found ? found.run(args) : failed(`No tool ${name}.`);
+	};
+	const tools = listed.map((listing) =>
+		tool(
+			listing.name,
+			listing.description,
+			{ project: PROJECT, ...listing.schema },
+			async (args) => {
+				const { text, isError } = await answer(args, listing.name);
+				return {
+					content: [{ type: "text" as const, text }],
+					...(isError ? { isError: true } : {}),
+				};
 			},
-		}),
+			{ annotations: { readOnlyHint: true } },
+		),
 	);
 	return createSdkMcpServer({
 		name: "openfabriq",

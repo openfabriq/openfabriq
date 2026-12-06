@@ -9,8 +9,9 @@ import type {
 } from "@anthropic-ai/claude-agent-sdk";
 import { loadFactory } from "@openfabriq/core";
 import { beforeEach, expect, it } from "vitest";
-import { chatTurn } from "../../src/chat/chat.js";
-import { type ChatEvent, toChatEvents } from "../../src/chat/events.js";
+import { type ChatRuntime, chatTurn } from "../../src/chat/chat.js";
+import { claudeChat, toChatEvents } from "../../src/chat/claude.js";
+import type { ChatEvent } from "../../src/chat/events.js";
 import { readChats } from "../../src/chat/records.js";
 import { chatTools } from "../../src/chat/tools.js";
 import { condenseTranscript } from "../../src/chat/transcript.js";
@@ -196,15 +197,12 @@ it("gives the chat read-only tools on the factory and its runs", async () => {
 	const files = readAppliedFiles(REPO);
 	const factory = files && loadFactory(files).factory;
 	if (!factory) throw new Error("the example factory does not load");
-	const { tools, names } = chatTools(REPO, factory);
-	expect(names).toEqual(TOOLS);
-	const call = async (name: string, args: object) => {
+	const tools = chatTools(REPO, factory);
+	expect(tools.map((t) => `mcp__openfabriq__${t.name}`)).toEqual(TOOLS);
+	const call = async (name: string, args: Record<string, unknown>) => {
 		const t = tools.find((t) => t.name === name);
-		const out = (await t?.handler(args as never, {})) as {
-			content: { text: string }[];
-			isError?: boolean;
-		};
-		return { text: out.content[0]?.text ?? "", isError: out.isError };
+		const out = await t?.run(args);
+		return { text: out?.text ?? "", isError: out?.isError };
 	};
 	const overview = await call("factory_overview", {});
 	expect(overview.text).toContain('"usd_per_run": 5');
@@ -282,11 +280,9 @@ it("tells which integrations a factory uses and which are connected, never a sec
 		join(process.env.OPENFABRIQ_HOME ?? "", "secrets.json"),
 		JSON.stringify({ slack: { bot_token: "xoxb-1" } }),
 	);
-	const { tools } = chatTools(REPO, factory);
-	const out = await tools
-		.find((t) => t.name === "connections")
-		?.handler({} as never, {});
-	const text = (out as { content: { text: string }[] }).content[0]?.text ?? "";
+	const tools = chatTools(REPO, factory);
+	const out = await tools.find((t) => t.name === "connections")?.run({});
+	const text = out?.text ?? "";
 	expect(JSON.parse(text)).toEqual({
 		github:
 			"read with the gh CLI every minute: needs neither the relay nor a connection",
@@ -300,12 +296,8 @@ it("tells which integrations a factory uses and which are connected, never a sec
 	});
 	expect(text).not.toContain("xoxb");
 
-	const schedules = await tools
-		.find((t) => t.name === "schedules")
-		?.handler({} as never, {});
-	const [weekly] = JSON.parse(
-		(schedules as { content: { text: string }[] }).content[0]?.text ?? "",
-	);
+	const schedules = await tools.find((t) => t.name === "schedules")?.run({});
+	const [weekly] = JSON.parse(schedules?.text ?? "");
 	expect(weekly).toMatchObject({
 		automation: "weekly-review",
 		agent: "reviewer",
@@ -316,15 +308,17 @@ it("tells which integrations a factory uses and which are connected, never a sec
 	expect(new Date(weekly.next).getTime()).toBeGreaterThan(Date.now());
 });
 
-/** A fake SDK query: records the options and plays the given messages. */
-function fakeQuery(messages: SDKMessage[], seen: Options[]): typeof query {
-	return (({ options }: { options: Options }) => {
+/** The chat on Claude Code with a fake SDK query: it records the options and plays the given messages. */
+function fakeQuery(messages: SDKMessage[], seen: Options[]): ChatRuntime[] {
+	return onClaude((({ options }: { options: Options }) => {
 		seen.push(options);
 		return (async function* () {
 			yield* messages;
 		})();
-	}) as unknown as typeof query;
+	}) as unknown as typeof query);
 }
+
+const onClaude = (run: typeof query) => [claudeChat(run)];
 
 async function collect(events: AsyncIterable<ChatEvent>) {
 	const out: ChatEvent[] = [];
@@ -466,14 +460,15 @@ it("reports an SDK failure, a factory that does not load and a repository withou
 			yield init;
 			throw new Error("Claude Code exited");
 		})()) as unknown as typeof query;
+	const fails = onClaude(failing);
 	expect(
-		(await collect(chatTurn({ repository: REPO, message: "Hi" }, failing))).at(
+		(await collect(chatTurn({ repository: REPO, message: "Hi" }, fails))).at(
 			-1,
 		),
 	).toEqual({ type: "error", message: "Claude Code exited" });
 	expect(
 		await collect(
-			chatTurn({ repository: "nobody/nothing", message: "Hi" }, failing),
+			chatTurn({ repository: "nobody/nothing", message: "Hi" }, fails),
 		),
 	).toEqual([
 		{
@@ -485,7 +480,7 @@ it("reports an SDK failure, a factory that does not load and a repository withou
 	writeApplied("acme/broken", { "factory.yaml": "name: Broken\n" });
 	expect(
 		await collect(
-			chatTurn({ repository: "acme/broken", message: "Hi" }, failing),
+			chatTurn({ repository: "acme/broken", message: "Hi" }, fails),
 		),
 	).toEqual([
 		{
@@ -501,16 +496,9 @@ it("tells the chat that a run interrupted by a stop was run again, and how it we
 	const files = readAppliedFiles(REPO);
 	const factory = files && loadFactory(files).factory;
 	if (!factory) throw new Error("the example factory does not load");
-	const readRun = chatTools(REPO, factory).tools.find(
-		(t) => t.name === "read_run",
-	);
+	const readRun = chatTools(REPO, factory).find((t) => t.name === "read_run");
 	if (!readRun) throw new Error("no read_run tool");
-	const detail = async (id: string) =>
-		(
-			(await readRun.handler({ id } as never, {})) as {
-				content: { text: string }[];
-			}
-		).content[0]?.text;
+	const detail = async (id: string) => (await readRun.run({ id })).text;
 	const at = "2026-11-02T01:00:00Z";
 	appendRun({
 		...run,
@@ -586,7 +574,7 @@ it("stops a turn the app aborts without an error, and stops listening once a tur
 	const events: ChatEvent[] = [];
 	for await (const e of chatTurn(
 		{ repository: REPO, message: "Hi", signal: app.signal },
-		stoppable,
+		onClaude(stoppable),
 	)) {
 		events.push(e);
 		app.abort();
@@ -638,17 +626,9 @@ it("says why it cannot read a wiki page: the wiki is off, not fetched yet, or ha
 	const readPage = async () => {
 		const factory = loadFactory(fixture).factory;
 		if (!factory) throw new Error("the example factory does not load");
-		const t = chatTools(REPO, factory).tools.find(
-			(t) => t.name === "read_wiki",
-		);
-		const out = (await t?.handler(
-			{ page: "areas/payments.md" } as never,
-			{},
-		)) as {
-			content: { text: string }[];
-			isError?: boolean;
-		};
-		return { text: out.content[0]?.text, isError: out.isError };
+		const t = chatTools(REPO, factory).find((t) => t.name === "read_wiki");
+		const out = await t?.run({ page: "areas/payments.md" });
+		return { text: out?.text, isError: out?.isError };
 	};
 	writeApplied(REPO, {
 		...fixture,
@@ -692,4 +672,32 @@ it("says why it cannot read a wiki page: the wiki is off, not fetched yet, or ha
 		text: "No page areas/payments.md in the wiki.",
 		isError: true,
 	});
+});
+
+it("talks through the factory's runtime, and says so when the engine has no chat on it", async () => {
+	const files = readAppliedFiles(REPO) ?? {};
+	writeApplied(REPO, {
+		...files,
+		"factory.yaml": (files["factory.yaml"] ?? "").replace(
+			/^model: .*$/m,
+			"runtime: opencode\nmodel: mistral/mistral-medium-latest",
+		),
+		...Object.fromEntries(
+			Object.entries(files)
+				.filter(([path]) => path.endsWith("agent.md"))
+				.map(([path, text]) => [path, text.replace(/^model: .*\n/m, "")]),
+		),
+	});
+	const seen: Options[] = [];
+	expect(
+		await collect(
+			chatTurn(
+				{ repository: REPO, message: "Hi" },
+				fakeQuery([init, result("success", 0.1)], seen),
+			),
+		),
+	).toEqual([
+		{ type: "error", message: "The chat does not run on opencode yet." },
+	]);
+	expect(seen).toEqual([]);
 });
