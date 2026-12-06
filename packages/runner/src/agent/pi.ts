@@ -197,6 +197,8 @@ export function piLauncher(deps: { models: () => Models }): AgentLauncher {
 		let turns = 0;
 		const tokens = { input: 0, output: 0 };
 		let servedModel: string | undefined;
+		// The text of the last response: the agent's report, as Claude Code's result holds it.
+		let report = "";
 		let stopped: string | undefined;
 		let shell: AgentShell | undefined;
 		let harness: Harness | undefined;
@@ -286,6 +288,10 @@ export function piLauncher(deps: { models: () => Models }): AgentLauncher {
 								message.usage.cacheWrite;
 							tokens.output += message.usage.output;
 							transcript(assistantLine(message, served));
+							report = message.content
+								.flatMap((block) => (block.type === "text" ? [block.text] : []))
+								.join("\n")
+								.trim();
 							if (costUsd > run.budgetUsd) stop(budgetReason(run));
 						},
 						onYield: async () => {
@@ -338,7 +344,7 @@ export function piLauncher(deps: { models: () => Models }): AgentLauncher {
 				subtype: reason ? "error" : "success",
 				is_error: reason !== undefined,
 				num_turns: turns,
-				...(reason ? { result: reason } : {}),
+				...(reason || report ? { result: reason ?? report } : {}),
 			});
 			return {
 				status: reason ? "failed" : "succeeded",

@@ -294,10 +294,12 @@ describe("a run on Pi", () => {
 			file_path: "hello.txt",
 			content: "hi",
 		});
+		// Its last words are the agent's report, which the studio shows on the run's page.
 		expect(transcript.at(-1)).toMatchObject({
 			type: "result",
 			subtype: "success",
 			num_turns: 5,
+			result: "Fixed.",
 		});
 	});
 
