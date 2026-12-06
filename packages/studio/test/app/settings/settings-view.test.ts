@@ -386,7 +386,7 @@ it("says which agents answer a maintainer's @openfabriq, and where", () => {
 			"Answer mentions",
 		)?.note,
 	).toBe(
-		"On its issues, triager answers a maintainer's @openfabriq with a comment. On one a person opened, triager answers if it worked on it.",
+		"On its issues, triager answers a maintainer's @openfabriq with a comment. On an issue a person opened, triager answers if it worked on it.",
 	);
 	// An automation of the factory listens to issue comments: only pull requests are answered.
 	expect(
@@ -395,7 +395,7 @@ it("says which agents answer a maintainer's @openfabriq, and where", () => {
 			"Answer mentions",
 		)?.note,
 	).toBe(
-		"On its pull requests, implementer answers a maintainer's @openfabriq: it may push to them and comment. On one a person opened, implementer answers if it worked on it.",
+		"On its pull requests, implementer answers a maintainer's @openfabriq: it may push to them and comment. On a pull request a person opened, implementer answers if it worked on it.",
 	);
 	// On, but no agent opens pull requests or issues, or the factory's own automations answer comments.
 	expect(row(bare, "Answer mentions")).toMatchObject({

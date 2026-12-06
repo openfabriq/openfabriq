@@ -150,7 +150,12 @@ function mentionsNote({ pullRequests, issues }: FactorySettings["mentions"]) {
 	const personOpened = one(agents)
 		? `${agents[0]} answers if it worked on it`
 		: "the last of them to work on it answers";
-	return `${sentences.join(" ")} On one a person opened, ${personOpened}.`;
+	const opened = !issues.length
+		? "a pull request"
+		: !pullRequests.length
+			? "an issue"
+			: "one";
+	return `${sentences.join(" ")} On ${opened} a person opened, ${personOpened}.`;
 }
 
 function limitsSection(s: FactorySettings): Section {
