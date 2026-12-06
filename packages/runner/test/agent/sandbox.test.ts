@@ -2,6 +2,8 @@ import { expect, it } from "vitest";
 import {
 	agentSandbox,
 	loopbackModelHost,
+	chatSandbox,
+	hiddenFromChat,
 	otherRuns,
 } from "../../src/agent/sandbox.js";
 
@@ -89,12 +91,12 @@ it("refuses a model on the machine's loopback on Linux, where the sandbox cannot
 	expect(loopbackModelHost(["localhost"], "darwin")).toBeUndefined();
 });
 
-it("hides the other projects, every run's records and the other worktrees of the agent's own project", () => {
+it("hides the other projects, every run's records, the chat's conversations and the other worktrees of the agent's own project", () => {
 	const tree: Record<string, string[]> = {
 		"/p": ["acme", "other"],
 		"/p/acme": ["app", "site"],
 		"/p/other": ["lib"],
-		"/p/acme/app": ["repo", "factory", "runs", "worktrees"],
+		"/p/acme/app": ["repo", "factory", "runs", "worktrees", "chat-runtime"],
 		"/p/acme/app/worktrees": ["run-1", "run-2"],
 	};
 	const list = (dir: string) => {
@@ -104,8 +106,62 @@ it("hides the other projects, every run's records and the other worktrees of the
 	};
 	expect(otherRuns("/p/acme/app/worktrees/run-1", "/p", list)).toEqual([
 		"/p/acme/app/runs",
+		"/p/acme/app/chat-runtime",
 		"/p/acme/app/worktrees/run-2",
 		"/p/acme/site",
 		"/p/other/lib",
 	]);
+});
+
+it("lets the chat read its project's clone, applied factory and runs, and its runtime's state, nothing else of the engine's folder", () => {
+	const tree: Record<string, string[]> = {
+		"/p": ["acme"],
+		"/p/acme": ["app", "site"],
+		"/p/acme/app": [
+			"repo",
+			"factory",
+			"runs",
+			"worktrees",
+			"chat-runtime",
+			"queue.json",
+		],
+		"/p/acme/app/chat-runtime": ["opencode", "codex"],
+	};
+	const list = (dir: string) => tree[dir] ?? [];
+	expect(
+		hiddenFromChat(
+			"/p/acme/app",
+			"/p/acme/app/chat-runtime/opencode",
+			"/p",
+			list,
+		),
+	).toEqual([
+		"/p/acme/app/worktrees",
+		"/p/acme/app/chat-runtime/codex",
+		"/p/acme/app/queue.json",
+		"/p/acme/site",
+	]);
+});
+
+it("the chat's whole process writes only its temp folder and its state, reaches only the model, and reads no secret", () => {
+	expect(
+		chatSandbox({
+			temp: "/t",
+			state: "/s",
+			modelHosts: ["api.mistral.ai"],
+			engineSecrets: ["/e/secrets.json"],
+			hidden: ["/p/acme/site"],
+		}),
+	).toMatchObject({
+		network: { allowedDomains: ["api.mistral.ai"], allowUnixSockets: ["/t"] },
+		filesystem: {
+			denyRead: expect.arrayContaining([
+				"/e/secrets.json",
+				"~/.config/opencode",
+				"/p/acme/site",
+			]),
+			allowWrite: ["/t", "/s"],
+			denyWrite: [],
+		},
+	});
 });

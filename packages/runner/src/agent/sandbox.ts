@@ -399,7 +399,10 @@ export function otherRuns(
 			if (!within(cwd, project)) return [project];
 			const own = entries(project);
 			return [
-				...own.filter((p) => p === join(project, "runs")),
+				// The chat's state: its conversations, which a run never reads.
+				...own.filter(
+					(p) => p === join(project, "runs") || p === join(project, CHAT_STATE),
+				),
 				...entries(join(project, "worktrees")).filter((w) => !within(cwd, w)),
 			];
 		});
@@ -464,6 +467,78 @@ export function agentSandbox(sandbox: {
 				...(sandbox.git ? [sandbox.git] : []),
 			],
 			denyWrite: sandbox.refs,
+		},
+	};
+}
+
+/** The folder of a project where each runtime keeps its chat's conversations. */
+export const CHAT_STATE = "chat-runtime";
+
+/** What a project's folder holds that its chat reads: its clone, its applied factory, its runs. */
+const CHAT_READS = ["repo", "factory", "runs"];
+
+/**
+ * What the chat of the project in `dir` never reads: the other projects whole, its project's other
+ * entries (worktrees, journals, caches), and the chat state of the other runtimes.
+ */
+export function hiddenFromChat(
+	dir: string,
+	state: string,
+	projects = join(home(), "projects"),
+	list = (folder: string): string[] => readdirSync(folder),
+): string[] {
+	const entries = (folder: string) => {
+		try {
+			return list(folder).map((name) => join(folder, name));
+		} catch {
+			return [];
+		}
+	};
+	return entries(projects)
+		.flatMap(entries)
+		.flatMap((project) =>
+			project !== dir
+				? [project]
+				: entries(project).flatMap((p) =>
+						p === join(project, CHAT_STATE)
+							? entries(p).filter((other) => other !== state)
+							: CHAT_READS.some((name) => p === join(project, name))
+								? []
+								: [p],
+					),
+		);
+}
+
+/**
+ * The sandbox of a chat turn's whole process (S12): it reads the project's clone, applied factory and
+ * runs, and the machine but its secrets, any runtime's settings and the rest of the engine's
+ * folder; it writes only its temp folder and the runtime's chat state; it reaches the model only.
+ */
+export function chatSandbox(sandbox: {
+	temp: string;
+	state: string;
+	modelHosts: string[];
+	engineSecrets: string[];
+	hidden: string[];
+	sockets?: string[];
+}): SandboxRuntimeConfig {
+	return {
+		network: {
+			allowedDomains: [...new Set(sandbox.modelHosts)],
+			deniedDomains: [],
+			allowLocalBinding: true,
+			allowUnixSockets: [sandbox.temp],
+			...(sandbox.sockets ? { allowAllUnixSockets: true } : {}),
+		},
+		filesystem: {
+			denyRead: [
+				...secretPaths(sandbox.engineSecrets),
+				...RUNTIME_SETTINGS,
+				...sandbox.hidden,
+				...(sandbox.sockets ?? []),
+			],
+			allowWrite: [sandbox.temp, sandbox.state],
+			denyWrite: [],
 		},
 	};
 }

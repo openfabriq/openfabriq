@@ -47,9 +47,13 @@ const app = agent({ name: "fake" })
 		log({ method: "initialize", params });
 		return {
 			protocolVersion: 1,
-			agentCapabilities: scenario.systemPrompt
-				? { sessionCapabilities: { systemPrompt: {} } }
-				: {},
+			agentCapabilities: {
+				sessionCapabilities: {
+					...(scenario.systemPrompt ? { systemPrompt: {} } : {}),
+					...(scenario.resume ? { resume: {} } : {}),
+				},
+				...(scenario.load ? { loadSession: true } : {}),
+			},
 		};
 	})
 	.onRequest("session/new", ({ params }) => {
@@ -75,6 +79,24 @@ const app = agent({ name: "fake" })
 					}
 				: {}),
 		};
+	})
+	.onRequest("session/resume", ({ params }) => {
+		log({ method: "session/resume", params });
+		mcpServers = params.mcpServers;
+		return {};
+	})
+	.onRequest("session/load", async ({ params, client }) => {
+		log({ method: "session/load", params });
+		mcpServers = params.mcpServers;
+		// session/load replays the conversation before it answers.
+		await client.notify("session/update", {
+			sessionId: params.sessionId,
+			update: {
+				sessionUpdate: "agent_message_chunk",
+				content: { type: "text", text: "An earlier answer." },
+			},
+		});
+		return {};
 	})
 	.onRequest("session/set_config_option", ({ params }) => {
 		log({ method: "session/set_config_option", params });

@@ -81,6 +81,7 @@ function chatOptions({
 /** The chat on Claude Code; `run` is the SDK's query, a fake one in tests. */
 export const claudeChat = (run: typeof query = query): ChatRuntime => ({
 	id: "claude-code",
+	capabilities: { resume: true, reasoning: true, suggestions: true },
 	async *turn(session) {
 		const auth = prepareClaudeAuth(
 			credentialFreeEnv({ name: "openfabriq", email: "openfabriq@localhost" }),

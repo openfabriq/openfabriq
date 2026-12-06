@@ -1,3 +1,4 @@
+import type { SandboxRuntimeConfig } from "@anthropic-ai/sandbox-runtime";
 import { engineSecretPaths } from "../../state/secrets.js";
 import {
 	quote,
@@ -21,13 +22,12 @@ import type { AcpCommand } from "./client.js";
 const DIRECT = "localhost,127.0.0.1,::1";
 
 /**
- * The ACP agent's command, run in the sandbox of its whole process (agentSandbox): the runtime, its
- * tools and its shell. Rejects when the sandbox cannot start or cannot reach the model: a run never
- * goes on unsandboxed.
+ * An ACP agent's command, run in the sandbox `config` says: the runtime, its tools and its shell.
+ * Rejects when the sandbox cannot start or cannot reach the model: an agent never goes on unsandboxed.
  */
-export async function sandboxedAcp(
+export async function inSandbox(
 	command: AcpCommand,
-	run: AgentRun,
+	config: SandboxRuntimeConfig,
 	temp: string,
 	modelHosts: string[],
 ): Promise<AcpCommand> {
@@ -36,6 +36,24 @@ export async function sandboxedAcp(
 		throw new Error(`the agent's sandbox cannot start: ${unavailable}`);
 	const loopback = loopbackModelHost(modelHosts);
 	if (loopback) throw new Error(loopback);
+	const [node = process.execPath, ...args] = sandboxProcess(
+		config,
+		[
+			// The sandbox hands its own TMPDIR and NO_PROXY: the run's replace them.
+			`export TMPDIR=${quote(temp)} NO_PROXY=${DIRECT} no_proxy=${DIRECT}`,
+			`exec ${[command.command, ...command.args].map(quote).join(" ")}`,
+		].join("\n"),
+	);
+	return { command: node, args, cwd: command.cwd, env: command.env };
+}
+
+/** A run's ACP agent in the sandbox of its whole process (agentSandbox). */
+export function sandboxedAcp(
+	command: AcpCommand,
+	run: AgentRun,
+	temp: string,
+	modelHosts: string[],
+): Promise<AcpCommand> {
 	const git = sharedGit(run.cwd);
 	const config = agentSandbox({
 		cwd: run.cwd,
@@ -50,13 +68,5 @@ export async function sandboxedAcp(
 			? { sockets: machineSockets(run.cwd, temp) }
 			: {}),
 	});
-	const [node = process.execPath, ...args] = sandboxProcess(
-		config,
-		[
-			// The sandbox hands its own TMPDIR and NO_PROXY: the run's replace them.
-			`export TMPDIR=${quote(temp)} NO_PROXY=${DIRECT} no_proxy=${DIRECT}`,
-			`exec ${[command.command, ...command.args].map(quote).join(" ")}`,
-		].join("\n"),
-	);
-	return { command: node, args, cwd: command.cwd, env: command.env };
+	return inSandbox(command, config, temp, modelHosts);
 }
