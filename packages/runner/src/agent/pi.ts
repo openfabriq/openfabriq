@@ -199,7 +199,6 @@ export function piLauncher(deps: { models: () => Models }): AgentLauncher {
 		const model = modelProvider(run.model);
 		if (refused || !model)
 			return failedResult(refused ?? `${run.model} names no provider`);
-		const context = BACKGROUND_CONTEXT;
 		const transcript = (line: unknown) =>
 			appendFileSync(
 				run.transcript,
@@ -211,12 +210,10 @@ export function piLauncher(deps: { models: () => Models }): AgentLauncher {
 		let servedModel: string | undefined;
 		// The text of the last response: the agent's report, as Claude Code's result holds it.
 		let report = "";
-		let stopped: string | undefined;
 		let shell: AgentShell | undefined;
-		let harness: Harness | undefined;
+		let pi: OpenPi | undefined;
 		let timer: NodeJS.Timeout | undefined;
 		const totals = () => ({ costUsd, turns, tokens });
-		const files = new NodeExecutionEnv({ cwd: run.cwd });
 		const models = deps.models();
 		const info = models.getModel(model.provider, model.id);
 		try {
@@ -231,115 +228,93 @@ export function piLauncher(deps: { models: () => Models }): AgentLauncher {
 				execution.env = { ...run.env };
 				execution.command = await shell.wrap(execution.command);
 			});
-			let stop: (why: string) => void = () => {};
-			const engine = defineExtension({
-				name: "openfabriq",
-				tools: piTools(run.outputs.tools),
-				hooks: [
-					hook(ToolTask, {
-						beforeTool: (call) => {
-							const checked = guard(call.name, call.arguments);
-							if (checked && "block" in checked) return checked;
-							run.onStep?.(
-								describeTool(
-									shownName(call.name),
-									shownInput(call.name, call.arguments),
-								),
-							);
-							return checked;
-						},
-						afterTool: async (call, ran) => {
-							run.stop?.afterTool();
-							// What the network refused, at the end of the command's output, where the agent reads it.
-							const note =
-								call.name === "bash" && shell ? await shell.settle() : "";
-							const result = note
-								? {
-										...ran,
-										output: [
-											...(ran.output ?? []),
-											{ type: "text" as const, text: note },
-										],
-									}
-								: ran;
-							transcript({
-								type: "user",
-								message: {
-									content: [
-										{
-											type: "tool_result",
-											tool_use_id: call.id,
-											// A blocked call has no output: its reason is a diagnostic, which the model also reads.
-											content: [
-												...(result.output ?? []),
-												...(result.diagnostics ?? []).map((d) => ({
-													type: "text",
-													text: d.message,
-												})),
+			const engine = (stop: (why: string) => void) =>
+				defineExtension({
+					name: "openfabriq",
+					tools: piTools(run.outputs.tools),
+					hooks: [
+						hook(ToolTask, {
+							beforeTool: (call) => {
+								const checked = guard(call.name, call.arguments);
+								if (checked && "block" in checked) return checked;
+								run.onStep?.(
+									describeTool(
+										shownName(call.name),
+										shownInput(call.name, call.arguments),
+									),
+								);
+								return checked;
+							},
+							afterTool: async (call, ran) => {
+								run.stop?.afterTool();
+								// What the network refused, at the end of the command's output, where the agent reads it.
+								const note =
+									call.name === "bash" && shell ? await shell.settle() : "";
+								const result = note
+									? {
+											...ran,
+											output: [
+												...(ran.output ?? []),
+												{ type: "text" as const, text: note },
 											],
-											...(result.isError ? { is_error: true } : {}),
-										},
-									],
-								},
-							});
-							return note ? result : undefined;
-						},
-					}),
-					hook(GenerationTask, {
-						afterResponse: (message) => {
-							turns++;
-							const served = message.responseModel ?? message.model;
-							servedModel = served;
-							costUsd += responseCost(message, info);
-							tokens.input +=
-								message.usage.input +
-								message.usage.cacheRead +
-								message.usage.cacheWrite;
-							tokens.output += message.usage.output;
-							transcript(assistantLine(message, served));
-							report = responseText(message, "\n").trim();
-							if (costUsd > run.budgetUsd) stop(budgetReason(run));
-						},
-						onYield: async () => {
-							const reason = await run.stop?.check();
-							return reason === undefined ? undefined : { continue: reason };
-						},
-					}),
-				],
+										}
+									: ran;
+								transcript({
+									type: "user",
+									message: {
+										content: [
+											{
+												type: "tool_result",
+												tool_use_id: call.id,
+												// A blocked call has no output: its reason is a diagnostic, which the model also reads.
+												content: [
+													...(result.output ?? []),
+													...(result.diagnostics ?? []).map((d) => ({
+														type: "text",
+														text: d.message,
+													})),
+												],
+												...(result.isError ? { is_error: true } : {}),
+											},
+										],
+									},
+								});
+								return note ? result : undefined;
+							},
+						}),
+						hook(GenerationTask, {
+							afterResponse: (message) => {
+								turns++;
+								const served = message.responseModel ?? message.model;
+								servedModel = served;
+								costUsd += responseCost(message, info);
+								tokens.input +=
+									message.usage.input +
+									message.usage.cacheRead +
+									message.usage.cacheWrite;
+								tokens.output += message.usage.output;
+								transcript(assistantLine(message, served));
+								report = responseText(message, "\n").trim();
+								if (costUsd > run.budgetUsd) stop(budgetReason(run));
+							},
+							onYield: async () => {
+								const reason = await run.stop?.check();
+								return reason === undefined ? undefined : { continue: reason };
+							},
+						}),
+					],
+				});
+			pi = await openPi({
+				models,
+				model,
+				cwd: run.cwd,
+				instructions: run.instructions,
+				extensions: (stop) => [coding, engine(stop)],
 			});
-			const registry = createRegistry();
-			registry.install(coding);
-			registry.install(engine);
-			harness = await Harness.open(
-				new MemoryStorage(),
-				{
-					models,
-					registry,
-					env: ({ cwd }) =>
-						cwd && cwd !== run.cwd ? new NodeExecutionEnv({ cwd }) : files,
-				},
-				context,
-			);
-			const root = await harness.root(context, {
-				agent: {
-					model: { provider: model.provider, modelId: model.id },
-					cwd: run.cwd,
-					instructions: run.instructions,
-				},
-			});
-			stop = (why) => {
-				if (stopped) return;
-				stopped = why;
-				void root.abort(context);
-			};
-			timer = setTimeout(() => stop(timeReason(run)), run.timeoutMs);
+			const opened = pi;
+			timer = setTimeout(() => opened.stop(timeReason(run)), run.timeoutMs);
 			transcript({ type: "user", message: { content: run.prompt } });
-			const submission = await root.submit(
-				{ type: "input", content: run.prompt },
-				context,
-			);
-			const settled = await submission.wait(context);
-			const reason = stopped ?? settledReason(settled);
+			const reason = await pi.ask(run.prompt);
 			transcript({
 				type: "result",
 				subtype: reason ? "error" : "success",
@@ -354,13 +329,96 @@ export function piLauncher(deps: { models: () => Models }): AgentLauncher {
 				...(servedModel ? { model: servedModel } : {}),
 			};
 		} catch (error) {
-			return { ...failedResult(stopped ?? errorText(error)), ...totals() };
+			return {
+				...failedResult(pi?.stopped() ?? errorText(error)),
+				...totals(),
+			};
 		} finally {
 			clearTimeout(timer);
-			await harness?.close(context).catch(() => {});
-			await files.cleanup(context);
+			await pi?.close();
 			await shell?.close();
 		}
+	};
+}
+
+type Extension = Parameters<ReturnType<typeof createRegistry>["install"]>[0];
+
+/** Pi opened on one conversation, for a run or the chat. */
+export interface OpenPi {
+	root: Awaited<ReturnType<Harness["root"]>>;
+	/** Stops the conversation, once: the first reason stays. */
+	stop: (why: string) => void;
+	stopped: () => string | undefined;
+	/** Sends a message and waits for the answer: undefined once answered, otherwise why not. */
+	ask: (content: string) => Promise<string | undefined>;
+	close: () => Promise<void>;
+}
+
+/**
+ * Opens Pi on the conversation `storage` keeps (none by default), with the model, its working folder
+ * and instructions, and the tools and hooks of `extensions`, which may stop it.
+ */
+export async function openPi(setup: {
+	models: Models;
+	model: { provider: string; id: string };
+	cwd: string;
+	instructions: string;
+	storage?: Parameters<typeof Harness.open>[0];
+	extensions: (stop: (why: string) => void) => Extension[];
+}): Promise<OpenPi> {
+	const context = BACKGROUND_CONTEXT;
+	const files = new NodeExecutionEnv({ cwd: setup.cwd });
+	let root: OpenPi["root"] | undefined;
+	let stopped: string | undefined;
+	const stop = (why: string) => {
+		if (stopped) return;
+		stopped = why;
+		root?.abort(context).catch(() => {});
+	};
+	const registry = createRegistry();
+	for (const extension of setup.extensions(stop)) registry.install(extension);
+	let harness: Harness | undefined;
+	const close = async () => {
+		await harness?.close(context).catch(() => {});
+		await files.cleanup(context);
+	};
+	try {
+		harness = await Harness.open(
+			setup.storage ?? new MemoryStorage(),
+			{
+				models: setup.models,
+				registry,
+				env: ({ cwd }) =>
+					cwd && cwd !== setup.cwd ? new NodeExecutionEnv({ cwd }) : files,
+			},
+			context,
+		);
+		const agent = {
+			model: { provider: setup.model.provider, modelId: setup.model.id },
+			cwd: setup.cwd,
+			instructions: setup.instructions,
+		};
+		root = await harness.root(context, { agent });
+		// A conversation kept from before takes the model and instructions as they are now.
+		await root.configure(agent, context);
+	} catch (error) {
+		await close();
+		throw error;
+	}
+	const opened = root;
+	return {
+		root: opened,
+		stop,
+		stopped: () => stopped,
+		ask: async (content) => {
+			const submission = await opened.submit(
+				{ type: "input", content },
+				context,
+			);
+			const settled = await submission.wait(context);
+			return stopped ?? settledReason(settled);
+		},
+		close,
 	};
 }
 
@@ -386,7 +444,7 @@ export const responseText = (
 		.join(separator);
 
 /** Why a submission ended without an answer; undefined when it answered. */
-export const settledReason = (settled: {
+const settledReason = (settled: {
 	status: string;
 	reason?: string | undefined;
 	detail?: unknown;

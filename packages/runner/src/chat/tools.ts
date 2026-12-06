@@ -1,6 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk";
 import {
 	cronWords,
 	type Factory,
@@ -12,6 +11,7 @@ import {
 	planChanges,
 } from "@openfabriq/core";
 import { z } from "zod";
+import { type EngineTool, engineTool, type ToolAnswer } from "../agent/port.js";
 import { usesRelay } from "../sources/relay.js";
 import { type RunRecord, readRuns } from "../state/journal.js";
 import { projectDir, readAppliedFiles } from "../state/projects.js";
@@ -26,22 +26,19 @@ import {
 } from "../workspace/wiki.js";
 import { condenseTranscript, cut } from "./transcript.js";
 
-/** The name of the chat's MCP server: its tools are mcp__openfabriq__<name>. */
-
-export const SERVER = "openfabriq";
-const text = (data: unknown) => ({
-	content: [
-		{
-			type: "text" as const,
-			text: typeof data === "string" ? data : JSON.stringify(data, null, 2),
-		},
-	],
+/** A tool's answer: text as it is, data as JSON. */
+const text = (data: unknown, isError = false): ToolAnswer => ({
+	text: typeof data === "string" ? data : JSON.stringify(data, null, 2),
+	...(isError ? { isError: true } : {}),
 });
 
-/** A tool of the chat's MCP server. */
-export type ChatTool = NonNullable<
-	Parameters<typeof createSdkMcpServer>[0]["tools"]
->[number];
+/** One of the chat's tools: an engine tool, which Claude Code, Pi and the MCP server each serve their way. */
+const tool = <Shape extends z.ZodRawShape>(
+	name: string,
+	description: string,
+	schema: Shape,
+	run: EngineTool<Shape>["run"],
+) => engineTool({ name, description, schema, run });
 
 /** A read-only tool whose answer is data, for the tools the app adds to the chat (metrics, board). */
 export const readTool = <Shape extends z.ZodRawShape>(
@@ -49,10 +46,8 @@ export const readTool = <Shape extends z.ZodRawShape>(
 	description: string,
 	shape: Shape,
 	read: (args: z.infer<z.ZodObject<Shape>>) => unknown,
-): ChatTool =>
-	tool(name, description, shape, async (args) =>
-		text(await read(args as z.infer<z.ZodObject<Shape>>)),
-	);
+): EngineTool =>
+	tool(name, description, shape, async (args) => text(await read(args)));
 
 const SOURCES = ["github", "slack", "linear", "sentry", "webhook"] as const;
 
@@ -128,10 +123,10 @@ function connections(factory: Factory, s: Secrets) {
 export function chatTools(
 	repository: string,
 	factory: Factory,
-	extra: ChatTool[] = [],
-) {
+	extra: EngineTool[] = [],
+): EngineTool[] {
 	const runsDir = join(projectDir(repository), "runs");
-	const tools: ChatTool[] = [
+	return [
 		tool(
 			"factory_overview",
 			"The factory applied to this project: its agents, its automations (when they start, what they can do), its limits. The full files are in the factory folder.",
@@ -186,8 +181,7 @@ export function chatTools(
 			async ({ id }) => {
 				const runs = readRuns(repository);
 				const run = runs.find((r) => r.id === id);
-				if (!run)
-					return { ...text(`No run ${id} in this project.`), isError: true };
+				if (!run) return text(`No run ${id} in this project.`, true);
 				const file = (name: string) => {
 					const path = join(runsDir, run.id, name);
 					return existsSync(path) ? readFileSync(path, "utf8") : "";
@@ -274,7 +268,7 @@ export function chatTools(
 						: found.missing === "not fetched"
 							? WIKI_NOT_FETCHED
 							: `No page ${page} in the wiki.`;
-				return { ...text(why), isError: true };
+				return text(why, true);
 			},
 		),
 		tool(
@@ -307,9 +301,4 @@ export function chatTools(
 		),
 		...extra,
 	];
-	return {
-		server: createSdkMcpServer({ name: SERVER, tools }),
-		names: tools.map((t) => `mcp__${SERVER}__${t.name}`),
-		tools,
-	};
 }

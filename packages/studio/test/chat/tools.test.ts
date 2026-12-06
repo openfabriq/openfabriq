@@ -33,17 +33,15 @@ beforeEach(() => {
 	} as never);
 });
 
-const call = async (name: string, args: object = {}) => {
+const call = async (name: string, args: Record<string, unknown> = {}) => {
 	const tools = appChatTools(
 		REPO,
 		async (urls) =>
 			Object.fromEntries(urls.map((u) => [u, { merged: true, open: false }])),
 		() => new Date("2026-11-03T12:00:00Z"),
 	);
-	const out = (await tools
-		.find((t) => t.name === name)
-		?.handler(args as never, {})) as { content: { text: string }[] };
-	return JSON.parse(out.content[0]?.text ?? "");
+	const out = await tools.find((t) => t.name === name)?.run(args);
+	return JSON.parse(out?.text ?? "");
 };
 
 it("gives the chat the numbers of the Overview page", async () => {

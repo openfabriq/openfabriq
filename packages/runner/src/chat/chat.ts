@@ -6,16 +6,17 @@ import {
 } from "@anthropic-ai/claude-agent-sdk";
 import type { Models } from "@earendil-works/pi-ai";
 import { type Factory, modelProvider } from "@openfabriq/core";
-import { claudeExecutable } from "../agent/claude.js";
+import { claudeExecutable, claudeTools } from "../agent/claude.js";
 import { credentialFreeEnv, prepareClaudeAuth } from "../agent/env.js";
 import { insideOnly } from "../agent/guard.js";
 import { lockedDownOptions } from "../agent/locked-down.js";
+import type { EngineTool } from "../agent/port.js";
 import { repoSettings } from "../agent/repo-settings.js";
 import { errorText } from "../files.js";
 import { loadApplied, notLoadedText, projectDir } from "../state/projects.js";
 import { type ChatEvent, toChatEvents } from "./events.js";
 import { recordTurn, sessionCost } from "./records.js";
-import { type ChatTool, chatTools, SERVER } from "./tools.js";
+import { chatTools } from "./tools.js";
 
 export interface ChatTurnInput {
 	repository: string;
@@ -55,7 +56,7 @@ interface TurnSetup {
 	auth: ReturnType<typeof prepareClaudeAuth>;
 	/** The env of the clone's settings, with Claude Code's own variables emptied. */
 	repoEnv: Record<string, string>;
-	tools: ReturnType<typeof chatTools>;
+	tools: EngineTool[];
 	executable: string;
 	/** The engine's check of each file tool's path. */
 	guard: HookCallback;
@@ -74,6 +75,8 @@ function chatOptions({
 	guard,
 	abort,
 }: TurnSetup): Options {
+	// The tools as the openfabriq MCP server: mcp__openfabriq__<name>.
+	const served = claudeTools(tools);
 	return lockedDownOptions(
 		{
 			where: {
@@ -93,8 +96,8 @@ function chatOptions({
 				},
 				model: input.model ?? factory.model,
 				tools: READ,
-				allowedTools: tools.names,
-				mcpServers: { [SERVER]: tools.server },
+				allowedTools: served.names,
+				mcpServers: { openfabriq: served.server },
 			},
 			limits: {
 				maxBudgetUsd: factory.limits.usd_per_run,
@@ -115,7 +118,7 @@ function chatOptions({
 export async function* chatTurn(
 	input: ChatTurnInput,
 	run: typeof query = query,
-	extra: ChatTool[] = [],
+	extra: EngineTool[] = [],
 	/** The providers a model that names one reaches: the engine's logins, a faux model in tests. */
 	piModels?: () => Models,
 ): AsyncIterable<ChatEvent> {
@@ -140,7 +143,7 @@ export async function* chatTurn(
 				factory,
 				dir,
 				model,
-				tools: tools.tools,
+				tools,
 				instructions: instructions(input.repository, dir),
 			},
 			piModels,

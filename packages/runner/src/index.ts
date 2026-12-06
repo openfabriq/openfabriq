@@ -9,7 +9,7 @@ export * from "./chat/chat.js";
 export { type ChatEvent, toChatEvents } from "./chat/events.js";
 export * from "./chat/mcp.js";
 export { type ChatRecord, readChats } from "./chat/records.js";
-export { type ChatTool, chatTools, readTool } from "./chat/tools.js";
+export { chatTools, readTool } from "./chat/tools.js";
 export { condenseTranscript } from "./chat/transcript.js";
 export * from "./engine/engine.js";
 export * from "./engine/provenance.js";

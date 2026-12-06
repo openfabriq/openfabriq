@@ -196,15 +196,12 @@ it("gives the chat read-only tools on the factory and its runs", async () => {
 	const files = readAppliedFiles(REPO);
 	const factory = files && loadFactory(files).factory;
 	if (!factory) throw new Error("the example factory does not load");
-	const { tools, names } = chatTools(REPO, factory);
-	expect(names).toEqual(TOOLS);
-	const call = async (name: string, args: object) => {
+	const tools = chatTools(REPO, factory);
+	expect(tools.map((t) => `mcp__openfabriq__${t.name}`)).toEqual(TOOLS);
+	const call = async (name: string, args: Record<string, unknown>) => {
 		const t = tools.find((t) => t.name === name);
-		const out = (await t?.handler(args as never, {})) as {
-			content: { text: string }[];
-			isError?: boolean;
-		};
-		return { text: out.content[0]?.text ?? "", isError: out.isError };
+		const out = await t?.run(args);
+		return { text: out?.text ?? "", isError: out?.isError };
 	};
 	const overview = await call("factory_overview", {});
 	expect(overview.text).toContain('"usd_per_run": 5');
@@ -282,11 +279,9 @@ it("tells which integrations a factory uses and which are connected, never a sec
 		join(process.env.OPENFABRIQ_HOME ?? "", "secrets.json"),
 		JSON.stringify({ slack: { bot_token: "xoxb-1" } }),
 	);
-	const { tools } = chatTools(REPO, factory);
-	const out = await tools
-		.find((t) => t.name === "connections")
-		?.handler({} as never, {});
-	const text = (out as { content: { text: string }[] }).content[0]?.text ?? "";
+	const tools = chatTools(REPO, factory);
+	const out = await tools.find((t) => t.name === "connections")?.run({});
+	const text = out?.text ?? "";
 	expect(JSON.parse(text)).toEqual({
 		github:
 			"read with the gh CLI every minute: needs neither the relay nor a connection",
@@ -300,12 +295,8 @@ it("tells which integrations a factory uses and which are connected, never a sec
 	});
 	expect(text).not.toContain("xoxb");
 
-	const schedules = await tools
-		.find((t) => t.name === "schedules")
-		?.handler({} as never, {});
-	const [weekly] = JSON.parse(
-		(schedules as { content: { text: string }[] }).content[0]?.text ?? "",
-	);
+	const schedules = await tools.find((t) => t.name === "schedules")?.run({});
+	const [weekly] = JSON.parse(schedules?.text ?? "");
 	expect(weekly).toMatchObject({
 		automation: "weekly-review",
 		agent: "reviewer",
@@ -501,16 +492,9 @@ it("tells the chat that a run interrupted by a stop was run again, and how it we
 	const files = readAppliedFiles(REPO);
 	const factory = files && loadFactory(files).factory;
 	if (!factory) throw new Error("the example factory does not load");
-	const readRun = chatTools(REPO, factory).tools.find(
-		(t) => t.name === "read_run",
-	);
+	const readRun = chatTools(REPO, factory).find((t) => t.name === "read_run");
 	if (!readRun) throw new Error("no read_run tool");
-	const detail = async (id: string) =>
-		(
-			(await readRun.handler({ id } as never, {})) as {
-				content: { text: string }[];
-			}
-		).content[0]?.text;
+	const detail = async (id: string) => (await readRun.run({ id })).text;
 	const at = "2026-11-02T01:00:00Z";
 	appendRun({
 		...run,
@@ -638,17 +622,9 @@ it("says why it cannot read a wiki page: the wiki is off, not fetched yet, or ha
 	const readPage = async () => {
 		const factory = loadFactory(fixture).factory;
 		if (!factory) throw new Error("the example factory does not load");
-		const t = chatTools(REPO, factory).tools.find(
-			(t) => t.name === "read_wiki",
-		);
-		const out = (await t?.handler(
-			{ page: "areas/payments.md" } as never,
-			{},
-		)) as {
-			content: { text: string }[];
-			isError?: boolean;
-		};
-		return { text: out.content[0]?.text, isError: out.isError };
+		const t = chatTools(REPO, factory).find((t) => t.name === "read_wiki");
+		const out = await t?.run({ page: "areas/payments.md" });
+		return { text: out?.text, isError: out?.isError };
 	};
 	writeApplied(REPO, {
 		...fixture,

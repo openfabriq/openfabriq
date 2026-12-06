@@ -5,27 +5,24 @@ import { PassThrough } from "node:stream";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { AssistantMessage, Models } from "@earendil-works/pi-ai";
 import {
-	createRegistry,
 	defineExtension,
 	GenerationTask,
-	Harness,
 	hook,
 	type ToolRegistration,
 	ToolTask,
 } from "@earendil-works/pi-durable";
-import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
 import { openNodeJsonlStorage } from "@earendil-works/pi-durable/storage/jsonl/node";
 import { createReadTool } from "@earendil-works/pi-durable/tools";
 import type { Factory } from "@openfabriq/core";
-import type { z } from "zod";
 import { codeSearchTools } from "../agent/code-search.js";
 import {
 	engineModels,
 	insideWorktree,
+	type OpenPi,
+	openPi,
 	piTools,
 	responseCost,
 	responseText,
-	settledReason,
 	shownInput,
 	toolName,
 } from "../agent/pi.js";
@@ -35,7 +32,6 @@ import { cloneGit } from "../workspace/hardened-git.js";
 import type { ChatTurnInput } from "./chat.js";
 import type { ChatEvent } from "./events.js";
 import { recordTurn } from "./records.js";
-import type { ChatTool } from "./tools.js";
 
 // The chat on Pi, for a factory whose model names a provider: the same tools and instructions as on
 // Claude Code, read-only, each conversation kept in its own folder so the next message resumes it.
@@ -46,7 +42,7 @@ export interface PiChatSetup {
 	/** The project's folder: the clone, the applied factory, the runs. */
 	dir: string;
 	model: { provider: string; id: string };
-	tools: ChatTool[];
+	tools: EngineTool[];
 	instructions: string;
 }
 
@@ -55,23 +51,6 @@ const SESSION_ID =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const BUDGET_REASON = "stopped at the cost limit of the factory (usd_per_run)";
-
-/** The chat's tools as engine tools, so Pi checks their arguments the way it checks the engine's. */
-const engineTools = (tools: ChatTool[]): EngineTool[] =>
-	tools.map((t) => ({
-		name: t.name,
-		description: t.description,
-		schema: t.inputSchema as z.ZodRawShape,
-		run: async (args) => {
-			const answer = await t.handler(args as never, {});
-			return {
-				text: answer.content
-					.map((c) => (c.type === "text" ? c.text : `[${c.type}]`))
-					.join("\n"),
-				...(answer.isError ? { isError: true } : {}),
-			};
-		},
-	}));
 
 /** One message of a conversation on Pi, streamed as the chat events the studio already shows. */
 export async function* piChatTurn(
@@ -114,12 +93,9 @@ async function converse(
 			: randomUUID();
 	push({ type: "session", sessionId });
 	const repo = join(dir, "repo");
-	const files = new NodeExecutionEnv({ cwd: repo });
 	const catalog = models();
 	const info = catalog.getModel(model.provider, model.id);
 	let costUsd = 0;
-	let stopped: string | undefined;
-	let stop: (why: string) => void = () => {};
 	// Text is shown as the provider streams it; a response's own text completes what was shown of it.
 	let streaming: number | undefined;
 	let shown = "";
@@ -137,88 +113,76 @@ async function converse(
 	};
 	// No write tool and no shell: the file guard only has reads to check.
 	const guard = insideWorktree(repo, [join(dir, "factory"), join(dir, "runs")]);
-	const chat = defineExtension({
-		name: "openfabriq",
-		tools: piTools([
-			...engineTools(tools),
-			...codeSearchTools((args) => cloneGit(repo, args)),
-		]),
-		hooks: [
-			hook(ToolTask, {
-				beforeTool: (call) => {
-					called(call);
-					return guard(call.name, call.arguments);
-				},
-				afterTool: (call, ran) => {
-					// A call whose arguments Pi refused never reached beforeTool.
-					called(call);
-					push({
-						type: "tool-result",
-						id: call.id,
-						// A refused call has no output: its reason is a diagnostic.
-						result: [
-							...(ran.output ?? []).map((o) =>
-								o.type === "text" ? o.text : `[${o.type}]`,
-							),
-							...(ran.diagnostics ?? []).map((d) => d.message),
-						].join("\n"),
-						...(ran.isError ? { isError: true } : {}),
-					});
-					return undefined;
-				},
-			}),
-			hook(GenerationTask, {
-				afterResponse: (message) => {
-					costUsd += responseCost(message, info);
-					const text = responseText(message, "");
-					const rest =
-						streaming !== undefined && text.startsWith(shown)
-							? text.slice(shown.length)
-							: text;
-					if (rest) push({ type: "text", delta: rest });
-					if (streaming !== undefined) answered.add(streaming);
-					streaming = undefined;
-					shown = "";
-					if (costUsd > factory.limits.usd_per_run) stop(BUDGET_REASON);
-				},
-			}),
-		],
-	});
-	const registry = createRegistry();
-	registry.install(
+	const chat = (stop: (why: string) => void) =>
 		defineExtension({
-			name: "reading",
-			tools: [createReadTool()] as ToolRegistration[],
-		}),
-	);
-	registry.install(chat);
-	let harness: Harness | undefined;
-	const leave = () => stop("left");
+			name: "openfabriq",
+			tools: piTools([
+				...tools,
+				...codeSearchTools((args) => cloneGit(repo, args)),
+			]),
+			hooks: [
+				hook(ToolTask, {
+					beforeTool: (call) => {
+						called(call);
+						return guard(call.name, call.arguments);
+					},
+					afterTool: (call, ran) => {
+						// A call whose arguments Pi refused never reached beforeTool.
+						called(call);
+						push({
+							type: "tool-result",
+							id: call.id,
+							// A refused call has no output: its reason is a diagnostic.
+							result: [
+								...(ran.output ?? []).map((o) =>
+									o.type === "text" ? o.text : `[${o.type}]`,
+								),
+								...(ran.diagnostics ?? []).map((d) => d.message),
+							].join("\n"),
+							...(ran.isError ? { isError: true } : {}),
+						});
+						return undefined;
+					},
+				}),
+				hook(GenerationTask, {
+					afterResponse: (message) => {
+						costUsd += responseCost(message, info);
+						const text = responseText(message, "");
+						const rest =
+							streaming !== undefined && text.startsWith(shown)
+								? text.slice(shown.length)
+								: text;
+						if (rest) push({ type: "text", delta: rest });
+						if (streaming !== undefined) answered.add(streaming);
+						streaming = undefined;
+						shown = "";
+						if (costUsd > factory.limits.usd_per_run) stop(BUDGET_REASON);
+					},
+				}),
+			],
+		});
+	let pi: OpenPi | undefined;
+	const leave = () => pi?.stop("left");
 	left.addEventListener("abort", leave);
 	try {
-		const storage = await openNodeJsonlStorage(
-			join(dir, "chats", sessionId),
-			context,
-		);
-		harness = await Harness.open(
-			storage,
-			{ models: catalog, registry, env: () => files },
-			context,
-		);
-		const agent = {
-			model: { provider: model.provider, modelId: model.id },
+		pi = await openPi({
+			models: catalog,
+			model,
 			cwd: repo,
 			instructions,
-		};
-		const root = await harness.root(context, { agent });
-		// A resumed conversation takes the factory's model and instructions as they are now.
-		await root.configure(agent, context);
-		stop = (why) => {
-			if (stopped) return;
-			stopped = why;
-			root.abort(context).catch(() => {});
-		};
-		const watch = await root.watch(context);
+			storage: await openNodeJsonlStorage(
+				join(dir, "chats", sessionId),
+				context,
+			),
+			extensions: (stop) => [
+				defineExtension({
+					name: "reading",
+					tools: [createReadTool()] as ToolRegistration[],
+				}),
+				chat(stop),
+			],
+		});
+		const watch = await pi.root.watch(context);
 		watch.start(async (call) => {
 			if (call.kind !== "value") return;
 			const live = call.value.docs["pi.live"] as
@@ -237,25 +201,19 @@ async function converse(
 			}
 		});
 		try {
-			const submission = await root.submit(
-				{ type: "input", content: input.message },
-				context,
-			);
-			const reason = settledReason(await submission.wait(context));
-			if (stopped === BUDGET_REASON)
-				push({ type: "error", message: BUDGET_REASON });
-			else if (!stopped && reason) push({ type: "error", message: reason });
+			const reason = await pi.ask(input.message);
+			// The person who left reads nothing more.
+			if (reason && reason !== "left") push({ type: "error", message: reason });
 		} finally {
 			await watch.stop();
 		}
 	} catch (error) {
-		if (!stopped) push({ type: "error", message: errorText(error) });
+		if (!pi?.stopped()) push({ type: "error", message: errorText(error) });
 	} finally {
 		left.removeEventListener("abort", leave);
-		await harness?.close(context).catch(() => {});
-		await files.cleanup(context);
+		await pi?.close();
 	}
-	if (stopped === "left") return;
+	if (pi?.stopped() === "left") return;
 	const durationMs = Date.now() - started;
 	recordTurn(input.repository, {
 		at: new Date().toISOString(),
