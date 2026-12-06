@@ -27,7 +27,10 @@ export interface Metrics {
 	averageDurationMs?: number;
 	/** Time the agents spent working, all finished runs together. */
 	agentTimeMs: number;
-	/** The finished runs (succeeded or failed), and those nobody had to step in: no failure, handoff or refused output. */
+	/**
+	 * The finished runs (succeeded or failed), and those nobody had to step in: no failure, handoff or
+	 * refused output, and no person stepped in on the pull request they worked on.
+	 */
 	autonomy: { finished: number; autonomous: number };
 	cost: {
 		totalUsd: number;
@@ -62,7 +65,7 @@ export interface Metrics {
 	pullRequests: {
 		opened: number;
 		merged: number;
-		/** Closed without a merge: a person turned the work down. */
+		/** Closed without a merge, by a person or by an agent's close_pr. */
 		closed: number;
 		unknown: number;
 	};
@@ -81,7 +84,7 @@ export interface Metrics {
 		comments: number;
 		/** Reviews by a maintainer asking for changes on the factory's pull requests, that started a run. */
 		changesRequested: number;
-		/** The factory's pull requests closed without a merge. */
+		/** The factory's pull requests closed without a merge, not by an agent's close_pr. */
 		turnedDown: number;
 	};
 	/** The outputs the engine applied for the agents, by action, most first. */
@@ -132,11 +135,42 @@ const applied = (r: RunRecord) =>
 		(o) => o.status === "applied" && !byEngineHandoff(r, o) && !isLinkNotice(o),
 	);
 
-/** A finished run nobody had to step in: it succeeded, was not handed over, and had no output refused. */
-const autonomous = (r: RunRecord) =>
+/** A run that ended well on its own: it succeeded, was not handed over, and had no output refused. */
+const endedWell = (r: RunRecord) =>
 	r.status === "succeeded" &&
 	!handedOver(r) &&
 	!r.outputs.some((o) => o.status === "refused");
+
+/**
+ * What a person did on a pull request, as the run it started: a maintainer's comment (the engine's own
+ * comments start nothing, and a run nobody untrusted started was started by a maintainer), or a
+ * maintainer's review asking for changes (never the engine's own reviewer, whose account starts runs too).
+ */
+function actOf(
+	r: RunRecord,
+	maintainers: string[],
+): "comments" | "changesRequested" | undefined {
+	if (r.untrusted) return undefined;
+	if (r.event === "pull_request.commented") return "comments";
+	if (
+		r.event === "pull_request.changes_requested" &&
+		r.requestedBy !== undefined &&
+		includesName(maintainers, r.requestedBy)
+	)
+		return "changesRequested";
+	return undefined;
+}
+
+/** The pull requests an agent closed itself, with close_pr: no person turned them down. */
+const closedByAgents = (runs: RunRecord[]) =>
+	new Set(
+		runs.flatMap((r) =>
+			r.url &&
+			r.outputs.some((o) => o.action === "close_pr" && o.status === "applied")
+				? [r.url]
+				: [],
+		),
+	);
 
 /** The pull request a run worked on: the one it opened or pushed to, or its subject. */
 const pullRequestOf = (r: RunRecord) =>
@@ -187,6 +221,7 @@ function dayBuckets(
 	runs: RunRecord[],
 	chats: ChatCost[],
 	states: SubjectStates,
+	autonomous: (r: RunRecord) => boolean,
 ): Metrics["byDay"] {
 	const byDay = new Map<string, Day>(
 		(start ? days(start, now) : []).map((d) => [
@@ -295,27 +330,30 @@ function pullRequestsOf(
 }
 
 /**
- * What a person did on the factory's pull requests, once each: one comment or review starts a run of
- * each automation it matches, all queued at once.
- * shortcut: the record keeps no comment id, so two acts on one pull request in the same second count once; record the event's key if that matters.
+ * What people did on the factory's pull requests, each act once: one comment or review starts a run
+ * of each automation it matches, all queued within a few milliseconds.
+ * shortcut: the record keeps no comment id, so acts are told apart by pull request and second: two acts
+ * in one second count once, and one act whose runs straddle a second counts twice; record the event's key if that matters.
  */
-function actsOn(
+function actsOf(
 	runs: RunRecord[],
-	factoryPullRequests: Set<string>,
-	isAct: (r: RunRecord) => boolean,
-): number {
-	return new Set(
-		runs
-			.filter((r) => r.url && factoryPullRequests.has(r.url) && isAct(r))
-			.map((r) => `${r.url} ${r.queuedAt.slice(0, 19)}`),
-	).size;
+	act: (r: RunRecord) => "comments" | "changesRequested" | undefined,
+) {
+	const once = (kind: string) =>
+		new Set(
+			runs
+				.filter((r) => act(r) === kind)
+				.map((r) => `${r.url} ${r.queuedAt.slice(0, 19)}`),
+		).size;
+	return {
+		comments: once("comments"),
+		changesRequested: once("changesRequested"),
+	};
 }
 
 function interventionsOf(
 	runs: RunRecord[],
-	/** The factory's pull requests, those opened before the period too. */
-	factoryPullRequests: Set<string>,
-	maintainers: string[],
+	act: (r: RunRecord) => "comments" | "changesRequested" | undefined,
 	turnedDown: number,
 ): Metrics["interventions"] {
 	// A failed run is already one intervention; the engine's handoff after it is not another.
@@ -326,22 +364,7 @@ function interventionsOf(
 	const refusedOutputs = runs
 		.flatMap((r) => r.outputs)
 		.filter((o) => o.status === "refused").length;
-	// The engine's own comments start nothing, and a run nobody untrusted started was started by a maintainer.
-	const comments = actsOn(
-		runs,
-		factoryPullRequests,
-		(r) => r.event === "pull_request.commented" && !r.untrusted,
-	);
-	// Not the engine's own reviewer, whose account starts runs too.
-	const changesRequested = actsOn(
-		runs,
-		factoryPullRequests,
-		(r) =>
-			r.event === "pull_request.changes_requested" &&
-			!r.untrusted &&
-			r.requestedBy !== undefined &&
-			includesName(maintainers, r.requestedBy),
-	);
+	const { comments, changesRequested } = actsOf(runs, act);
 	return {
 		total:
 			handoffs +
@@ -408,6 +431,22 @@ export function computeMetrics(
 		r.durationMs !== undefined && r.status !== "skipped" ? [r.durationMs] : [],
 	);
 	const pullRequests = pullRequestsOf(shown, states);
+	// What people did on the factory's pull requests, those opened before the period too.
+	const factoryPullRequests = new Set(pullRequestUrls(runs));
+	const closedByAgent = closedByAgents(runs);
+	const turnedDown = (url: string) =>
+		closedUnmerged(states[url]) && !closedByAgent.has(url);
+	const act = (r: RunRecord) =>
+		r.url && factoryPullRequests.has(r.url) ? actOf(r, maintainers) : undefined;
+	const steppedIn = new Set([
+		...runs.flatMap((r) => (act(r) && r.url ? [r.url] : [])),
+		...[...factoryPullRequests].filter(turnedDown),
+	]);
+	// A run needed nobody when it ended well and no person stepped in on the pull request it worked on.
+	const autonomous = (r: RunRecord) => {
+		const url = pullRequestOf(r);
+		return endedWell(r) && !(url && steppedIn.has(url));
+	};
 	const finished = shown.filter(
 		(r) => r.status === "succeeded" || r.status === "failed",
 	);
@@ -434,14 +473,13 @@ export function computeMetrics(
 			byAgent: costByAgent(shown),
 			byOutcome: costByOutcome(shown, states),
 		},
-		byDay: dayBuckets(start, now, shown, shownChats, states),
+		byDay: dayBuckets(start, now, shown, shownChats, states, autonomous),
 		pullRequests,
 		issues: issuesOf(shown, states),
 		interventions: interventionsOf(
 			shown,
-			new Set(pullRequestUrls(runs)),
-			maintainers,
-			pullRequests.closed,
+			act,
+			pullRequestUrls(shown).filter(turnedDown).length,
 		),
 		outputs: outputsOf(shown),
 	};

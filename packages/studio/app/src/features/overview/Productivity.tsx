@@ -66,7 +66,9 @@ export function Productivity({
 					note={
 						<HelpNote label="How autonomy is counted">
 							A finished run needed nobody when it succeeded, was not handed to
-							a person, and the factory's rules blocked nothing it proposed.
+							a person, the factory's rules blocked nothing it proposed, and no
+							person stepped in on the pull request it worked on: a comment, a
+							review asking for changes, or closing it without a merge.
 						</HelpNote>
 					}
 				>
@@ -131,7 +133,18 @@ export function Productivity({
 						]}
 					/>
 				</Card>
-				<Card title="Human interventions">
+				<Card
+					title="Human interventions"
+					note={
+						<HelpNote label="How human interventions are counted">
+							Runs handed to a person, failed runs and outputs the factory's
+							rules blocked; and on the factory's pull requests, a maintainer's
+							comment or review asking for changes that started a run, and those
+							closed without a merge by a person. A commit you push yourself, or
+							a comment no automation listens to, is not seen.
+						</HelpNote>
+					}
+				>
 					<Figure value={m.interventions.total}>{p.steppedInWords}</Figure>
 					{waiting !== undefined && (
 						<div className="mt-auto pt-3">

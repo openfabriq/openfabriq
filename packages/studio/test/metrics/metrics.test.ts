@@ -320,6 +320,13 @@ it("counts what a person did on the factory's pull requests: comments, changes r
 		opens(1, at(1)),
 		// Turned down, like the pull requests card: one opened in the period.
 		opens(2, at(9)),
+		// Closed by an agent: nobody turned it down.
+		opens(4, at(9)),
+		on(4, {
+			outputs: [
+				{ action: "close_pr", summary: "Superseded", status: "applied" },
+			],
+		}),
 		// One comment starts two automations: one intervention.
 		comment(1, "2026-10-10T09:00:00.100Z"),
 		comment(1, "2026-10-10T09:00:00.102Z"),
@@ -340,6 +347,7 @@ it("counts what a person did on the factory's pull requests: comments, changes r
 		{
 			[pr(1)]: { merged: true, open: false },
 			[pr(2)]: { merged: false, open: false },
+			[pr(4)]: { merged: false, open: false },
 		},
 		[],
 		["alice"],
@@ -353,6 +361,43 @@ it("counts what a person did on the factory's pull requests: comments, changes r
 		changesRequested: 1,
 		turnedDown: 1,
 	});
+	// GitHub's count of closed pull requests still has the one the agent closed.
+	expect(m.pullRequests.closed).toBe(2);
+});
+
+it("counts no run as needing nobody on a pull request a person stepped in on", () => {
+	const pr = (n: number) => `https://github.com/acme/shop/pull/${n}`;
+	const opens = (n: number) =>
+		run({
+			outputs: [
+				{
+					action: "create_pull_request",
+					summary: "Fix",
+					status: "applied",
+					url: pr(n),
+				},
+			],
+		});
+	const on = (n: number, over: Partial<RunRecord> = {}) =>
+		run({ isPullRequest: true, number: n, url: pr(n), ...over });
+	const runs = [
+		opens(1),
+		on(1, { automation: "review" }),
+		// A maintainer asked for rework: the run that answered, and all the work on #1, needed someone.
+		on(1, { event: "pull_request.commented" }),
+		// Turned down: its work needed someone too.
+		opens(2),
+		// Merged with nobody's help.
+		opens(3),
+		on(3, { automation: "review" }),
+	];
+	const m = computeMetrics(runs, "7d", NOW, {
+		[pr(1)]: { merged: true, open: false },
+		[pr(2)]: { merged: false, open: false },
+		[pr(3)]: { merged: true, open: false },
+	});
+	expect(m.autonomy).toEqual({ finished: 6, autonomous: 2 });
+	expect(m.byDay.at(-1)).toMatchObject({ finished: 6, autonomous: 2 });
 });
 
 it("counts the applied outputs by action, most first", () => {

@@ -8,7 +8,7 @@ All notable changes to openfabriq are listed here. The format follows [Keep a Ch
 
 ### Changed
 
-- The studio's "Human interventions" also counts what a person did on the factory's pull requests: a maintainer's comment that started a run (such as `@openfabriq fix the conflicts`), a maintainer's review asking for changes, and pull requests closed without a merge. Before, it counted only handoffs, failed runs and refused outputs, so it stayed at zero on a factory whose runs all succeeded.
+- The studio's "Human interventions" also counts what a person did on the factory's pull requests: a maintainer's comment that started a run (such as `@openfabriq fix the conflicts`), a maintainer's review asking for changes, and pull requests a person closed without a merge. Before, it counted only handoffs, failed runs and refused outputs, so it stayed at zero on a factory whose runs all succeeded. Autonomy follows: a run on a pull request a person stepped in on no longer counts as needing nobody.
 - The studio shows relative times as `5m ago`, `3h ago` and `2d ago`.
 - A mistyped command, as in `openfabriq valdiate`, now starts with `unknown command "valdiate". Did you mean "validate"?` before the usage. The exit code is still 1.
 - `validate` suggests the closest name when `checks` lists a command that does not exist. Suggestions also catch two swapped letters, such as `tset` for `test`.
