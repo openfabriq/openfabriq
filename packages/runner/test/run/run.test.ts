@@ -1499,34 +1499,6 @@ it("tells the agent the sites it reaches, and to name in its report a site it la
 	expect(prompt(undefined)).not.toContain("## Network");
 });
 
-it("tells an agent with a shell which commands Claude Code refuses without asking, and that the shell still works", async () => {
-	const { buildPrompt } = await import("../../src/run/prompt.js");
-	const automation = factory.automations["triage-issues"];
-	if (!automation) throw new Error("missing automation");
-	const prompt = (shell: boolean) =>
-		buildPrompt({
-			automation,
-			run: run("triage-issues", {
-				key: "k",
-				event: "issue.opened",
-				number: 4,
-				isPullRequest: false,
-				actor: "x",
-				at: "",
-			}),
-			repository: REPO,
-			ref: "main",
-			actions: [],
-			data: {},
-			shell,
-		});
-	expect(prompt(true)).toContain("## Shell");
-	expect(prompt(true)).toContain("It refuses any `cd`, `sed -i`");
-	expect(prompt(true)).toContain("never through a variable such as `$TMPDIR`");
-	expect(prompt(true)).toContain("rewrite it: your shell still works");
-	expect(prompt(false)).not.toContain("## Shell");
-});
-
 it("caps the comments and issues one run may write", async () => {
 	const record = await executeRun(
 		run("triage-issues", {

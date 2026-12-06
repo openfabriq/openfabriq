@@ -236,7 +236,7 @@ function interruptedRecord(
 	lastWrittenMs: number,
 ): RunRecord {
 	const started = previous?.startedAt;
-	// A run stopped before Claude Code said its cost counts its whole budget, as a timeout does.
+	// A run stopped before its runtime said its cost counts its whole budget, as a timeout does.
 	const budget = started ? factory?.limits.usd_per_run : undefined;
 	return {
 		...baseRecord(run, factory, ended),

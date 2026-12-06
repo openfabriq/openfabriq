@@ -143,7 +143,7 @@ export interface AgentLaunch {
 
 /**
  * The agent's work: its harness and output tools, its prompt (kept in prompt.md) and MCP servers,
- * then Claude Code until it stops. Returns how it went, what it proposed, the harness, which
+ * then its runtime until it stops. Returns how it went, what it proposed, the harness, which
  * judges its code after, and the checks of the reviewed commit, for a merge.
  */
 export async function launchAgent(step: AgentLaunch): Promise<{
@@ -319,7 +319,6 @@ export async function launchAgent(step: AgentLaunch): Promise<{
 		data: step.data,
 		harness: factoryHarness,
 		mcp: agent.mcp !== undefined,
-		shell: agent.tools.includes("shell"),
 		// Only an agent that can reach a site: its shell, its web tool or the project's commands.
 		...(agent.tools.some(
 			(t) => t === "shell" || t === "web" || t === "commands",
@@ -410,7 +409,6 @@ function reviewPrompt(
 			agentCommands: reviewer.tools.includes("commands"),
 		},
 		mcp: reviewer.mcp !== undefined,
-		shell: reviewer.tools.includes("shell"),
 		...(reviewer.tools.some(
 			(t) => t === "shell" || t === "web" || t === "commands",
 		)

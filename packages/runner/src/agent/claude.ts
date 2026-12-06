@@ -106,6 +106,15 @@ const PRE_APPROVED = new Set([
 	"WebSearch",
 ]);
 
+/**
+ * What Claude Code refuses in the agent's shell: it reads only the working directory, and under
+ * dontAsk a command it would ask about is refused. Measured: any `cd`, even into the working
+ * directory, `sed -i`, an argument holding `..` (a JavaScript spread too), and a path through a
+ * variable (`$TMPDIR/x`, even for an exempt folder) are refused.
+ */
+export const SHELL_NOTICE =
+	"Your commands run in the working directory, and nobody can answer a permission question during this run: a command Claude Code would ask about is refused. It refuses any `cd`, `sed -i`, and an argument that holds `..` (a JavaScript spread `[...x]` included). Name files from the working directory (`grep x dist/a.html`), change a file with your edit tool, and write `Array.from(x)` instead of `[...x]`. Write a path as it is, never through a variable such as `$TMPDIR` or `$HOME`: Claude Code cannot tell where it leads, and refuses the command even for a folder you may use; `echo $TMPDIR` once gives your temporary folder's real path. A refused command is refused alone, so rewrite it: your shell still works.";
+
 let claudePath: string | undefined;
 export const claudeExecutable = () => {
 	claudePath ??= spawnSync("which", ["claude"], {
@@ -291,7 +300,9 @@ export function queryOptions(
 				systemPrompt: {
 					type: "preset",
 					preset: "claude_code",
-					append: run.instructions,
+					append: run.tools.includes("shell")
+						? `${run.instructions}\n\n## Shell\n\n${SHELL_NOTICE}`
+						: run.instructions,
 				},
 				model: run.model,
 				// Without Skill, the factory's skills are loaded but the agent cannot open them.

@@ -520,3 +520,18 @@ it("counts the whole usd_per_run of a session stopped after it reached the model
 	// Never started: nothing was spent.
 	expect(agentResult(limits, { caught: stopped }).costUsd).toBe(0);
 });
+
+it("tells an agent with a shell which commands Claude Code refuses without asking, and that the shell still works", async () => {
+	const append = async (tools: Tool[]) => {
+		calls.length = 0;
+		await launch(tools);
+		const prompt = calls[0]?.systemPrompt as { append: string };
+		return prompt.append;
+	};
+	const shell = await append(["read", "shell"]);
+	expect(shell).toMatch(/^i\n\n## Shell\n\n/);
+	expect(shell).toContain("It refuses any `cd`, `sed -i`");
+	expect(shell).toContain("never through a variable such as `$TMPDIR`");
+	expect(shell).toContain("rewrite it: your shell still works");
+	expect(await append(["read"])).toBe("i");
+});

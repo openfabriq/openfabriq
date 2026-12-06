@@ -37,15 +37,6 @@ const conflictBase = (data: unknown) =>
 			?.pull_request?.baseRefName ?? "the default branch",
 	);
 
-/**
- * What Claude Code refuses in the agent's shell: it reads only the working directory, and under
- * dontAsk a command it would ask about is refused. Measured: any `cd`, even into the working
- * directory, `sed -i`, an argument holding `..` (a JavaScript spread too), and a path through a
- * variable (`$TMPDIR/x`, even for an exempt folder) are refused.
- */
-const SHELL_NOTICE =
-	"Your commands run in the working directory, and nobody can answer a permission question during this run: a command Claude Code would ask about is refused. It refuses any `cd`, `sed -i`, and an argument that holds `..` (a JavaScript spread `[...x]` included). Name files from the working directory (`grep x dist/a.html`), change a file with your edit tool, and write `Array.from(x)` instead of `[...x]`. Write a path as it is, never through a variable such as `$TMPDIR` or `$HOME`: Claude Code cannot tell where it leads, and refuses the command even for a folder you may use; `echo $TMPDIR` once gives your temporary folder's real path. A refused command is refused alone, so rewrite it: your shell still works.";
-
 /** The sites an agent reaches, and what to do when one it needs is refused. */
 function networkNotice(network: string[]): string {
 	const sites = sentenceList(
@@ -79,8 +70,6 @@ export function buildPrompt(input: {
 	mcp?: boolean;
 	/** The sites the agent's shell, web tool and commands reach, when it has any of them. */
 	network?: Network;
-	/** Whether the agent has a shell. */
-	shell?: boolean;
 }): string {
 	const { automation, run, repository, ref, actions, data } = input;
 	const named = (names: string[]) =>
@@ -156,7 +145,6 @@ export function buildPrompt(input: {
 						.join("; ")}.`,
 				]
 			: []),
-		...(input.shell ? ["## Shell", SHELL_NOTICE] : []),
 		...(input.network && input.network !== "any"
 			? ["## Network", networkNotice(input.network)]
 			: []),
