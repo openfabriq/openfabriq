@@ -290,6 +290,18 @@ export function machineSockets(
 	];
 }
 
+/** The git folder a linked worktree shares with the engine's clone, or undefined for another folder. */
+export function sharedGit(cwd: string): string | undefined {
+	try {
+		const gitdir = readFileSync(join(cwd, ".git"), "utf8").match(
+			/^gitdir: (.+)$/m,
+		)?.[1];
+		return gitdir ? resolve(gitdir.trim(), "..", "..") : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 /**
  * What of the clone a run's worktree shares with the other runs, read from the worktree's .git
  * file the engine just wrote: Claude Code lets the shell write that .git. Another run's agent would
@@ -297,16 +309,8 @@ export function machineSockets(
  * (`remote.origin.uploadpack` on a fetch, a filter on a status), while that agent still works.
  */
 export function sharedRefs(cwd: string): string[] {
-	let gitdir: string | undefined;
-	try {
-		gitdir = readFileSync(join(cwd, ".git"), "utf8").match(
-			/^gitdir: (.+)$/m,
-		)?.[1];
-	} catch {
-		return [];
-	}
-	if (!gitdir) return [];
-	const common = resolve(gitdir.trim(), "..", "..");
+	const common = sharedGit(cwd);
+	if (!common) return [];
 	// Only what exists: on Linux the sandbox mounts something on each denied path.
 	return [
 		join(common, "refs/remotes"),
@@ -370,4 +374,114 @@ export function shellSandbox(
 			...(sockets ? { allowAllUnixSockets: true } : {}),
 		},
 	};
+}
+
+/**
+ * What of the engine's projects an agent's whole process does not see: the other projects, the runs'
+ * records (transcripts of other subjects), and the other worktrees of its own. Disjoint: on Linux the
+ * sandbox mounts something on each, and one inside another would not mount.
+ */
+export function otherRuns(
+	cwd: string,
+	projects = join(home(), "projects"),
+	list = (dir: string): string[] => readdirSync(dir),
+): string[] {
+	const entries = (dir: string) => {
+		try {
+			return list(dir).map((name) => join(dir, name));
+		} catch {
+			return [];
+		}
+	};
+	return entries(projects)
+		.flatMap(entries)
+		.flatMap((project) => {
+			if (!within(cwd, project)) return [project];
+			const own = entries(project);
+			return [
+				...own.filter((p) => p === join(project, "runs")),
+				...entries(join(project, "worktrees")).filter((w) => !within(cwd, w)),
+			];
+		});
+}
+
+/**
+ * The machine's settings of every runtime the engine knows. A runtime keeps its own in the run's temp
+ * folder, and whatever the agent's runtime, it reads none of them: logins, keys and instructions.
+ */
+const RUNTIME_SETTINGS = [
+	"~/.claude",
+	"~/.config/opencode",
+	"~/.local/share/opencode",
+	"~/.codex",
+	// OpenCode's settings for the whole machine.
+	"/Library/Application Support/opencode",
+	"/etc/opencode",
+];
+
+/**
+ * The sandbox of an agent's whole process, for a runtime other than Claude Code: the runtime, its
+ * tools and its shell. It reads the machine but not its secrets, any runtime's settings, nor the
+ * other runs; writes its worktree, the run's temp folder (where the runtime's own state is) and the
+ * git folder it shares with the clone, but never origin's refs; and reaches the sites of `network`
+ * and its model's hosts. The engine's MCP bridge listens in the temp folder. On Linux it opens any
+ * Unix socket, and `sockets`, the machine's, are hidden from it.
+ */
+export function agentSandbox(sandbox: {
+	cwd: string;
+	temp: string;
+	network: Network;
+	modelHosts: string[];
+	engineSecrets: string[];
+	/** The other runs (otherRuns) and Claude Code sessions. */
+	hidden: string[];
+	git?: string;
+	refs: string[];
+	sockets?: string[];
+}): SandboxRuntimeConfig {
+	const sites = networkSites(sandbox.network);
+	return {
+		network: {
+			allowedDomains:
+				sites === "any"
+					? ["*"]
+					: [...new Set([...sites, ...sandbox.modelHosts])],
+			deniedDomains: [],
+			allowLocalBinding: true,
+			allowUnixSockets: [sandbox.temp],
+			...(sandbox.sockets ? { allowAllUnixSockets: true } : {}),
+		},
+		filesystem: {
+			denyRead: [
+				...secretPaths(sandbox.engineSecrets),
+				...RUNTIME_SETTINGS,
+				...sandbox.hidden,
+				...(sandbox.sockets ?? []),
+			],
+			allowWrite: [
+				sandbox.cwd,
+				sandbox.temp,
+				...(sandbox.git ? [sandbox.git] : []),
+			],
+			denyWrite: sandbox.refs,
+		},
+	};
+}
+
+/**
+ * Why the agent's sandbox cannot reach one of the model's hosts, or undefined. On Linux it has a
+ * network of its own: the machine's loopback is not its, and the sandbox's proxy, which reaches the
+ * machine's other addresses, never serves the loopback.
+ */
+export function loopbackModelHost(
+	hosts: string[],
+	platform: NodeJS.Platform = process.platform,
+): string | undefined {
+	if (platform !== "linux") return undefined;
+	const host = hosts.find((h) =>
+		/^(localhost|.+\.localhost|127(\.\d+){3}|::1|\[::1\])$/.test(h),
+	);
+	return host
+		? `the model's host ${host} is this machine's loopback, which the agent's sandbox cannot reach on Linux: serve the model on another address of the machine, or a host name`
+		: undefined;
 }
