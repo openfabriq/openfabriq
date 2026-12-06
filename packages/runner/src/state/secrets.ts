@@ -25,11 +25,16 @@ export interface Secrets {
 		client_secret?: string;
 		studio_url?: string;
 	};
+	/** OpenCode's model providers: "openfabriq connect mistral" and "openfabriq connect endpoint". */
+	mistral?: { api_key?: string };
+	/** OpenAI-compatible endpoints, by name: the models are `<name>/<model>`. */
+	endpoints?: Record<string, { url: string; api_key?: string; models: string[] }>;
 }
 
 const ENV: [keyof Secrets, string, string][] = [
 	["slack", "bot_token", "OPENFABRIQ_SLACK_BOT_TOKEN"],
 	["sentry", "token", "OPENFABRIQ_SENTRY_TOKEN"],
+	["mistral", "api_key", "OPENFABRIQ_MISTRAL_API_KEY"],
 ];
 
 export const secretsPath = () => join(home(), "secrets.json");

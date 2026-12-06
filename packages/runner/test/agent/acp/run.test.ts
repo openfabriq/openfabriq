@@ -49,7 +49,7 @@ async function play(
 		prompt: "Do the task.",
 		instructions: "You are the implementer.",
 		cwd: dir,
-		model: "mistral/mistral-medium-latest",
+		model: "mistral/mistral-large-latest",
 		tools: ["read", "edit"],
 		network: "any",
 		outputs: { tools: [], propose: () => {} },
@@ -118,7 +118,7 @@ it("runs a turn: the system prompt, the model, each tool call, the cost, and eve
 	const { result, steps, methods, prompts, received, transcript } = await play(
 		{
 			systemPrompt: true,
-			models: ["mistral/mistral-small-latest", "mistral/mistral-medium-latest"],
+			models: ["mistral/mistral-small-latest", "mistral/mistral-large-latest"],
 			turns: [[toolCall("pending"), done, usage(0.42)]],
 		},
 		{ stop },
@@ -128,7 +128,7 @@ it("runs a turn: the system prompt, the model, each tool call, the cost, and eve
 		costUsd: 0.42,
 		turns: 1,
 		tokens: { input: 0, output: 0 },
-		model: "mistral/mistral-medium-latest",
+		model: "mistral/mistral-large-latest",
 	});
 	expect(methods).toEqual([
 		"initialize",
@@ -145,7 +145,7 @@ it("runs a turn: the system prompt, the model, each tool call, the cost, and eve
 	});
 	expect(received[2]?.params).toMatchObject({
 		configId: "model",
-		value: "mistral/mistral-medium-latest",
+		value: "mistral/mistral-large-latest",
 	});
 	expect(prompts).toEqual([["Do the task."]]);
 	expect(steps).toEqual(["Read src/app.ts"]);
@@ -175,7 +175,7 @@ it("refuses a model the runtime does not offer, before any prompt", async () => 
 	expect(result).toMatchObject({
 		status: "failed",
 		reason:
-			"model mistral/mistral-medium-latest is not one the runtime offers: it offers mistral/mistral-small-latest",
+			"model mistral/mistral-large-latest is not one the runtime offers: it offers mistral/mistral-small-latest",
 		costUsd: 0,
 	});
 	expect(methods).not.toContain("session/prompt");

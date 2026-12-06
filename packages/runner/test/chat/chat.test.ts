@@ -680,7 +680,7 @@ it("talks through the factory's runtime, and says so when the engine has no chat
 		...files,
 		"factory.yaml": (files["factory.yaml"] ?? "").replace(
 			/^model: .*$/m,
-			"runtime: opencode\nmodel: mistral/mistral-medium-latest",
+			"runtime: opencode\nmodel: mistral/mistral-large-latest",
 		),
 		...Object.fromEntries(
 			Object.entries(files)

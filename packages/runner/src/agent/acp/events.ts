@@ -3,8 +3,13 @@ import type {
 	SessionUpdate,
 	StopReason,
 } from "@agentclientprotocol/sdk";
-import { describeTool, type ToolSummary } from "@openfabriq/core";
+import {
+	describeTool,
+	OUTPUT_TOOL_PREFIX,
+	type ToolSummary,
+} from "@openfabriq/core";
 import { errorText } from "../../files.js";
+import { BRIDGE_SERVER } from "../mcp-bridge/server.js";
 import type { AgentResult, AgentRun } from "../port.js";
 
 // What an ACP agent says during a run, read by pure functions: its tool calls, its cost, how a turn
@@ -13,7 +18,12 @@ import type { AgentResult, AgentRun } from "../port.js";
 /** A tool call the agent starts, named for onStep. */
 export function toolStep(update: SessionUpdate): ToolSummary | undefined {
 	if (update.sessionUpdate !== "tool_call") return undefined;
-	return describeTool(update.name ?? update.title, update.rawInput);
+	const name = update.name ?? update.title;
+	// A runtime names an MCP server's tools its own way (OpenCode: openfabriq_add_comment).
+	const bridged = name.startsWith(`${BRIDGE_SERVER}_`)
+		? OUTPUT_TOOL_PREFIX + name.slice(BRIDGE_SERVER.length + 1)
+		: name;
+	return describeTool(bridged, update.rawInput);
 }
 
 /** A tool call that ended, done or failed: the code may have changed since a passing stop. */

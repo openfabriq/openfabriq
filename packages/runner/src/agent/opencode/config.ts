@@ -1,0 +1,211 @@
+import { join } from "node:path";
+import { type Network, networkSites, type Tool } from "@openfabriq/core";
+import { BRIDGE_SERVER } from "../mcp-bridge/server.js";
+import { MISTRAL_CATALOG } from "./catalog.js";
+
+// What the engine gives OpenCode for a run, from pure data: the provider of the agent's model, the
+// only settings OpenCode reads, and the environment that keeps it off the repository's settings and
+// the machine's. Measured on OpenCode 1.19.6: with these, nothing of the repository nor of the
+// home folder reaches the model or runs (AGENTS.md, opencode.json, .opencode/, ~/.claude, plugins).
+
+/** The model providers the operator connected ("openfabriq connect mistral", "connect endpoint"). */
+export interface Connections {
+	mistral?: { api_key?: string };
+	endpoints?: Record<
+		string,
+		{ url: string; api_key?: string; models: string[] }
+	>;
+}
+
+export interface ModelProvider {
+	id: string;
+	/** OpenCode's `provider` entry, the key in it. */
+	provider: Record<string, unknown>;
+	/** Where the model is served: the agent's sandbox reaches them. */
+	hosts: string[];
+	/** Whether OpenCode knows the model's price: an endpoint's are unknown, its cost is not measured. */
+	priced: boolean;
+}
+
+const MISTRAL_HOST = "api.mistral.ai";
+
+/**
+ * An endpoint says neither its model's context nor its output limit.
+ * shortcut: fixed limits; ask them at "connect endpoint" when a model needs others.
+ */
+const ENDPOINT_LIMIT = { context: 128000, output: 16384 };
+
+/** The provider of `model` (provider/model) on this engine, or why it cannot be called. */
+export function modelProvider(
+	model: string,
+	connections: Connections,
+): ModelProvider | { problem: string } {
+	const slash = model.indexOf("/");
+	const id = model.slice(0, slash);
+	const name = model.slice(slash + 1);
+	if (id === "mistral") {
+		const key = connections.mistral?.api_key;
+		if (!key)
+			return {
+				problem: `model ${model} needs Mistral, not connected on this engine: run "openfabriq connect mistral"`,
+			};
+		if (!(name in MISTRAL_CATALOG.models))
+			return {
+				problem: `${model} is not a Mistral model OpenCode calls with tools: ${Object.keys(
+					MISTRAL_CATALOG.models,
+				)
+					.filter((m) => m.endsWith("-latest"))
+					.map((m) => `mistral/${m}`)
+					.join(", ")}`,
+			};
+		return {
+			id,
+			provider: { mistral: { options: { apiKey: key } } },
+			hosts: [MISTRAL_HOST],
+			priced: true,
+		};
+	}
+	const endpoint = connections.endpoints?.[id];
+	if (!endpoint)
+		return {
+			problem: `model ${model} names provider "${id}", not connected on this engine: connect Mistral ("openfabriq connect mistral") or an OpenAI-compatible endpoint ("openfabriq connect endpoint ${id} --url <its base URL>")`,
+		};
+	if (!endpoint.models.includes(name))
+		return {
+			problem: `model ${model} is not a model of the endpoint ${id}, which serves: ${endpoint.models
+				.map((m) => `${id}/${m}`)
+				.join(
+					", ",
+				)}. Run "openfabriq connect endpoint ${id} --url ${endpoint.url}" again once it serves it`,
+		};
+	return {
+		id,
+		provider: {
+			[id]: {
+				npm: "@ai-sdk/openai-compatible",
+				name: id,
+				options: {
+					baseURL: endpoint.url,
+					// The SDK sends a key; a server without one ignores it.
+					apiKey: endpoint.api_key ?? "none",
+				},
+				models: Object.fromEntries(
+					endpoint.models.map((m) => [
+						m,
+						{ name: m, tool_call: true, limit: ENDPOINT_LIMIT },
+					]),
+				),
+			},
+		},
+		hosts: [new URL(endpoint.url).hostname],
+		priced: false,
+	};
+}
+
+/** OpenCode's permissions for each of the agent's tools: any other is denied, and absent from the model's list. */
+const PERMISSIONS: Record<Tool, string[]> = {
+	read: ["read", "glob", "grep", "list"],
+	edit: ["edit"],
+	shell: ["bash"],
+	web: ["webfetch"],
+	// The engine's run_command, through the bridge.
+	commands: [],
+};
+
+/** The settings OpenCode reads for a run, and no others. */
+export function openCodeConfig(run: {
+	model: string;
+	provider: Record<string, unknown>;
+	providerId: string;
+	tools: Tool[];
+	network: Network;
+	/** The file of the agent's instructions, added to OpenCode's own prompt. */
+	instructions: string;
+	/** The folder of the agent's skills, skills/<name>/SKILL.md. */
+	skills?: string;
+}) {
+	const allowed = run.tools.flatMap((tool) => PERMISSIONS[tool]);
+	if (run.tools.includes("web") && networkSites(run.network) === "any")
+		allowed.push("websearch");
+	return {
+		autoupdate: false,
+		share: "disabled",
+		snapshot: false,
+		model: run.model,
+		// The conversation's title: the same model, and no other provider.
+		small_model: run.model,
+		enabled_providers: [run.providerId],
+		provider: run.provider,
+		permission: {
+			"*": "deny",
+			...Object.fromEntries(allowed.map((p) => [p, "allow"])),
+			skill: "allow",
+			// The engine's tools: the factory already chose which exist.
+			[`${BRIDGE_SERVER}_*`]: "allow",
+			external_directory: "deny",
+		},
+		instructions: [run.instructions],
+		...(run.skills ? { skills: { paths: [join(run.skills, "skills")] } } : {}),
+		lsp: false,
+		formatter: false,
+	};
+}
+
+/**
+ * The settings without the providers' keys. OpenCode keeps what it read at the session's start;
+ * rewritten so, the agent's shell, which reads the run's temp folder, never finds the key (measured).
+ */
+export function withoutKeys<T extends { provider?: Record<string, unknown> }>(
+	config: T,
+): T {
+	return {
+		...config,
+		provider: Object.fromEntries(
+			Object.entries(config.provider ?? {}).map(([id, entry]) => {
+				const { options, ...rest } = entry as {
+					options?: Record<string, unknown>;
+				};
+				const { apiKey: _, ...kept } = options ?? {};
+				return [id, { ...rest, options: kept }];
+			}),
+		),
+	};
+}
+
+/** Where OpenCode keeps its settings and the catalog of models, in the run's temp folder. */
+export const openCodeFolder = (temp: string) => join(temp, "opencode");
+
+/**
+ * The agent's environment for OpenCode: every folder it reads or writes in the run's temp folder,
+ * and off everything that would read the repository's settings or the machine's, update, or fetch.
+ */
+export function openCodeEnv(
+	env: Record<string, string>,
+	temp: string,
+): Record<string, string> {
+	const xdg = (name: string) => join(temp, "xdg", name);
+	const folder = openCodeFolder(temp);
+	return {
+		...env,
+		HOME: join(temp, "home"),
+		XDG_CONFIG_HOME: xdg("config"),
+		XDG_DATA_HOME: xdg("data"),
+		XDG_STATE_HOME: xdg("state"),
+		XDG_CACHE_HOME: xdg("cache"),
+		OPENCODE_CONFIG: join(folder, "opencode.json"),
+		OPENCODE_CONFIG_DIR: folder,
+		OPENCODE_MODELS_PATH: join(folder, "models.json"),
+		// All of them, as measured: which one matters alone was not tried.
+		OPENCODE_DISABLE_PROJECT_CONFIG: "1",
+		OPENCODE_DISABLE_CLAUDE_CODE: "1",
+		OPENCODE_DISABLE_CLAUDE_CODE_PROMPT: "1",
+		OPENCODE_DISABLE_CLAUDE_CODE_SKILLS: "1",
+		OPENCODE_DISABLE_EXTERNAL_SKILLS: "1",
+		OPENCODE_DISABLE_DEFAULT_PLUGINS: "1",
+		OPENCODE_PURE: "1",
+		OPENCODE_DISABLE_AUTOUPDATE: "1",
+		OPENCODE_DISABLE_MODELS_FETCH: "1",
+		OPENCODE_DISABLE_LSP_DOWNLOAD: "1",
+		OPENCODE_EXPERIMENTAL_DISABLE_FILEWATCHER: "1",
+	};
+}

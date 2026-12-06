@@ -34,13 +34,13 @@ describe("runtime", () => {
 
 	it("runs every agent on OpenCode with a provider's model", () => {
 		const { factory, problems } = loadFactory(
-			files("runtime: opencode\nmodel: mistral/mistral-medium-latest\n"),
+			files("runtime: opencode\nmodel: mistral/mistral-large-latest\n"),
 		);
 		expect(problems).toEqual([]);
 		const worker = factory?.agents.worker;
 		if (!factory || !worker) throw new Error("no factory");
 		expect(agentRuntime(worker, factory)).toBe("opencode");
-		expect(agentModel(worker, factory)).toBe("mistral/mistral-medium-latest");
+		expect(agentModel(worker, factory)).toBe("mistral/mistral-large-latest");
 	});
 
 	it("refuses an unknown runtime, with the closest one", () => {
@@ -51,10 +51,10 @@ describe("runtime", () => {
 
 	it("needs a model on OpenCode, and refuses a Claude Code model there", () => {
 		expect(messages(files("runtime: opencode\n"))).toEqual([
-			"factory.yaml: runtime opencode has no default model: name one, like model: mistral/mistral-medium-latest",
+			"factory.yaml: runtime opencode has no default model: name one, like model: mistral/mistral-large-latest",
 		]);
 		expect(messages(files("runtime: opencode\nmodel: sonnet\n"))).toEqual([
-			'factory.yaml: model "sonnet" is not a model of opencode, which names a provider and its model, like mistral/mistral-medium-latest',
+			'factory.yaml: model "sonnet" is not a model of opencode, which names a provider and its model, like mistral/mistral-large-latest',
 		]);
 	});
 
@@ -71,12 +71,12 @@ describe("runtime", () => {
 
 	it("does not give the factory's model to an agent on another runtime", () => {
 		expect(messages(files("", "runtime: opencode\n"))).toEqual([
-			"agents/worker/agent.md: runtime opencode has no default model: name one, like model: mistral/mistral-medium-latest",
+			"agents/worker/agent.md: runtime opencode has no default model: name one, like model: mistral/mistral-large-latest",
 		]);
 		// Back on Claude Code, an agent of an OpenCode factory gets Claude Code's default.
 		const { factory, problems } = loadFactory(
 			files(
-				"runtime: opencode\nmodel: mistral/mistral-medium-latest\n",
+				"runtime: opencode\nmodel: mistral/mistral-large-latest\n",
 				"runtime: claude-code\n",
 			),
 		);
@@ -88,13 +88,13 @@ describe("runtime", () => {
 
 	it("runs a reviewer on the runtime of the agent it reviews, unless it names its own", () => {
 		const reviewed = (reviewer: string) =>
-			files("", "runtime: opencode\nmodel: mistral/mistral-medium-latest\n", {
+			files("", "runtime: opencode\nmodel: mistral/mistral-large-latest\n", {
 				"agents/reviewer/agent.md": `---\ndescription: Reviews\n${reviewer}---\nReview.\n`,
 				"automations/run/automation.md":
 					"---\nwhen: issue.opened\nagent: worker\nreviewed_by: reviewer\ncan: [create_pull_request]\n---\nGo.\n",
 			});
 		expect(messages(reviewed(""))).toEqual([
-			'automations/run/automation.md: reviewed_by: agent "reviewer" runs on opencode, like the agent it reviews, and opencode has no default model: give the reviewer one, like model: mistral/mistral-medium-latest',
+			'automations/run/automation.md: reviewed_by: agent "reviewer" runs on opencode, like the agent it reviews, and opencode has no default model: give the reviewer one, like model: mistral/mistral-large-latest',
 		]);
 		const { factory, problems } = loadFactory(
 			reviewed("model: mistral/mistral-large-latest\n"),

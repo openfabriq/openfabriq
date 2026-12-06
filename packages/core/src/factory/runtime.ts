@@ -16,7 +16,7 @@ const DEFAULT_MODEL: Partial<Record<Runtime, string>> = {
 };
 
 /** A model of each runtime without a default, for the messages. */
-const EXAMPLE_MODEL = "mistral/mistral-medium-latest";
+const EXAMPLE_MODEL = "mistral/mistral-large-latest";
 
 /** What runs the factory's agents. */
 export const factoryRuntime = (factory: Settings): Runtime =>

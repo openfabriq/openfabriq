@@ -62,50 +62,50 @@ const cases: [
 	[
 		"runtime",
 		sdlc(),
-		onOpencode("mistral/mistral-medium-latest"),
+		onOpencode("mistral/mistral-large-latest"),
 		{
 			security: [
-				"~ agents now run on opencode, model mistral/mistral-medium-latest (was claude-code, model sonnet): their prompts and the code they read go to mistral",
+				"~ agents now run on opencode, model mistral/mistral-large-latest (was claude-code, model sonnet): their prompts and the code they read go to mistral",
 			],
-			settings: ["~ model: sonnet → mistral/mistral-medium-latest"],
+			settings: ["~ model: sonnet → mistral/mistral-large-latest"],
 		},
 		{
 			security: [
-				"~ agents now run on claude-code, model sonnet (was opencode, model mistral/mistral-medium-latest): their prompts and the code they read go to Anthropic",
+				"~ agents now run on claude-code, model sonnet (was opencode, model mistral/mistral-large-latest): their prompts and the code they read go to Anthropic",
 			],
-			settings: ["~ model: mistral/mistral-medium-latest → sonnet"],
+			settings: ["~ model: mistral/mistral-large-latest → sonnet"],
 		},
 	],
 	[
 		"same provider",
-		onOpencode("mistral/mistral-medium-latest"),
+		onOpencode("mistral/mistral-small-latest"),
 		onOpencode("mistral/mistral-large-latest"),
 		{
 			settings: [
-				"~ model: mistral/mistral-medium-latest → mistral/mistral-large-latest",
+				"~ model: mistral/mistral-small-latest → mistral/mistral-large-latest",
 			],
 		},
 		{
 			settings: [
-				"~ model: mistral/mistral-large-latest → mistral/mistral-medium-latest",
+				"~ model: mistral/mistral-large-latest → mistral/mistral-small-latest",
 			],
 		},
 	],
 	[
 		"provider changed",
-		onOpencode("mistral/mistral-medium-latest"),
+		onOpencode("mistral/mistral-large-latest"),
 		onOpencode("ollama/qwen3"),
 		{
 			security: [
-				"~ agents now run on opencode, model ollama/qwen3 (was opencode, model mistral/mistral-medium-latest): their prompts and the code they read go to ollama",
+				"~ agents now run on opencode, model ollama/qwen3 (was opencode, model mistral/mistral-large-latest): their prompts and the code they read go to ollama",
 			],
-			settings: ["~ model: mistral/mistral-medium-latest → ollama/qwen3"],
+			settings: ["~ model: mistral/mistral-large-latest → ollama/qwen3"],
 		},
 		{
 			security: [
-				"~ agents now run on opencode, model mistral/mistral-medium-latest (was opencode, model ollama/qwen3): their prompts and the code they read go to mistral",
+				"~ agents now run on opencode, model mistral/mistral-large-latest (was opencode, model ollama/qwen3): their prompts and the code they read go to mistral",
 			],
-			settings: ["~ model: ollama/qwen3 → mistral/mistral-medium-latest"],
+			settings: ["~ model: ollama/qwen3 → mistral/mistral-large-latest"],
 		},
 	],
 	[

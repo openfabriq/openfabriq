@@ -43,6 +43,12 @@ const text = (value: string): ContentBlock => ({ type: "text", text: value });
 /** How an ACP runtime starts its agent for a run: its command, and the hosts its model is served from. */
 export interface AcpStart extends AcpCommand {
 	modelHosts?: string[];
+	/** The runtime gives the agent its instructions itself (its settings): the client sends none. */
+	instructionsGiven?: boolean;
+	/** false: the runtime does not know the model's price, so its cost is not measured. */
+	priced?: boolean;
+	/** Once the session has started: the runtime has read its settings. */
+	afterSession?: () => void;
 }
 
 /**
@@ -56,6 +62,7 @@ export function acpAgent(
 ): AgentLauncher {
 	return async (run) => {
 		const state: AcpRunState = { reachedModel: false, turns: 0 };
+		let priced = true;
 		let sessionId: string | undefined;
 		const temp = runTemp();
 		let agent: AcpProcess | undefined;
@@ -67,7 +74,8 @@ export function acpAgent(
 					if (step) run.onStep?.(step);
 					if (toolEnded(update)) run.stop?.afterTool();
 					const cost = sessionCost(update);
-					if (cost === undefined) return;
+					// Unpriced, the run counts its whole budget once the model answered.
+					if (cost === undefined || !priced) return;
 					state.costUsd = cost;
 					// The cost arrives at the end of a turn: the turn that crosses the budget is the last.
 					if (cost > run.budgetUsd && !state.limit) {
@@ -102,7 +110,14 @@ export function acpAgent(
 				bridge = await startBridge(run.outputs.tools, temp, run.mcp);
 				state.mcpUnavailable = bridge.unavailable;
 			}
-			const { modelHosts = [], ...command } = prepare(run, temp);
+			const {
+				modelHosts = [],
+				instructionsGiven = false,
+				priced: known = true,
+				afterSession,
+				...command
+			} = prepare(run, temp);
+			priced = known;
 			agent = await start(
 				sandbox ? await sandboxedAcp(command, run, temp, modelHosts) : command,
 			);
@@ -117,6 +132,7 @@ export function acpAgent(
 				clientInfo: { name: "openfabriq", version: "1" },
 			});
 			const systemPrompt =
+				!instructionsGiven &&
 				!!init.agentCapabilities?.sessionCapabilities?.systemPrompt;
 			const mcpServers: McpServer[] = bridge
 				? [
@@ -154,9 +170,11 @@ export function acpAgent(
 				});
 			state.model = run.model;
 			// Without a system prompt of its own, the agent reads its instructions first in the prompt.
-			let prompt = systemPrompt
-				? [text(run.prompt)]
-				: [text(run.instructions), text(run.prompt)];
+			afterSession?.();
+			let prompt =
+				systemPrompt || instructionsGiven
+					? [text(run.prompt)]
+					: [text(run.instructions), text(run.prompt)];
 			for (let round = 0; ; round++) {
 				const { stopReason } = await api.request("session/prompt", {
 					sessionId,

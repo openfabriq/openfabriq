@@ -10,6 +10,7 @@ import {
 	acpResult,
 	sessionCost,
 	stopFailure,
+	toolStep,
 } from "../../../src/agent/acp/events.js";
 import { permissionAnswer } from "../../../src/agent/acp/permissions.js";
 
@@ -74,4 +75,20 @@ it("counts only a cost in USD, and says why a turn the runtime cancelled failed"
 		turns: 0,
 		tokens: { input: 0, output: 0 },
 	});
+});
+
+it("names the bridge's tools as the engine's, whatever prefix the runtime gives a server's tools", () => {
+	const call = (title: string) =>
+		toolStep({
+			sessionUpdate: "tool_call",
+			toolCallId: "t",
+			title,
+			rawInput: { body: "Looked into it." },
+		});
+	expect(call("openfabriq_add_comment")).toMatchObject({ output: true });
+	expect(call("openfabriq_run_command")).toMatchObject({
+		title: "Run command",
+		output: false,
+	});
+	expect(call("read")).toMatchObject({ output: false });
 });
