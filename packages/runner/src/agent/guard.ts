@@ -19,7 +19,10 @@ const FILE_TOOLS: Record<string, "read" | "write"> = {
 	NotebookEdit: "write",
 };
 
-/** The real path, links followed, of a file that may not exist yet. */
+/**
+ * The real path, links followed, of a file that may not exist yet. Only for the folders the engine
+ * names itself (the worktree, the skills, the temp): a file tool's path goes through canonicalPath.
+ */
 export function realPath(path: string): string {
 	let dir = resolve(path);
 	let rest = "";
@@ -31,11 +34,12 @@ export function realPath(path: string): string {
 }
 
 /**
- * The real path of a file that may not exist yet, links followed; undefined when a link on the way
- * points nowhere: writing through it would create its target, wherever it is.
+ * The real path of an absolute path to a file that may not exist yet, links followed as the system
+ * follows them, before any ".." after them; undefined when a link on the way points nowhere: writing
+ * through it would create its target, wherever it is.
  */
 export function canonicalPath(path: string): string | undefined {
-	let existing = resolve(path);
+	let existing = path;
 	const rest: string[] = [];
 	for (;;) {
 		try {
@@ -49,7 +53,9 @@ export function canonicalPath(path: string): string | undefined {
 		}
 	}
 	try {
-		return join(realpathSync(existing), ...rest);
+		// native: the system's realpath, which follows a link before the ".." after it; Node's own
+		// normalizes the path first.
+		return join(realpathSync.native(existing), ...rest);
 	} catch {
 		return undefined;
 	}
@@ -114,13 +120,20 @@ export function insideOnly(cwd: string, readAlso: string[] = []): HookCallback {
 		].filter((p): p is string => typeof p === "string");
 		const allowed = kind === "read" ? roots : roots.slice(0, 1);
 		const refused = paths.find((p) => {
-			const target = canonicalPath(resolve(input.cwd || cwd, p));
-			return (
-				!target ||
-				!allowed.some((root) => within(target, root)) ||
-				(kind === "write" &&
-					// Case-insensitive: APFS and NTFS take .CLAUDE/Settings.JSON for the same file.
-					/\/\.claude\/settings[^/]*\.json$/i.test(target))
+			const base = input.cwd || cwd;
+			// Read as written, ".." after a link leaves its target; read normalized, it does not. The
+			// tool may open either: both must stay inside.
+			const targets = [
+				resolve(base, p),
+				isAbsolute(p) ? p : `${base}/${p}`,
+			].map(canonicalPath);
+			return targets.some(
+				(target) =>
+					!target ||
+					!allowed.some((root) => within(target, root)) ||
+					(kind === "write" &&
+						// Case-insensitive: APFS and NTFS take .CLAUDE/Settings.JSON for the same file.
+						/\/\.claude\/settings[^/]*\.json$/i.test(target)),
 			);
 		});
 		if (refused === undefined) return {};
@@ -128,7 +141,7 @@ export function insideOnly(cwd: string, readAlso: string[] = []): HookCallback {
 			hookSpecificOutput: {
 				hookEventName: "PreToolUse",
 				permissionDecision: "deny",
-				permissionDecisionReason: `${refused}: outside the working directory, or a Claude Code settings file`,
+				permissionDecisionReason: `${refused}: outside the working directory, through a link that points nowhere, or a Claude Code settings file`,
 			},
 		};
 	};
