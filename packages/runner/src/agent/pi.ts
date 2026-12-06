@@ -38,8 +38,8 @@ import {
 import { unsafe } from "@earendil-works/pi-schema";
 import {
 	describeTool,
+	ENGINE_TOOL_PREFIX,
 	modelProvider,
-	OUTPUT_TOOL_PREFIX,
 	sentenceList,
 	type Tool,
 } from "@openfabriq/core";
@@ -80,7 +80,7 @@ export const toolName = (name: string) =>
 
 /** A tool call as the studio names it in a run: Pi's own tools by Claude Code's names, the engine's with its prefix. */
 const shownName = (name: string) =>
-	toolName(name) === name ? `${OUTPUT_TOOL_PREFIX}${name}` : toolName(name);
+	toolName(name) === name ? `${ENGINE_TOOL_PREFIX}${name}` : toolName(name);
 
 /**
  * A tool call's arguments as the studio reads them: Pi's file tools by Claude Code's names, so it shows

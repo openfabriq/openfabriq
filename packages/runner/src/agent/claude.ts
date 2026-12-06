@@ -15,8 +15,9 @@ import {
 } from "@anthropic-ai/claude-agent-sdk";
 import {
 	describeTool,
+	ENGINE_SERVER,
+	ENGINE_TOOL_PREFIX,
 	networkSites,
-	OUTPUT_TOOL_PREFIX,
 	type Tool,
 } from "@openfabriq/core";
 import { errorText } from "../files.js";
@@ -38,23 +39,32 @@ import {
 import { repoSettings } from "./repo-settings.js";
 import { runTemp, settingsFolder, shellSandbox } from "./sandbox.js";
 
-/** The engine's tools, served to Claude Code as the openfabriq MCP server: mcp__openfabriq__<tool>. */
+/** An engine tool as the Agent SDK serves it; `extras` tell an MCP client more, such as that it only reads. */
+export const sdkTool = (t: EngineTool, extras?: Parameters<typeof tool>[4]) =>
+	tool(
+		t.name,
+		t.description,
+		t.schema,
+		async (args) => {
+			const { text, isError } = await t.run(args);
+			return {
+				content: [{ type: "text" as const, text }],
+				...(isError ? { isError: true } : {}),
+			};
+		},
+		extras,
+	);
+
+/** The engine's tools, served to Claude Code as the engine's MCP server: mcp__openfabriq__<tool>. */
 export function claudeTools(tools: EngineTool[]) {
 	return {
-		// OUTPUT_TOOL_PREFIX names this server: mcp__openfabriq__.
-		server: createSdkMcpServer({
-			name: "openfabriq",
-			tools: tools.map((t) =>
-				tool(t.name, t.description, t.schema, async (args) => {
-					const answer = await t.run(args);
-					return {
-						content: [{ type: "text" as const, text: answer.text }],
-						...(answer.isError ? { isError: true } : {}),
-					};
-				}),
-			),
-		}),
-		names: tools.map((t) => `${OUTPUT_TOOL_PREFIX}${t.name}`),
+		servers: {
+			[ENGINE_SERVER]: createSdkMcpServer({
+				name: ENGINE_SERVER,
+				tools: tools.map((t) => sdkTool(t)),
+			}),
+		},
+		names: tools.map((t) => `${ENGINE_TOOL_PREFIX}${t.name}`),
 	};
 }
 
@@ -292,7 +302,7 @@ export function queryOptions(
 					...(run.mcp ? claudeMcpTools(run.mcp) : []),
 				],
 				...(run.plugin ? { skills: "all" as const } : {}),
-				mcpServers: { ...run.mcp?.servers, openfabriq: outputs.server },
+				mcpServers: { ...run.mcp?.servers, ...outputs.servers },
 				plugins: run.plugin ? [{ type: "local", path: run.plugin }] : [],
 			},
 			limits: { maxBudgetUsd: run.budgetUsd, persistSession: false },

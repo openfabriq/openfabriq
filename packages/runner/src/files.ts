@@ -68,5 +68,11 @@ export function jsonLines<T>(text: string): T[] {
 	});
 }
 
+/** `text`, its end cut beyond `max` characters, saying how many. */
+export const cut = (text: string, max: number) =>
+	text.length > max
+		? `${text.slice(0, max)}… (${text.length - max} more characters)`
+		: text;
+
 export const errorText = (error: unknown) =>
 	error instanceof Error ? error.message : String(error);

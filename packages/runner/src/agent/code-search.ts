@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { cut } from "../chat/transcript.js";
-import { errorText } from "../files.js";
+import { cut, errorText } from "../files.js";
 import { type EngineTool, engineTool } from "./port.js";
 
 // What Claude Code's Grep and Glob give an agent that reads, for Pi, which has no search of its own:

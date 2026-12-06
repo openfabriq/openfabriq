@@ -52,6 +52,9 @@ const SESSION_ID =
 
 const BUDGET_REASON = "stopped at the cost limit of the factory (usd_per_run)";
 
+/** Why Pi stopped when the person left the conversation: nothing more is said or recorded. */
+const LEFT = "left";
+
 /** One message of a conversation on Pi, streamed as the chat events the studio already shows. */
 export async function* piChatTurn(
 	setup: PiChatSetup,
@@ -165,7 +168,7 @@ async function converse(
 			],
 		});
 	let pi: OpenPi | undefined;
-	const leave = () => pi?.stop("left");
+	const leave = () => pi?.stop(LEFT);
 	left.addEventListener("abort", leave);
 	try {
 		pi = await openPi({
@@ -180,7 +183,7 @@ async function converse(
 			extensions: (stop) => [chat(stop)],
 		});
 		// The abort that came while Pi opened found nothing to stop.
-		if (left.aborted) pi.stop("left");
+		if (left.aborted) pi.stop(LEFT);
 		const watch = await pi.root.watch(context);
 		watch.start(async (call) => {
 			if (call.kind !== "value") return;
@@ -202,7 +205,7 @@ async function converse(
 		try {
 			const reason = await pi.ask(input.message);
 			// The person who left reads nothing more.
-			if (reason && reason !== "left") push({ type: "error", message: reason });
+			if (reason && reason !== LEFT) push({ type: "error", message: reason });
 		} finally {
 			await watch.stop();
 		}
@@ -212,7 +215,7 @@ async function converse(
 		left.removeEventListener("abort", leave);
 		await pi?.close();
 	}
-	if (pi?.stopped() === "left") return;
+	if (pi?.stopped() === LEFT) return;
 	const durationMs = Date.now() - started;
 	recordTurn(input.repository, {
 		at: new Date().toISOString(),

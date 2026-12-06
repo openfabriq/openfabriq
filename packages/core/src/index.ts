@@ -113,8 +113,9 @@ export {
 export { type Plan, planChanges } from "./plan/plan.js";
 export {
 	describeTool,
+	ENGINE_SERVER,
+	ENGINE_TOOL_PREFIX,
 	isOutputTool,
-	OUTPUT_TOOL_PREFIX,
 	type ToolSummary,
 } from "./tools.js";
 export {

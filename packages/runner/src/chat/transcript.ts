@@ -1,10 +1,5 @@
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import { jsonLines } from "../files.js";
-
-export const cut = (text: string, max: number) =>
-	text.length > max
-		? `${text.slice(0, max)}… (${text.length - max} more characters)`
-		: text;
+import { cut, jsonLines } from "../files.js";
 
 /** A run's transcript as a few readable lines, the end kept when it is too long. */
 export function condenseTranscript(jsonl: string, max = 30_000): string {

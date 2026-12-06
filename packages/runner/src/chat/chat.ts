@@ -97,7 +97,7 @@ function chatOptions({
 				model: input.model ?? factory.model,
 				tools: READ,
 				allowedTools: served.names,
-				mcpServers: { openfabriq: served.server },
+				mcpServers: served.servers,
 			},
 			limits: {
 				maxBudgetUsd: factory.limits.usd_per_run,

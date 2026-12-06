@@ -1,8 +1,14 @@
 // No Node import here: the app imports this file too, to name the tool calls of the chat, and the
 // engine to show a delegated run's steps in Linear.
 
-/** The tools an agent proposes its outputs with: the engine applies them after the run, if `can` allows. */
-export const OUTPUT_TOOL_PREFIX = "mcp__openfabriq__";
+/** The MCP server that serves Claude Code the engine's tools. */
+export const ENGINE_SERVER = "openfabriq";
+
+/**
+ * The engine's tools as Claude Code names them: the outputs an agent proposes, which the engine applies
+ * after the run if `can` allows, its commands and verdict, and the chat's tools.
+ */
+export const ENGINE_TOOL_PREFIX = `mcp__${ENGINE_SERVER}__`;
 
 export interface ToolSummary {
 	/** "Read", "Run command", "Open pull request"… */
@@ -27,11 +33,11 @@ const OUTPUT_TITLES: Record<string, [string, string]> = {
 };
 
 /** The engine's command tool shares the prefix, but it runs a named command: it writes nothing on GitHub. */
-const COMMAND_TOOL = `${OUTPUT_TOOL_PREFIX}run_command`;
+const COMMAND_TOOL = `${ENGINE_TOOL_PREFIX}run_command`;
 
 /** A tool an agent proposes an output with, not the command tool beside them. */
 export const isOutputTool = (name: string) =>
-	name.startsWith(OUTPUT_TOOL_PREFIX) && name !== COMMAND_TOOL;
+	name.startsWith(ENGINE_TOOL_PREFIX) && name !== COMMAND_TOOL;
 
 const TOOL_TITLES: Record<string, [string, string]> = {
 	Read: ["Read", "file_path"],
@@ -80,8 +86,8 @@ export function describeTool(name: string, input: unknown): ToolSummary {
 		return detail ? { title, detail, output } : { title, output };
 	};
 	if (name === COMMAND_TOOL) return pick(["Run command", "name"], false);
-	if (name.startsWith(OUTPUT_TOOL_PREFIX)) {
-		const action = name.slice(OUTPUT_TOOL_PREFIX.length);
+	if (name.startsWith(ENGINE_TOOL_PREFIX)) {
+		const action = name.slice(ENGINE_TOOL_PREFIX.length);
 		return pick(OUTPUT_TITLES[action] ?? [action, ""], true);
 	}
 	// "List runs failed" reads as a failure: "List failed runs" says what the list is.

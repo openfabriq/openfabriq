@@ -1,5 +1,5 @@
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import { OUTPUT_TOOL_PREFIX } from "@openfabriq/core";
+import { ENGINE_TOOL_PREFIX } from "@openfabriq/core";
 
 /** What a chat turn streams to the app. */
 export type ChatEvent =
@@ -62,7 +62,7 @@ export function toChatEvents(message: SDKMessage, costBefore = 0): ChatEvent[] {
 						{
 							type: "tool-call" as const,
 							id: block.id,
-							name: block.name.replace(OUTPUT_TOOL_PREFIX, ""),
+							name: block.name.replace(ENGINE_TOOL_PREFIX, ""),
 							args: block.input,
 						},
 					]

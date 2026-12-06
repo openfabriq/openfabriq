@@ -25,7 +25,7 @@ export interface ServedTool {
  */
 export const servedTools = (tools: EngineTool[]): Record<string, ServedTool> =>
 	(
-		claudeTools(tools).server.instance as unknown as {
+		claudeTools(tools).servers.openfabriq.instance as unknown as {
 			_registeredTools: Record<string, ServedTool>;
 		}
 	)._registeredTools;

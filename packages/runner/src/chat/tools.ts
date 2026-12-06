@@ -12,6 +12,7 @@ import {
 } from "@openfabriq/core";
 import { z } from "zod";
 import { type EngineTool, engineTool, type ToolAnswer } from "../agent/port.js";
+import { cut } from "../files.js";
 import { usesRelay } from "../sources/relay.js";
 import { type RunRecord, readRuns } from "../state/journal.js";
 import { projectDir, readAppliedFiles } from "../state/projects.js";
@@ -24,21 +25,14 @@ import {
 	WIKI_OFF,
 	wikiPage,
 } from "../workspace/wiki.js";
-import { condenseTranscript, cut } from "./transcript.js";
+import { condenseTranscript } from "./transcript.js";
 
 /** A tool's answer: text as it is, data as JSON. */
-const text = (data: unknown, isError = false): ToolAnswer => ({
+const text = (data: unknown): ToolAnswer => ({
 	text: typeof data === "string" ? data : JSON.stringify(data, null, 2),
-	...(isError ? { isError: true } : {}),
 });
 
-/** One of the chat's tools: an engine tool, which Claude Code, Pi and the MCP server each serve their way. */
-const tool = <Shape extends z.ZodRawShape>(
-	name: string,
-	description: string,
-	schema: Shape,
-	run: EngineTool<Shape>["run"],
-) => engineTool({ name, description, schema, run });
+const failed = (why: string): ToolAnswer => ({ text: why, isError: true });
 
 /** A read-only tool whose answer is data, for the tools the app adds to the chat (metrics, board). */
 export const readTool = <Shape extends z.ZodRawShape>(
@@ -47,7 +41,12 @@ export const readTool = <Shape extends z.ZodRawShape>(
 	shape: Shape,
 	read: (args: z.infer<z.ZodObject<Shape>>) => unknown,
 ): EngineTool =>
-	tool(name, description, shape, async (args) => text(await read(args)));
+	engineTool({
+		name,
+		description,
+		schema: shape,
+		run: async (args) => text(await read(args)),
+	});
 
 const SOURCES = ["github", "slack", "linear", "sentry", "webhook"] as const;
 
@@ -127,12 +126,13 @@ export function chatTools(
 ): EngineTool[] {
 	const runsDir = join(projectDir(repository), "runs");
 	return [
-		tool(
-			"factory_overview",
-			"The factory applied to this project: its agents, its automations (when they start, what they can do), its limits. The full files are in the factory folder.",
-			{},
+		engineTool({
+			name: "factory_overview",
+			description:
+				"The factory applied to this project: its agents, its automations (when they start, what they can do), its limits. The full files are in the factory folder.",
+			schema: {},
 			// The instructions are long; they stay in the factory folder.
-			async () =>
+			run: async () =>
 				text(
 					JSON.stringify(
 						factory,
@@ -140,11 +140,12 @@ export function chatTools(
 						2,
 					),
 				),
-		),
-		tool(
-			"list_runs",
-			"The project's runs, latest first. Filters: the agent, the status, where the run came from, what it was about, and since when.",
-			{
+		}),
+		engineTool({
+			name: "list_runs",
+			description:
+				"The project's runs, latest first. Filters: the agent, the status, where the run came from, what it was about, and since when.",
+			schema: {
 				agent: z.string().optional(),
 				status: z
 					.enum(["queued", "running", "succeeded", "failed", "skipped"])
@@ -160,7 +161,7 @@ export function chatTools(
 					.describe("Queued at or after this ISO date or time: 2026-11-01"),
 				limit: z.number().int().min(1).max(200).default(20),
 			},
-			async ({ agent, status, source, subject, since, limit }) =>
+			run: async ({ agent, status, source, subject, since, limit }) =>
 				text(
 					readRuns(repository)
 						.filter(
@@ -173,15 +174,16 @@ export function chatTools(
 						)
 						.slice(0, limit),
 				),
-		),
-		tool(
-			"read_run",
-			"One run: its record, the prompt the agent got, and what it did.",
-			{ id: z.string() },
-			async ({ id }) => {
+		}),
+		engineTool({
+			name: "read_run",
+			description:
+				"One run: its record, the prompt the agent got, and what it did.",
+			schema: { id: z.string() },
+			run: async ({ id }) => {
 				const runs = readRuns(repository);
 				const run = runs.find((r) => r.id === id);
-				if (!run) return text(`No run ${id} in this project.`, true);
+				if (!run) return failed(`No run ${id} in this project.`);
 				const file = (name: string) => {
 					const path = join(runsDir, run.id, name);
 					return existsSync(path) ? readFileSync(path, "utf8") : "";
@@ -209,12 +211,13 @@ export function chatTools(
 					].join("\n\n"),
 				);
 			},
-		),
-		tool(
-			"schedules",
-			"The scheduled automations: when they run, in words, in the factory's time zone; their next run and their latest one. A time missed while the machine slept runs once when it wakes.",
-			{},
-			async () => {
+		}),
+		engineTool({
+			name: "schedules",
+			description:
+				"The scheduled automations: when they run, in words, in the factory's time zone; their next run and their latest one. A time missed while the machine slept runs once when it wakes.",
+			schema: {},
+			run: async () => {
 				const runs = readRuns(repository);
 				const now = new Date();
 				return text(
@@ -247,15 +250,16 @@ export function chatTools(
 					),
 				);
 			},
-		),
-		tool(
-			"read_wiki",
-			"The project's wiki, a map of its code kept by the engine, at the default branch: without arguments, its folder and its pages; with page (like areas/payments.md), that page; with search, the lines that contain these words. Empty when the wiki is off or not generated yet.",
-			{
+		}),
+		engineTool({
+			name: "read_wiki",
+			description:
+				"The project's wiki, a map of its code kept by the engine, at the default branch: without arguments, its folder and its pages; with page (like areas/payments.md), that page; with search, the lines that contain these words. Empty when the wiki is off or not generated yet.",
+			schema: {
 				page: z.string().optional(),
 				search: z.string().max(MAX_SEARCH).optional(),
 			},
-			async ({ page, search }) => {
+			run: async ({ page, search }) => {
 				if (search !== undefined)
 					return text(await searchWiki(repository, search));
 				if (page === undefined)
@@ -268,20 +272,22 @@ export function chatTools(
 						: found.missing === "not fetched"
 							? WIKI_NOT_FETCHED
 							: `No page ${page} in the wiki.`;
-				return text(why, true);
+				return failed(why);
 			},
-		),
-		tool(
-			"connections",
-			"The integrations the factory uses (Slack, Linear, Sentry, the relay, webhooks) and whether this machine has what they need, with the command that connects one; those the factory does not use; how GitHub is read. Says yes or no, never a secret.",
-			{},
-			async () => text(connections(factory, readSecrets())),
-		),
-		tool(
-			"check_factory_change",
-			"Checks a change you propose to the factory, without writing anything: give each file of openfabriq/ it adds or changes with its full content (path like agents/reviewer/agent.md), and null for a file it deletes. Returns what validate says, then what apply would change, security changes first. Labels: those the applied factory does not use yet.",
-			{ files: z.record(z.string(), z.string().nullable()) },
-			async ({ files }) => {
+		}),
+		engineTool({
+			name: "connections",
+			description:
+				"The integrations the factory uses (Slack, Linear, Sentry, the relay, webhooks) and whether this machine has what they need, with the command that connects one; those the factory does not use; how GitHub is read. Says yes or no, never a secret.",
+			schema: {},
+			run: async () => text(connections(factory, readSecrets())),
+		}),
+		engineTool({
+			name: "check_factory_change",
+			description:
+				"Checks a change you propose to the factory, without writing anything: give each file of openfabriq/ it adds or changes with its full content (path like agents/reviewer/agent.md), and null for a file it deletes. Returns what validate says, then what apply would change, security changes first. Labels: those the applied factory does not use yet.",
+			schema: { files: z.record(z.string(), z.string().nullable()) },
+			run: async ({ files }) => {
 				const before = readAppliedFiles(repository) ?? {};
 				const after = proposed(before, files);
 				const { factory: next, problems } = loadFactory(after);
@@ -298,7 +304,7 @@ export function chatTools(
 				});
 				return text([...lines, "✓ valid", formatPlan(plan)].join("\n\n"));
 			},
-		),
+		}),
 		...extra,
 	];
 }

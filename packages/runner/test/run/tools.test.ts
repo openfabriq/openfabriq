@@ -1,4 +1,4 @@
-import { type Automation, OUTPUT_TOOL_PREFIX } from "@openfabriq/core";
+import { type Automation, ENGINE_TOOL_PREFIX } from "@openfabriq/core";
 import { expect, it } from "vitest";
 import { claudeTools } from "../../src/agent/claude.js";
 import { outputTools } from "../../src/run/outputs/tools.js";
@@ -12,8 +12,8 @@ const automation = {
 it("records what the agent proposes through the server's tools, and writes nothing", async () => {
 	const outputs = outputTools(automation, { number: 4, kind: "issue" });
 	expect(claudeTools(outputs.tools).names).toEqual([
-		`${OUTPUT_TOOL_PREFIX}add_comment`,
-		`${OUTPUT_TOOL_PREFIX}add_labels`,
+		`${ENGINE_TOOL_PREFIX}add_comment`,
+		`${ENGINE_TOOL_PREFIX}add_labels`,
 	]);
 	const tools = servedTools(outputs.tools);
 	const answer = await tools.add_comment?.handler({ body: "Looks good." }, {});

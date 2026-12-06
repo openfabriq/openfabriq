@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { OUTPUT_TOOL_PREFIX } from "@openfabriq/core";
+import { ENGINE_TOOL_PREFIX } from "@openfabriq/core";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { RunLog } from "../../../app/src/features/run-detail/RunLog.js";
@@ -160,7 +160,7 @@ it("writes what the engine did in words, on the clock of the run", () => {
 it("links a proposed output to the Outputs tab, in the page's project", () => {
 	const proposal: ToolCall = {
 		...bash("t1", ""),
-		toolName: `${OUTPUT_TOOL_PREFIX}add_comment`,
+		toolName: `${ENGINE_TOOL_PREFIX}add_comment`,
 		artifact: { title: "Comment", output: true },
 	};
 	render(<RunLog detail={withTools(proposal)} project="acme/shop" />);

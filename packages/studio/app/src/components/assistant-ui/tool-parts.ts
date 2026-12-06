@@ -1,6 +1,6 @@
 import {
+	ENGINE_TOOL_PREFIX,
 	isOutputTool,
-	OUTPUT_TOOL_PREFIX,
 	type ToolSummary,
 } from "@openfabriq/core";
 
@@ -25,7 +25,7 @@ export const summaryOf = (part: ToolCallPart): ToolSummary =>
 	};
 
 /** A proposed output's action: `mcp__openfabriq__add_labels` → `add_labels`. */
-export const actionOf = (name: string) => name.replace(OUTPUT_TOOL_PREFIX, "");
+export const actionOf = (name: string) => name.replace(ENGINE_TOOL_PREFIX, "");
 
 export const isOutput = isOutputTool;
 

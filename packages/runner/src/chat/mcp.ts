@@ -1,8 +1,9 @@
 import { createInterface, type Interface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
-import { createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk";
-import type { Factory } from "@openfabriq/core";
+import { createSdkMcpServer } from "@anthropic-ai/claude-agent-sdk";
+import { ENGINE_SERVER, type Factory } from "@openfabriq/core";
 import { z } from "zod";
+import { sdkTool } from "../agent/claude.js";
 import type { EngineTool, ToolAnswer } from "../agent/port.js";
 import { listProjects, loadApplied, notLoadedText } from "../state/projects.js";
 import { chatTools } from "./tools.js";
@@ -70,22 +71,17 @@ export function factoryMcpServer(
 		return found ? found.run(args) : failed(`No tool ${name}.`);
 	};
 	const tools = listed.map((listing) =>
-		tool(
-			listing.name,
-			listing.description,
-			{ project: PROJECT, ...listing.schema },
-			async (args) => {
-				const { text, isError } = await answer(args, listing.name);
-				return {
-					content: [{ type: "text" as const, text }],
-					...(isError ? { isError: true } : {}),
-				};
+		sdkTool(
+			{
+				...listing,
+				schema: { project: PROJECT, ...listing.schema },
+				run: (args) => answer(args, listing.name),
 			},
 			{ annotations: { readOnlyHint: true } },
 		),
 	);
 	return createSdkMcpServer({
-		name: "openfabriq",
+		name: ENGINE_SERVER,
 		instructions: INSTRUCTIONS,
 		tools,
 	}).instance;
