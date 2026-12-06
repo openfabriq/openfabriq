@@ -51,7 +51,7 @@ The overview covers the last 7 days, the last 30 days, or all time. It has two v
 - **Autonomy**: the share of finished runs that needed nobody: they succeeded, were not handed to a person, and the factory's rules blocked nothing they proposed.
 - **Merge rate**: of the factory's pull requests a person decided on, the share merged rather than closed without merge. Those still open are not counted yet.
 - **Issues resolved**: of the issues an agent opened a pull request for, those where one of these pull requests was merged. Issues only triaged or commented on are left out.
-- **Human interventions**: runs handed to a person (`needs-human`), failed runs, outputs the factory's rules blocked, and a link to what is waiting for you.
+- **Human interventions**: the times a person had to step in. What the engine handed to you: runs handed to a person (`needs-human`), failed runs and outputs the factory's rules blocked. And what you did on the factory's pull requests: a maintainer's comment that started a run (such as `@openfabriq fix the conflicts`, counted once even when it starts several automations), a maintainer's review asking for changes that started a run, and pull requests closed without a merge. A link leads to what is waiting for you. The studio sees only what reaches the engine: a commit you push to the factory's branch, or a comment or review no automation listens to, is not counted.
 
 The charts: runs per day by agent (a menu keeps one agent), autonomy and success as a 7-day average, the pull requests opened and merged since the start of the period, and the actions the engine took for the agents, by kind.
 

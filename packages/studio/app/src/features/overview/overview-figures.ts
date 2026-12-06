@@ -30,6 +30,15 @@ const STEPPED_IN = [
 		key: "refusedOutputs",
 		words: ["blocked by the factory's rules", "blocked by the factory's rules"],
 	},
+	{ key: "comments", words: ["comment on its work", "comments on its work"] },
+	{
+		key: "changesRequested",
+		words: ["review asking for changes", "reviews asking for changes"],
+	},
+	{
+		key: "turnedDown",
+		words: ["pull request turned down", "pull requests turned down"],
+	},
 ] as const;
 
 /** "2 handed to a person · 1 failed run"; a figure made of one part only names it, its number being the figure's. */

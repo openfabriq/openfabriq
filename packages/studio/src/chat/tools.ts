@@ -39,7 +39,7 @@ export function appChatTools(
 	return [
 		readTool(
 			"metrics",
-			"The numbers of the Overview page over a period: runs by status, cost by agent and by day (chat included), runs that needed nobody, pull requests opened and merged, issues an agent opened a pull request for and those resolved by a merge, human interventions (handoffs, failed runs, refused outputs), the applied outputs by action, the cost by what came of the work, and learning: failures over the period, unresolved lessons, improvements to review, and failures that came back after a merged improvement.",
+			"The numbers of the Overview page over a period: runs by status, cost by agent and by day (chat included), runs that needed nobody, pull requests opened and merged, issues an agent opened a pull request for and those resolved by a merge, human interventions (handoffs, failed runs, refused outputs, and what a person did on the factory's pull requests: comments that started a run, changes requested by a maintainer, pull requests closed without a merge), the applied outputs by action, the cost by what came of the work, and learning: failures over the period, unresolved lessons, improvements to review, and failures that came back after a merged improvement.",
 			{ period: z.enum(PERIODS).default("7d") },
 			async ({ period }) => {
 				const runs = readRuns(repository);
@@ -51,6 +51,7 @@ export function appChatTools(
 						now(),
 						await subjectStates(pullRequestUrls(runs)),
 						readChats(repository),
+						factory?.maintainers,
 					),
 					...(factory
 						? {

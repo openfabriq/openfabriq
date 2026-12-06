@@ -14,7 +14,8 @@ export function projectsMetrics(
 	subjectStates: SubjectStates,
 ) {
 	return repositories.map((repository) => {
-		const name = readAppliedFactory(repository)?.name;
+		const factory = readAppliedFactory(repository);
+		const name = factory?.name;
 		return {
 			repository,
 			...(name ? { name } : {}),
@@ -24,6 +25,7 @@ export function projectsMetrics(
 				new Date(),
 				subjectStates,
 				readChats(repository),
+				factory?.maintainers,
 			),
 		};
 	});

@@ -28,7 +28,15 @@ const metrics = (over: Partial<Metrics> = {}): Metrics => ({
 	byDay: [],
 	pullRequests: { opened: 0, merged: 0, closed: 0, unknown: 0 },
 	issues: { attempted: 0, resolved: 0 },
-	interventions: { total: 0, handoffs: 0, failedRuns: 0, refusedOutputs: 0 },
+	interventions: {
+		total: 0,
+		handoffs: 0,
+		failedRuns: 0,
+		refusedOutputs: 0,
+		comments: 0,
+		changesRequested: 0,
+		turnedDown: 0,
+	},
 	outputs: [],
 	...over,
 });
@@ -69,10 +77,13 @@ describe("the productivity cards", () => {
 			metrics({
 				pullRequests: { opened: 5, merged: 1, closed: 1, unknown: 1 },
 				interventions: {
-					total: 3,
+					total: 6,
 					handoffs: 2,
 					failedRuns: 1,
 					refusedOutputs: 0,
+					comments: 2,
+					changesRequested: 0,
+					turnedDown: 1,
 				},
 				autonomy: { finished: 4, autonomous: 3 },
 				issues: { attempted: 6, resolved: 2 },
@@ -88,7 +99,9 @@ describe("the productivity cards", () => {
 		expect(p.mergeRate).toBe("50%");
 		expect(p.mergeRateWords).toBe("1 of 2 decided · 2 still open, not counted");
 		expect(p.issuesWords).toBe("of 6 an agent opened a pull request for");
-		expect(p.steppedInWords).toBe("2 handed to a person · 1 failed run");
+		expect(p.steppedInWords).toBe(
+			"2 handed to a person · 1 failed run · 2 comments on its work · 1 pull request turned down",
+		);
 		expect(p.outputs.map((a) => a.action)).toEqual([
 			"push_to_pull_request",
 			"create_pull_request",
@@ -105,6 +118,9 @@ describe("the productivity cards", () => {
 					handoffs: 6,
 					failedRuns: 0,
 					refusedOutputs: 0,
+					comments: 0,
+					changesRequested: 0,
+					turnedDown: 0,
 				},
 			}),
 		);
@@ -117,6 +133,9 @@ describe("the productivity cards", () => {
 						handoffs: 0,
 						failedRuns: 1,
 						refusedOutputs: 0,
+						comments: 0,
+						changesRequested: 0,
+						turnedDown: 0,
 					},
 				}),
 			).steppedInWords,

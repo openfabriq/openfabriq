@@ -1,4 +1,4 @@
-import type { Action } from "@openfabriq/core";
+import { type Action, includesName } from "@openfabriq/core";
 import type { RunRecord } from "@openfabriq/runner";
 import { subjectUrl } from "../board/board.js";
 import { byEngineHandoff, handedOver, isLinkNotice } from "../runs/story.js";
@@ -71,11 +71,18 @@ export interface Metrics {
 	 * of those pull requests was merged.
 	 */
 	issues: { attempted: number; resolved: number };
+	/** The times a person had to step in: what the engine handed them, and what they did on the factory's pull requests. */
 	interventions: {
 		total: number;
 		handoffs: number;
 		failedRuns: number;
 		refusedOutputs: number;
+		/** A maintainer's comments on the factory's pull requests that started a run, such as "@openfabriq fix the conflicts". */
+		comments: number;
+		/** Reviews by a maintainer asking for changes on the factory's pull requests, that started a run. */
+		changesRequested: number;
+		/** The factory's pull requests closed without a merge. */
+		turnedDown: number;
 	};
 	/** The outputs the engine applied for the agents, by action, most first. */
 	outputs: { action: Action; count: number }[];
@@ -287,7 +294,30 @@ function pullRequestsOf(
 	};
 }
 
-function interventionsOf(runs: RunRecord[]): Metrics["interventions"] {
+/**
+ * What a person did on the factory's pull requests, once each: one comment or review starts a run of
+ * each automation it matches, all queued at once.
+ * shortcut: the record keeps no comment id, so two acts on one pull request in the same second count once; record the event's key if that matters.
+ */
+function actsOn(
+	runs: RunRecord[],
+	factoryPullRequests: Set<string>,
+	isAct: (r: RunRecord) => boolean,
+): number {
+	return new Set(
+		runs
+			.filter((r) => r.url && factoryPullRequests.has(r.url) && isAct(r))
+			.map((r) => `${r.url} ${r.queuedAt.slice(0, 19)}`),
+	).size;
+}
+
+function interventionsOf(
+	runs: RunRecord[],
+	/** The factory's pull requests, those opened before the period too. */
+	factoryPullRequests: Set<string>,
+	maintainers: string[],
+	turnedDown: number,
+): Metrics["interventions"] {
 	// A failed run is already one intervention; the engine's handoff after it is not another.
 	const handoffs = runs.filter(
 		(r) => r.status !== "failed" && handedOver(r),
@@ -296,11 +326,36 @@ function interventionsOf(runs: RunRecord[]): Metrics["interventions"] {
 	const refusedOutputs = runs
 		.flatMap((r) => r.outputs)
 		.filter((o) => o.status === "refused").length;
+	// The engine's own comments start nothing, and a run nobody untrusted started was started by a maintainer.
+	const comments = actsOn(
+		runs,
+		factoryPullRequests,
+		(r) => r.event === "pull_request.commented" && !r.untrusted,
+	);
+	// Not the engine's own reviewer, whose account starts runs too.
+	const changesRequested = actsOn(
+		runs,
+		factoryPullRequests,
+		(r) =>
+			r.event === "pull_request.changes_requested" &&
+			!r.untrusted &&
+			r.requestedBy !== undefined &&
+			includesName(maintainers, r.requestedBy),
+	);
 	return {
-		total: handoffs + failedRuns + refusedOutputs,
+		total:
+			handoffs +
+			failedRuns +
+			refusedOutputs +
+			comments +
+			changesRequested +
+			turnedDown,
 		handoffs,
 		failedRuns,
 		refusedOutputs,
+		comments,
+		changesRequested,
+		turnedDown,
 	};
 }
 
@@ -341,6 +396,8 @@ export function computeMetrics(
 	/** The states of the factory's pull requests. */
 	states: SubjectStates = {},
 	chats: ChatCost[] = [],
+	/** The factory's maintainers: only their reviews count as changes requested. */
+	maintainers: string[] = [],
 ): Metrics {
 	const start = periodStart(runs, chats, period, now);
 	const inPeriod = (iso: string) => !start || new Date(iso) >= start;
@@ -350,6 +407,7 @@ export function computeMetrics(
 	const durations = shown.flatMap((r) =>
 		r.durationMs !== undefined && r.status !== "skipped" ? [r.durationMs] : [],
 	);
+	const pullRequests = pullRequestsOf(shown, states);
 	const finished = shown.filter(
 		(r) => r.status === "succeeded" || r.status === "failed",
 	);
@@ -377,9 +435,14 @@ export function computeMetrics(
 			byOutcome: costByOutcome(shown, states),
 		},
 		byDay: dayBuckets(start, now, shown, shownChats, states),
-		pullRequests: pullRequestsOf(shown, states),
+		pullRequests,
 		issues: issuesOf(shown, states),
-		interventions: interventionsOf(shown),
+		interventions: interventionsOf(
+			shown,
+			new Set(pullRequestUrls(runs)),
+			maintainers,
+			pullRequests.closed,
+		),
 		outputs: outputsOf(shown),
 	};
 }

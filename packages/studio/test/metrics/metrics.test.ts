@@ -285,6 +285,73 @@ it("counts human interventions: handoffs, failed runs, refused outputs", () => {
 		handoffs: 1,
 		failedRuns: 1,
 		refusedOutputs: 1,
+		comments: 0,
+		changesRequested: 0,
+		turnedDown: 0,
+	});
+});
+
+it("counts what a person did on the factory's pull requests: comments, changes requested, those turned down", () => {
+	const pr = (n: number) => `https://github.com/acme/shop/pull/${n}`;
+	const opens = (n: number, queuedAt: string) =>
+		run({
+			queuedAt,
+			outputs: [
+				{
+					action: "create_pull_request",
+					summary: "Fix",
+					status: "applied",
+					url: pr(n),
+				},
+			],
+		});
+	const on = (n: number, over: Partial<RunRecord>) =>
+		run({ isPullRequest: true, number: n, url: pr(n), ...over });
+	const comment = (n: number, queuedAt: string, over = {}) =>
+		on(n, { event: "pull_request.commented", queuedAt, ...over });
+	const review = (n: number, requestedBy: string, over = {}) =>
+		on(n, {
+			event: "pull_request.changes_requested",
+			requestedBy,
+			...over,
+		});
+	const runs = [
+		// Opened before the period: what a person did on it since still counts.
+		opens(1, at(1)),
+		// Turned down, like the pull requests card: one opened in the period.
+		opens(2, at(9)),
+		// One comment starts two automations: one intervention.
+		comment(1, "2026-10-10T09:00:00.100Z"),
+		comment(1, "2026-10-10T09:00:00.102Z"),
+		comment(1, at(10, 15)),
+		// A stranger's comment, and a comment on a pull request a person opened.
+		comment(2, at(10), { untrusted: true }),
+		comment(3, at(10)),
+		review(2, "alice"),
+		review(2, "alice"),
+		// The engine's own reviewer, and a review of a pull request a person opened.
+		review(2, "openfabriq[bot]"),
+		review(3, "alice"),
+	];
+	const m = computeMetrics(
+		runs,
+		"7d",
+		NOW,
+		{
+			[pr(1)]: { merged: true, open: false },
+			[pr(2)]: { merged: false, open: false },
+		},
+		[],
+		["alice"],
+	);
+	expect(m.interventions).toEqual({
+		total: 4,
+		handoffs: 0,
+		failedRuns: 0,
+		refusedOutputs: 0,
+		comments: 2,
+		changesRequested: 1,
+		turnedDown: 1,
 	});
 });
 
@@ -332,6 +399,9 @@ it("counts a failed run the engine handed over once, and the engine's handoff as
 		handoffs: 1,
 		failedRuns: 1,
 		refusedOutputs: 0,
+		comments: 0,
+		changesRequested: 0,
+		turnedDown: 0,
 	});
 	expect(m.outputs).toEqual([{ action: "add_comment", count: 1 }]);
 });
