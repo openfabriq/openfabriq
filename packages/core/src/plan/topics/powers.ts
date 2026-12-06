@@ -1,4 +1,5 @@
 import { answerMentionsText } from "../../factory/answer-mentions.js";
+import { modelProvider } from "../../factory/models.js";
 import {
 	agentNetwork,
 	DEFAULT_NETWORK,
@@ -51,6 +52,17 @@ function agentPowers(before: Factory | undefined, after: Factory): string[] {
 		for (const tool of agent.tools)
 			if (tool !== "read" && !before?.agents[agent.name]?.tools.includes(tool))
 				security.push(`+ agent ${agent.name} can now use ${tool}`);
+	// A provider other than Claude Code's receives what the agent reads: a gain, like a tool.
+	for (const agent of agents) {
+		const model = agent.model ?? after.model;
+		const provider = modelProvider(model)?.provider;
+		const was = before?.agents[agent.name];
+		const had = was && modelProvider(was.model ?? before.model)?.provider;
+		if (provider && provider !== had)
+			security.push(
+				`+ agent ${agent.name} now runs on ${model}: the code and the issues it reads go to ${provider}`,
+			);
+	}
 	for (const agent of agents) {
 		const had = mcpTools(before?.agents[agent.name]);
 		for (const tool of mcpTools(agent).filter((t) => !had.includes(t)))

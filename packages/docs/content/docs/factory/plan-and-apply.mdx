@@ -39,7 +39,7 @@ It knows the events, the rights, the tools, the agents your automations name, an
 `plan` compares your `openfabriq/` folder with the factory applied on this machine. **Security changes come first**:
 
 - a maintainer added, or a changed `repository`;
-- an agent that gains any tool but `read`;
+- an agent that gains any tool but `read`, or that newly runs on [another provider](/factory/agents/#other-providers), which receives the code and the issues it reads;
 - an automation that gains a right such as `create_pull_request`, moves to an agent with more tools, MCP tools or sites, or gets `from: anyone` or `from: factory`;
 - a raised limit, a new `setup` or command, a check removed;
 - a script or a skill added, changed or removed; an `env` value or a secret added, changed or removed;

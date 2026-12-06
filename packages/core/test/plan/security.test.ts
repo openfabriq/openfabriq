@@ -12,6 +12,16 @@ const sdlc = (yaml = "", files: FactoryFiles = {}) =>
 	load({ ...BASE, "factory.yaml": `${YAML}${yaml}`, ...files });
 const sdlcYaml = (edit: (yaml: string) => string) =>
 	load({ ...BASE, "factory.yaml": edit(YAML) });
+/** The sdlc fixture without its shared skill, which Pi cannot open: its agents may name a provider. */
+const SHARED_SKILL = "skills/repository-conventions/SKILL.md";
+const noSharedSkill = (files: FactoryFiles = {}) =>
+	load(
+		Object.fromEntries(
+			Object.entries({ ...BASE, ...files }).filter(
+				([path]) => path !== SHARED_SKILL,
+			),
+		),
+	);
 const review = (header: string) => ({
 	[REVIEW]: `---\n${header}\n---\nReview this pull request.\n`,
 });
@@ -69,6 +79,41 @@ const cases: [
 		),
 		{ settings: ["+ checks: lint"] },
 		{ security: ["- checks no longer run lint"] },
+	],
+	[
+		"an agent's model on another provider",
+		noSharedSkill(),
+		noSharedSkill({
+			"agents/reviewer/agent.md": (
+				BASE["agents/reviewer/agent.md"] as string
+			).replace("model: opus", "model: openai-codex/gpt-6-luna"),
+		}),
+		{
+			security: [
+				"+ agent reviewer now runs on openai-codex/gpt-6-luna: the code and the issues it reads go to openai-codex",
+			],
+		},
+		// Back on Claude Code, the default: no power gained, the agents' section says the change.
+		{},
+	],
+	[
+		"the default model on another provider",
+		noSharedSkill(),
+		noSharedSkill({
+			"factory.yaml": YAML.replace(
+				"model: sonnet",
+				"model: openai-codex/gpt-6-luna",
+			),
+		}),
+		{
+			security: [
+				"+ agent investigator now runs on openai-codex/gpt-6-luna: the code and the issues it reads go to openai-codex",
+				"+ agent rework now runs on openai-codex/gpt-6-luna: the code and the issues it reads go to openai-codex",
+				"+ agent triage now runs on openai-codex/gpt-6-luna: the code and the issues it reads go to openai-codex",
+			],
+			settings: ["~ model: sonnet → openai-codex/gpt-6-luna"],
+		},
+		{ settings: ["~ model: openai-codex/gpt-6-luna → sonnet"] },
 	],
 	[
 		"env",
