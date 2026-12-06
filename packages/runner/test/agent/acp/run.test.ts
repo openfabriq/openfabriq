@@ -1,0 +1,297 @@
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, it } from "vitest";
+import { acpAgent, MAX_STOP_ROUNDS } from "../../../src/agent/acp/run.js";
+import type { AgentRun, Stop } from "../../../src/agent/port.js";
+
+const FAKE = join(import.meta.dirname, "fake-agent.mjs");
+
+type Step = Record<string, unknown>;
+interface Scenario {
+	turns: Step[][];
+	systemPrompt?: boolean;
+	models?: string[];
+	deaf?: boolean;
+}
+
+/** Runs the fake agent through the ACP launcher; gives the result, what the fake received and the transcript. */
+async function play(scenario: Scenario, more: Partial<AgentRun> = {}) {
+	const dir = mkdtempSync(join(tmpdir(), "openfabriq-acp-"));
+	const log = join(dir, "fake.jsonl");
+	const transcript = join(dir, "transcript.jsonl");
+	const steps: string[] = [];
+	const launch = acpAgent(
+		() => ({
+			command: process.execPath,
+			args: [FAKE],
+			cwd: dir,
+			env: {
+				...(process.env as Record<string, string>),
+				FAKE_ACP: JSON.stringify(scenario),
+				FAKE_ACP_LOG: log,
+			},
+		}),
+		100,
+	);
+	const result = await launch({
+		runtime: "opencode",
+		prompt: "Do the task.",
+		instructions: "You are the implementer.",
+		cwd: dir,
+		model: "mistral/mistral-medium-latest",
+		tools: ["read", "edit"],
+		network: "any",
+		outputs: { tools: [], propose: () => {} },
+		budgetUsd: 2,
+		timeoutMs: 30_000,
+		env: {},
+		transcript,
+		onStep: (s) => steps.push(s.detail ? `${s.title} ${s.detail}` : s.title),
+		...more,
+	});
+	const lines = (file: string) =>
+		existsSync(file)
+			? readFileSync(file, "utf8")
+					.trim()
+					.split("\n")
+					.filter(Boolean)
+					.map((l) => JSON.parse(l) as Record<string, unknown>)
+			: [];
+	const received = lines(log);
+	return {
+		result,
+		steps,
+		received,
+		methods: received.flatMap((r) => (r.method ? [r.method] : [])),
+		prompts: received
+			.filter((r) => r.method === "session/prompt")
+			.map((r) =>
+				(r.params as { prompt: { text: string }[] }).prompt.map((b) => b.text),
+			),
+		transcript: lines(transcript),
+	};
+}
+
+const usage = (amount: number) => ({
+	update: {
+		sessionUpdate: "usage_update",
+		used: 1000,
+		size: 128000,
+		cost: { amount, currency: "USD" },
+	},
+});
+const toolCall = (status: string) => ({
+	update: {
+		sessionUpdate: "tool_call",
+		toolCallId: "t1",
+		title: "Read",
+		kind: "read",
+		status,
+		rawInput: { file_path: "src/app.ts" },
+	},
+});
+const done = {
+	update: {
+		sessionUpdate: "tool_call_update",
+		toolCallId: "t1",
+		status: "completed",
+	},
+};
+
+it("runs a turn: the system prompt, the model, each tool call, the cost, and every message in the transcript", async () => {
+	let afterTool = 0;
+	const stop: Stop = {
+		check: async () => undefined,
+		afterTool: () => afterTool++,
+	};
+	const { result, steps, methods, prompts, received, transcript } = await play(
+		{
+			systemPrompt: true,
+			models: ["mistral/mistral-small-latest", "mistral/mistral-medium-latest"],
+			turns: [[toolCall("pending"), done, usage(0.42)]],
+		},
+		{ stop },
+	);
+	expect(result).toEqual({
+		status: "succeeded",
+		costUsd: 0.42,
+		turns: 1,
+		tokens: { input: 0, output: 0 },
+		model: "mistral/mistral-medium-latest",
+	});
+	expect(methods).toEqual([
+		"initialize",
+		"session/new",
+		"session/set_config_option",
+		"session/prompt",
+	]);
+	expect(received[1]?.params).toMatchObject({
+		mcpServers: [],
+		systemPrompt: {
+			mode: "append",
+			content: [{ type: "text", text: "You are the implementer." }],
+		},
+	});
+	expect(received[2]?.params).toMatchObject({
+		configId: "model",
+		value: "mistral/mistral-medium-latest",
+	});
+	expect(prompts).toEqual([["Do the task."]]);
+	expect(steps).toEqual(["Read src/app.ts"]);
+	expect(afterTool).toBe(1);
+	// Both ways: each request out and its answer in, each update in.
+	expect(transcript.filter((l) => l.dir === "out")).toHaveLength(4);
+	expect(
+		transcript.some(
+			(l) =>
+				l.dir === "in" &&
+				(l.msg as { method?: string }).method === "session/update",
+		),
+	).toBe(true);
+});
+
+it("puts the instructions first in the prompt when the agent takes no system prompt", async () => {
+	const { prompts, received } = await play({ turns: [[usage(0.1)]] });
+	expect(received[1]?.params).not.toHaveProperty("systemPrompt");
+	expect(prompts).toEqual([["You are the implementer.", "Do the task."]]);
+});
+
+it("refuses a model the runtime does not offer, before any prompt", async () => {
+	const { result, methods } = await play({
+		models: ["mistral/mistral-small-latest"],
+		turns: [[usage(0.1)]],
+	});
+	expect(result).toMatchObject({
+		status: "failed",
+		reason:
+			"model mistral/mistral-medium-latest is not one the runtime offers: it offers mistral/mistral-small-latest",
+		costUsd: 0,
+	});
+	expect(methods).not.toContain("session/prompt");
+});
+
+it("sends the agent back to work with the stop's reason, in the same session, and bounds how often", async () => {
+	const reasons = ["The checks fail: fix the test."];
+	const stop: Stop = {
+		check: async () => reasons.shift(),
+		afterTool: () => {},
+	};
+	const back = await play({ turns: [[usage(0.1)], [usage(0.3)]] }, { stop });
+	expect(back.result).toMatchObject({
+		status: "succeeded",
+		turns: 2,
+		costUsd: 0.3,
+	});
+	expect(back.prompts).toEqual([
+		["You are the implementer.", "Do the task."],
+		["The checks fail: fix the test."],
+	]);
+
+	const always: Stop = {
+		check: async () => "Still failing.",
+		afterTool: () => {},
+	};
+	const bounded = await play({ turns: [[usage(0.1)]] }, { stop: always });
+	expect(bounded.result).toMatchObject({
+		status: "failed",
+		reason: `sent back to work ${MAX_STOP_ROUNDS} times at the stop, last because: Still failing.`,
+		turns: MAX_STOP_ROUNDS,
+	});
+});
+
+it("cancels the turn that crosses the budget", async () => {
+	const { result, methods } = await play({
+		turns: [[usage(2.5), { sleep: 10_000 }]],
+	});
+	expect(result).toMatchObject({
+		status: "failed",
+		reason: "stopped at the cost limit of 2 USD (usd_per_run)",
+		costUsd: 2.5,
+	});
+	expect(methods).toContain("session/cancel");
+});
+
+it("stops the run at its time: cancel, then the whole process group, its commands too", async () => {
+	const { result, methods, received } = await play(
+		{
+			deaf: true,
+			turns: [
+				[toolCall("pending"), { command: ["sleep", "30"] }, { sleep: 60_000 }],
+			],
+		},
+		{ timeoutMs: 300 },
+	);
+	expect(result).toMatchObject({
+		status: "failed",
+		reason: "stopped after 0 minutes (minutes_per_run)",
+		// It reached the model and never said its cost: the whole budget.
+		costUsd: 2,
+	});
+	expect(methods).toContain("session/cancel");
+	const pid = received.find((r) => r.commandPid)?.commandPid as number;
+	expect(() => process.kill(pid, 0)).toThrow();
+});
+
+it("fails a turn that ends otherwise than by the agent finishing", async () => {
+	for (const [stop, reason] of [
+		["max_tokens", "the model reached its output limit (max_tokens)"],
+		["refusal", "the model refused to go on"],
+		[
+			"max_turn_requests",
+			"the agent reached the runtime's limit of steps (max_turn_requests)",
+		],
+	])
+		expect(
+			(await play({ turns: [[usage(0.1), { stop }]] })).result,
+		).toMatchObject({ status: "failed", reason, costUsd: 0.1 });
+});
+
+it("answers the agent's permission requests by the agent's tools", async () => {
+	const { received } = await play({
+		turns: [
+			[
+				{ permission: { toolCallId: "a", kind: "read" } },
+				{ permission: { toolCallId: "b", kind: "execute" } },
+				{ permission: { toolCallId: "c", kind: "other" } },
+				usage(0.1),
+			],
+		],
+	});
+	expect(
+		received.flatMap((r) =>
+			r.permission
+				? [[r.permission, (r.answer as { outcome: unknown }).outcome]]
+				: [],
+		),
+	).toEqual([
+		["read", { outcome: "selected", optionId: "yes" }],
+		["execute", { outcome: "selected", optionId: "no" }],
+		["other", { outcome: "selected", optionId: "no" }],
+	]);
+});
+
+it("fails a run whose agent does not start", async () => {
+	const dir = mkdtempSync(join(tmpdir(), "openfabriq-acp-"));
+	const result = await acpAgent(() => ({
+		command: join(dir, "no-such-agent"),
+		args: [],
+		cwd: dir,
+		env: {},
+	}))({
+		runtime: "opencode",
+		prompt: "p",
+		instructions: "i",
+		cwd: dir,
+		model: "m/m",
+		tools: [],
+		network: "any",
+		outputs: { tools: [], propose: () => {} },
+		budgetUsd: 1,
+		timeoutMs: 10_000,
+		env: {},
+		transcript: join(dir, "t.jsonl"),
+	});
+	expect(result).toMatchObject({ status: "failed", costUsd: 0, turns: 0 });
+	expect(result.reason).toBeTruthy();
+});

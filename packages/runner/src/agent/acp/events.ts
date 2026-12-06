@@ -1,0 +1,114 @@
+import type {
+	SessionConfigOption,
+	SessionUpdate,
+	StopReason,
+} from "@agentclientprotocol/sdk";
+import { describeTool, type ToolSummary } from "@openfabriq/core";
+import { errorText } from "../../files.js";
+import type { AgentResult, AgentRun } from "../port.js";
+
+// What an ACP agent says during a run, read by pure functions: its tool calls, its cost, how a turn
+// ended, and the run's result.
+
+/** A tool call the agent starts, named for onStep. */
+export function toolStep(update: SessionUpdate): ToolSummary | undefined {
+	if (update.sessionUpdate !== "tool_call") return undefined;
+	return describeTool(update.name ?? update.title, update.rawInput);
+}
+
+/** A tool call that ended, done or failed: the code may have changed since a passing stop. */
+export const toolEnded = (update: SessionUpdate) =>
+	(update.sessionUpdate === "tool_call" ||
+		update.sessionUpdate === "tool_call_update") &&
+	(update.status === "completed" || update.status === "failed");
+
+/** Whether the model answered: a session that did spent money, even without a cost. */
+export const fromModel = (update: SessionUpdate) =>
+	update.sessionUpdate === "agent_message_chunk" ||
+	update.sessionUpdate === "agent_thought_chunk" ||
+	update.sessionUpdate === "tool_call";
+
+/** The session's cost so far, in USD: a cost in another unit is not one the budget can count. */
+export function sessionCost(update: SessionUpdate): number | undefined {
+	if (update.sessionUpdate !== "usage_update" || !update.cost) return undefined;
+	return update.cost.currency === "USD" ? update.cost.amount : undefined;
+}
+
+/** Why a turn that ended otherwise than by the agent finishing fails the run. */
+export function stopFailure(reason: StopReason): string | undefined {
+	switch (reason) {
+		case "end_turn":
+			return undefined;
+		case "max_tokens":
+			return "the model reached its output limit (max_tokens)";
+		case "max_turn_requests":
+			return "the agent reached the runtime's limit of steps (max_turn_requests)";
+		case "refusal":
+			return "the model refused to go on";
+		case "cancelled":
+			return "the runtime cancelled the turn";
+		default:
+			return `the turn ended: ${String(reason)}`;
+	}
+}
+
+/**
+ * The session option that chooses the model, and whether it offers `model`. No option: the
+ * runtime's profile chose the model already.
+ */
+export function modelOption(
+	options: SessionConfigOption[] | null | undefined,
+	model: string,
+): { configId: string } | { refused: string } | undefined {
+	const option = (options ?? []).find(
+		(o) => o.category === "model" || o.id === "model",
+	);
+	if (option?.type !== "select") return undefined;
+	const values = option.options.flatMap((o) =>
+		"group" in o ? o.options.map((v) => v.value) : [o.value],
+	);
+	return values.includes(model)
+		? { configId: option.id }
+		: {
+				refused: `model ${model} is not one the runtime offers${values.length ? `: it offers ${values.slice(0, 20).join(", ")}${values.length > 20 ? "…" : ""}` : ""}`,
+			};
+}
+
+/** What happened during a run on ACP, as the run loop notes it. */
+export interface AcpRunState {
+	/** The session's cost, as the agent last said it: undefined when it never did. */
+	costUsd?: number;
+	/** The model answered at least once. */
+	reachedModel: boolean;
+	/** session/prompt requests sent: the first, then one per return to work at the stop. */
+	turns: number;
+	model?: string;
+	/** Which limit the engine stopped the run at. */
+	limit?: "time" | "budget";
+	/** Why the run failed otherwise. */
+	failure?: string;
+	error?: unknown;
+}
+
+/** How the run went. The cost is the agent's; stopped without one, a run that reached the model counts its whole budget. */
+export function acpResult(
+	run: Pick<AgentRun, "budgetUsd" | "timeoutMs">,
+	state: AcpRunState,
+): AgentResult {
+	const reason =
+		state.limit === "time"
+			? `stopped after ${Math.round(run.timeoutMs / 60000)} minutes (minutes_per_run)`
+			: state.limit === "budget"
+				? `stopped at the cost limit of ${run.budgetUsd} USD (usd_per_run)`
+				: (state.failure ??
+					(state.error === undefined ? undefined : errorText(state.error)));
+	return {
+		status: reason === undefined ? "succeeded" : "failed",
+		...(reason === undefined ? {} : { reason }),
+		costUsd: state.costUsd ?? (state.reachedModel ? run.budgetUsd : 0),
+		turns: state.turns,
+		// ACP v1 reports no tokens.
+		tokens: { input: 0, output: 0 },
+		...(state.model ? { model: state.model } : {}),
+	};
+}
