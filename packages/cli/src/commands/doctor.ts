@@ -1,5 +1,9 @@
 import { join } from "node:path";
 import {
+	agentModel,
+	agentRuntime,
+	type Factory,
+	factoryRuntime,
 	IMPORTED_SKILLS,
 	machineNeeds,
 	readImportedSkills,
@@ -12,6 +16,9 @@ import {
 	exec,
 	type GitHubApp,
 	githubApp,
+	modelProvider,
+	OPENCODE_VERSION,
+	readSecrets,
 	recentRefusals,
 	skillFiles,
 	skillHash,
@@ -64,6 +71,10 @@ export async function doctorCommand(
 			const line = await appLine(app, factory.repository);
 			if (line.startsWith("✗")) lacking.push(line);
 			lines.push(line);
+		}
+		for (const line of await openCodeLines(factory, run, found)) {
+			lines.push(line);
+			if (line.startsWith("✗")) lacking.push(line);
 		}
 		const needs = machineNeeds(factory, files);
 		const there: string[] = [];
@@ -198,6 +209,51 @@ async function importedSkillLines(
 				`! ${key}: could not ask ${source} for a newer version (${errorText(error).split("\n")[0]})`,
 			);
 		}
+	}
+	return lines;
+}
+
+/**
+ * For the agents that run on opencode: OpenCode at the version the engine was tried on, ripgrep for
+ * its skill tool, and each of their models' provider connected on this machine.
+ */
+async function openCodeLines(
+	factory: Factory,
+	run: typeof exec,
+	found: (program: string) => Promise<boolean>,
+): Promise<string[]> {
+	const models = new Set<string>();
+	if (factoryRuntime(factory) === "opencode" && factory.model)
+		models.add(factory.model);
+	for (const agent of Object.values(factory.agents)) {
+		const model = agentModel(agent, factory);
+		if (agentRuntime(agent, factory) === "opencode" && model) models.add(model);
+	}
+	if (!models.size) return [];
+	const install = `npm install -g opencode-ai@${OPENCODE_VERSION}`;
+	const version = await run("opencode", ["--version"]).then(
+		(out) => out.trim(),
+		() => undefined,
+	);
+	const lines = [
+		version === undefined
+			? `✗ OpenCode is not installed, and agents run on it: ${install}`
+			: version === OPENCODE_VERSION
+				? `✓ OpenCode ${version}, the version the engine was tried on`
+				: `! OpenCode ${version}: the engine was tried on ${OPENCODE_VERSION}, which ${install} installs`,
+	];
+	if (!(await found("rg")))
+		lines.push(
+			"! ripgrep (rg) is not installed: OpenCode's skill tool needs it",
+		);
+	const connections = readSecrets();
+	for (const model of [...models].sort()) {
+		const provider = modelProvider(model, connections);
+		lines.push(
+			"problem" in provider
+				? `✗ ${model}: ${provider.problem}`
+				: `✓ ${model}: ${provider.id === "mistral" ? "Mistral" : `the endpoint ${provider.id}`} is connected`,
+		);
 	}
 	return lines;
 }

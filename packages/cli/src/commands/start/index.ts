@@ -8,6 +8,7 @@ import {
 	githubApp,
 	launcher,
 	listProjects,
+	opencode,
 	readAppliedFactory,
 	readSecrets,
 	readWiki,
@@ -103,7 +104,7 @@ async function start(options: {
 	const awake = keepAwake();
 	engine = startEngine({
 		github: gh,
-		launch: launcher([claudeCode]),
+		launch: launcher([claudeCode, opencode()]),
 		workspace,
 		identity,
 		log,
