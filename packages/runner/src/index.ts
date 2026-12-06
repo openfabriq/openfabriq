@@ -1,7 +1,7 @@
 export * from "./agent/claude.js";
 export { claudeLogin, credentialFreeEnv } from "./agent/env.js";
 export { insideOnly } from "./agent/guard.js";
-export { agentLauncher } from "./agent/launcher.js";
+export { agentLauncher, providerAccess } from "./agent/launcher.js";
 export * from "./agent/port.js";
 export type { Finding, Proposal } from "./agent/proposals.js";
 export { repoSettings } from "./agent/repo-settings.js";
@@ -74,6 +74,7 @@ export * from "./sources/sentry/client.js";
 export * from "./sources/slack/client.js";
 export * from "./state/factory-secrets.js";
 export * from "./state/journal.js";
+export type { ProviderAccess } from "./state/pi-logins.js";
 export * from "./state/projects.js";
 export * from "./state/refusals.js";
 export * from "./state/run-journal.js";

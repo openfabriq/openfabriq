@@ -33,7 +33,11 @@ import {
 	type ToolAnswer,
 } from "../../src/agent/port.js";
 import type { Proposal } from "../../src/agent/proposals.js";
-import { fileCredentials } from "../../src/state/pi-logins.js";
+import {
+	fileCredentials,
+	PI_AI_VERSION,
+	providerAccess,
+} from "../../src/state/pi-logins.js";
 import {
 	agentShellSandbox,
 	endedGroups,
@@ -503,5 +507,62 @@ describe("the engine's logins of providers", () => {
 		expect(refreshed).toEqual(["a", "b"]);
 		mkdirSync(join(dir, "none"));
 		expect(await fileCredentials(join(dir, "none/x.json")).list()).toEqual([]);
+	});
+});
+
+describe("whether the engine reaches a provider", () => {
+	it("finds a login in its file, or a key in its environment, and says how to give one", async () => {
+		const dir = worktree();
+		const file = join(dir, "pi-auth.json");
+		// The machine's own key would answer for the test's.
+		const machineKey = process.env.GEMINI_API_KEY;
+		delete process.env.GEMINI_API_KEY;
+		const none = await providerAccess("openai-codex", file);
+		expect(none.ready).toBeUndefined();
+		expect(none.fix).toBe(
+			`log in: cd ${dir} && npx @earendil-works/pi-ai@${PI_AI_VERSION} login openai-codex && mv auth.json pi-auth.json`,
+		);
+		writeFileSync(
+			file,
+			JSON.stringify({
+				"openai-codex": {
+					type: "oauth",
+					access: "a",
+					refresh: "r",
+					expires: Date.now() + 3_600_000,
+					accountId: "acct",
+				},
+			}),
+		);
+		expect((await providerAccess("openai-codex", file)).ready).toBe("login");
+		// A provider reached with a key: its variable, never a value.
+		const gemini = await providerAccess("google", file);
+		expect(gemini).toEqual({
+			fix: "set GEMINI_API_KEY in the engine's environment",
+		});
+		process.env.GEMINI_API_KEY = "not-a-real-key";
+		try {
+			expect((await providerAccess("google", file)).ready).toBe("key");
+		} finally {
+			if (machineKey === undefined) delete process.env.GEMINI_API_KEY;
+			else process.env.GEMINI_API_KEY = machineKey;
+		}
+		// Pi's Claude login is never the engine's: Anthropic takes a key.
+		expect((await providerAccess("anthropic", file)).fix).not.toContain(
+			"login",
+		);
+	});
+
+	it("names the login tool of the Pi the engine runs", () => {
+		const installed = JSON.parse(
+			readFileSync(
+				join(
+					import.meta.dirname,
+					"../../node_modules/@earendil-works/pi-ai/package.json",
+				),
+				"utf8",
+			),
+		) as { version: string };
+		expect(PI_AI_VERSION).toBe(installed.version);
 	});
 });

@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadFactory } from "../../src/factory/load.js";
 import { MODEL_CATALOG } from "../../src/factory/model-catalog.js";
-import { modelProvider } from "../../src/factory/models.js";
+import { modelProvider, providerAgents } from "../../src/factory/models.js";
 import { ROOT, readFolder } from "../helpers.js";
 
 const errors = (fixture: string) =>
@@ -51,4 +51,20 @@ describe("a model with a provider", () => {
 			'agents/typo/agent.md: model: unknown provider "opnai" in opnai/gpt-6-luna. Did you mean "openai"?',
 		]);
 	});
+});
+
+it("lists the agents of each provider the factory reaches, by their own model or the default", () => {
+	const quickstart = readFolder(
+		join(ROOT, "examples/01-quickstart/openfabriq"),
+	);
+	const on = (yaml: string) => {
+		const { factory } = loadFactory({ ...quickstart, "factory.yaml": yaml });
+		if (!factory) throw new Error("the example no longer loads");
+		return providerAgents(factory);
+	};
+	const yaml = quickstart["factory.yaml"] as string;
+	expect(on(yaml)).toEqual({});
+	expect(
+		on(yaml.replace(/^model: .*$/m, "model: openai-codex/gpt-6-luna")),
+	).toEqual({ "openai-codex": ["implementer"] });
 });

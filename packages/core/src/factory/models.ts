@@ -1,5 +1,6 @@
 import { sentenceList, suggested } from "../words.js";
 import { MODEL_CATALOG } from "./model-catalog.js";
+import type { Factory } from "./types.js";
 
 // `model` names a model alone (sonnet, claude-sonnet-5-5), which Claude Code runs, or a provider and
 // one of its models (openai-codex/gpt-6-luna), which Pi runs. Claude Code is never written as a provider.
@@ -97,4 +98,17 @@ export function factoryModelProblems(
 	return [
 		`model: ${model} runs through Pi, and ${sentenceList(names)}, which ${plural ? "take" : "takes"} factory.yaml's model, ${plural ? "use" : "uses"} skills Pi cannot open yet. Keep a model without a provider here and set ${model} in the agents that use it, or remove ${sentenceList(keys)} from factory.yaml`,
 	];
+}
+
+/** The agents of each provider the factory reaches, by their own model or factory.yaml's: Pi runs them. */
+export function providerAgents(factory: Factory): Record<string, string[]> {
+	const byProvider: Record<string, string[]> = {};
+	for (const agent of Object.values(factory.agents).sort((x, y) =>
+		x.name.localeCompare(y.name),
+	)) {
+		const provider = modelProvider(agent.model ?? factory.model)?.provider;
+		if (provider)
+			byProvider[provider] = [...(byProvider[provider] ?? []), agent.name];
+	}
+	return byProvider;
 }

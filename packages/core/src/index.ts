@@ -50,6 +50,7 @@ export {
 	DEFAULT_MODEL,
 	modelProvider,
 	namesProvider,
+	providerAgents,
 } from "./factory/models.js";
 export { machineNeeds } from "./factory/needs.js";
 export {

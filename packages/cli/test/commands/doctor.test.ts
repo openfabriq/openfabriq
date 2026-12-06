@@ -236,3 +236,39 @@ it("says an imported skill edited since its import, out of date, up to date, or 
 	// Said, not a failure.
 	expect(result.code).toBe(0);
 });
+
+it("checks the engine reaches each provider the agents' models name, and says how to give it a login or a key", async () => {
+	process.env.OPENFABRIQ_HOME = mkdtempSync(join(tmpdir(), "openfabriq-home-"));
+	const repo = mkdtempSync(join(tmpdir(), "openfabriq-doctor-"));
+	mkdirSync(join(repo, "openfabriq/agents/coder"), { recursive: true });
+	mkdirSync(join(repo, "openfabriq/automations/go"), { recursive: true });
+	writeFileSync(
+		join(repo, "openfabriq/factory.yaml"),
+		"name: F\nrepository: acme/app\nmaintainers: [alice]\nmodel: openai-codex/gpt-6-luna\n",
+	);
+	writeFileSync(
+		join(repo, "openfabriq/agents/coder/agent.md"),
+		"---\ndescription: Codes\ntools: [read, edit]\n---\nCode.\n",
+	);
+	writeFileSync(
+		join(repo, "openfabriq/automations/go/automation.md"),
+		"---\nwhen: issue.opened\nagent: coder\n---\nGo.\n",
+	);
+	const asked: string[] = [];
+	const doctor = (ready?: "login") =>
+		doctorCommand(repo, machine([]), "darwin", undefined, async (provider) => {
+			asked.push(provider);
+			return { ...(ready ? { ready } : {}), fix: "log in: the command" };
+		});
+	const missing = await doctor();
+	expect(missing.code).toBe(1);
+	expect(missing.output).toContain(
+		"✗ openai-codex: coder runs on it, and the engine has no login or key for it: log in: the command",
+	);
+	const there = await doctor("login");
+	expect(there.code).toBe(0);
+	expect(there.output).toContain(
+		"✓ openai-codex: the engine reaches it with a login, for coder",
+	);
+	expect(asked).toEqual(["openai-codex", "openai-codex"]);
+});

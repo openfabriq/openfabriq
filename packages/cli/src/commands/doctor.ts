@@ -2,6 +2,7 @@ import { join } from "node:path";
 import {
 	IMPORTED_SKILLS,
 	machineNeeds,
+	providerAgents,
 	readImportedSkills,
 	sentenceList,
 	skillPlace,
@@ -12,6 +13,7 @@ import {
 	exec,
 	type GitHubApp,
 	githubApp,
+	providerAccess,
 	recentRefusals,
 	skillFiles,
 	skillHash,
@@ -33,6 +35,7 @@ export async function doctorCommand(
 	app:
 		| Pick<GitHubApp, "installed" | "login" | "installUrl">
 		| undefined = githubApp(),
+	reach: typeof providerAccess = providerAccess,
 ): Promise<CommandResult> {
 	// The shell's own lookup: PATH, and builtins such as cd or test.
 	const found = (program: string) =>
@@ -64,6 +67,20 @@ export async function doctorCommand(
 			const line = await appLine(app, factory.repository);
 			if (line.startsWith("✗")) lacking.push(line);
 			lines.push(line);
+		}
+		// The agents whose model names a provider run on Pi, with the engine's login or key for it.
+		for (const [provider, agents] of Object.entries(providerAgents(factory))) {
+			const access = await reach(provider);
+			const who = sentenceList(agents);
+			if (access.ready)
+				lines.push(
+					`✓ ${provider}: the engine reaches it with a ${access.ready}, for ${who}`,
+				);
+			else {
+				const line = `${provider}: ${who} run${agents.length === 1 ? "s" : ""} on it, and the engine has no login or key for it: ${access.fix}`;
+				lacking.push(line);
+				lines.push(`✗ ${line}`);
+			}
 		}
 		const needs = machineNeeds(factory, files);
 		const there: string[] = [];

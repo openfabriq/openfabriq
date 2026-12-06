@@ -9,7 +9,7 @@ Start with `openfabriq doctor` in your repository. It installs and runs nothing.
 
 | Where | What it shows |
 | --- | --- |
-| `openfabriq doctor` | What this machine lacks, the sites the factory calls that [`network`](/factory/harness/#network) does not reach, and the sites its last runs were refused |
+| `openfabriq doctor` | What this machine lacks, a login or a key for each [provider](/factory/agents/#other-providers) the agents' models name, the sites the factory calls that [`network`](/factory/harness/#network) does not reach, and the sites its last runs were refused |
 | The studio's [board](/studio/board/) | What waits, works, needs you, is done; the navigation counts the runs that need someone |
 | `openfabriq status` | The same, in a terminal |
 | GitHub | Every result: a comment, a label, a pull request |
@@ -44,6 +44,7 @@ Open the run in the [studio](/studio/runs/): **Summary** (what started it, what 
 | The pull request was refused, and the issue has `needs-human` | A check still failed at the end, or the agent changed `.github/workflows/` | Read **Checks and commands** in the run; fix the change by hand, or improve the agent's procedure |
 | An output was refused | The automation's [`can`](/reference/permissions/) does not allow it | Add it to `can` if it should |
 | Runs are billed to an API key, not the subscription | `ANTHROPIC_API_KEY` is set in the engine's environment, and wins | `start` says which credential it uses; unset the variable and restart |
+| A run fails with *Provider is not configured* | An agent's model names a [provider](/factory/agents/#other-providers), and the engine has no login or key for it | `openfabriq doctor` gives the command to log in, or the variable to set; the next run uses it, without restarting `start` |
 | Two pull requests for one issue | Two engines watch the repository | Run the factory on one machine only |
 | A nightly schedule ran in the morning | The machine slept; the [missed run was caught up once](/deployment/local/#schedules-and-sleep) | Wake it beforehand: `sudo pmset repeat wakeorpoweron MTWRFSU 01:55:00` |
 
