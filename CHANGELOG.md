@@ -19,6 +19,7 @@ All notable changes to openfabriq are listed here. The format follows [Keep a Ch
 - Runs now use Claude Code's login when it is kept under a custom `CLAUDE_CONFIG_DIR`. Before, `doctor` and `start` said Claude was ready, but every run failed with "Not logged in". Agents cannot read that login's `.credentials.json` either.
 - A typo under `limits` in `factory.yaml` is reported as `limits: unknown key "usd_per_runs". Did you mean "usd_per_run"?`, like the other keys, instead of a raw `Unrecognized key` message.
 - The studio shows a duration under half a second as "<1s" instead of "0s", so a run's log no longer reads as if nothing happened at each step.
+- An agent can no longer write outside its workspace through a link in the repository that points to a file or folder that does not exist yet. The write is refused. Writing a new file inside the workspace still works.
 
 ## [0.2.0] - 2026-11-23
 
