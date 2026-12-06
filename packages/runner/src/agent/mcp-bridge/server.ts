@@ -1,7 +1,6 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { createServer, type Socket } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -132,14 +131,18 @@ function bridgeServer(
 	return server;
 }
 
-/** Starts the bridge for a run: the engine's tools, and the factory's tools the agent lists. */
+/**
+ * Starts the bridge for a run: the engine's tools, and the factory's tools the agent lists. Its socket
+ * is in `dir`, the run's temp folder, where the agent's sandbox lets it connect: a socket's path is
+ * limited to about 100 characters, so no folder of its own. The agent may remove it, and so loses its
+ * own tools; any connection must still give the token.
+ */
 export async function startBridge(
 	tools: EngineTool[],
+	dir: string,
 	mcp?: AgentMcp,
 ): Promise<Bridge> {
 	const { unavailable, clients, proxied } = await connectServers(mcp);
-	// A short folder of its own, 0700: a Unix socket's path is limited to about 100 characters.
-	const dir = mkdtempSync(join(tmpdir(), "of-mcp-"));
 	const socket = join(dir, "mcp.sock");
 	const token = randomBytes(24).toString("hex");
 	const connections = new Set<Socket>();
@@ -185,7 +188,7 @@ export async function startBridge(
 			for (const conn of connections) conn.destroy();
 			await new Promise<void>((resolve) => listener.close(() => resolve()));
 			await Promise.all(clients.map((c) => c.close().catch(() => {})));
-			rmSync(dir, { recursive: true, force: true });
+			rmSync(socket, { force: true });
 		},
 	};
 }

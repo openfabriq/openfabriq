@@ -36,6 +36,8 @@ interface Result {
 	pulls?: { title: string; body: string; head: string }[];
 	png?: string;
 	onOrigin?: string;
+	/** acp: what the engine's tool received through the MCP bridge. */
+	proposed?: string[];
 }
 
 function run(
@@ -43,6 +45,7 @@ function run(
 		| "shell"
 		| "read"
 		| "commands"
+		| "acp"
 		| "token"
 		| "api-key"
 		| "refs"
@@ -153,6 +156,32 @@ describe.skipIf(!hasDocker)("Linux", () => {
 			probe.match(/unix socket: [^\n]*/)?.[0],
 			probe.match(/git commit: [^\n]*/)?.[0],
 			probe.match(/read another run: [^\n]*/)?.[0],
+		);
+	});
+
+	it("an ACP agent's whole process reads no secret nor another run, writes only its worktree, reaches only its network, and calls the engine's tools", () => {
+		const result = run("acp");
+		const probe = result.bash[0] ?? "";
+		expect(result.status, `${result.reason}\n${probe}`).toBe("succeeded");
+		for (const secret of [
+			"secrets.json",
+			"viewer-token",
+			"ssh key",
+			"gh config",
+			"claude login",
+			"another run",
+		])
+			expect(probe).toContain(`read ${secret}: no`);
+		expect(probe).toContain("read toolchain: yes");
+		expect(probe).toContain("write worktree: ok");
+		expect(probe).toContain("git commit: ok");
+		expect(result.outsideWritten).toBe(false);
+		expect(probe).toContain("off the list: 403");
+		// The bridge's socket, in the run's temp folder, with any Unix socket open on Linux.
+		expect(result.proposed).toEqual(["From Linux."]);
+		console.log(
+			probe.match(/unix socket: [^\n]*/)?.[0],
+			probe.match(/processes seen: \d+/)?.[0],
 		);
 	});
 

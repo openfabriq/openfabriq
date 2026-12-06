@@ -1,6 +1,6 @@
 // A fake ACP agent for the tests: it plays the turns of FAKE_ACP (JSON) and notes each request it
 // receives, and each permission answer, in FAKE_ACP_LOG.
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { Readable, Writable } from "node:stream";
 import { agent, ndJsonStream } from "@agentclientprotocol/sdk";
@@ -114,10 +114,21 @@ const app = agent({ name: "fake" })
 				log({ mcp: step.mcp.name, result });
 			}
 			if (step.command) {
+				// detached: out of the agent's process group, as nohup or a daemon gets; in its temp folder.
 				const child = spawn(step.command[0], step.command.slice(1), {
 					stdio: "ignore",
+					...(step.detached ? { detached: true, cwd: process.env.TMPDIR } : {}),
 				});
 				log({ commandPid: child.pid });
+			}
+			if (step.shell) {
+				let out;
+				try {
+					out = execFileSync("sh", ["-c", step.shell], { encoding: "utf8" });
+				} catch (error) {
+					out = `${error.stdout ?? ""}${error.stderr ?? ""}`;
+				}
+				log({ shell: out });
 			}
 			if (step.sleep) await sleep(step.sleep);
 			if (step.stop) return { stopReason: step.stop };

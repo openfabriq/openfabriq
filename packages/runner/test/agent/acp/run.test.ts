@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -9,6 +9,7 @@ import {
 	engineTool,
 	type Stop,
 } from "../../../src/agent/port.js";
+import { sandboxReady } from "../../../src/workspace/sandboxed-commands.js";
 
 const FAKE = join(import.meta.dirname, "fake-agent.mjs");
 
@@ -21,8 +22,12 @@ interface Scenario {
 }
 
 /** Runs the fake agent through the ACP launcher; gives the result, what the fake received and the transcript. */
-async function play(scenario: Scenario, more: Partial<AgentRun> = {}) {
-	const dir = mkdtempSync(join(tmpdir(), "openfabriq-acp-"));
+async function play(
+	scenario: Scenario,
+	more: Partial<AgentRun> = {},
+	sandbox = false,
+) {
+	const dir = realpathSync(mkdtempSync(join(tmpdir(), "openfabriq-acp-")));
 	const log = join(dir, "fake.jsonl");
 	const transcript = join(dir, "transcript.jsonl");
 	const steps: string[] = [];
@@ -37,7 +42,7 @@ async function play(scenario: Scenario, more: Partial<AgentRun> = {}) {
 				FAKE_ACP_LOG: log,
 			},
 		}),
-		100,
+		{ graceMs: 100, sandbox },
 	);
 	const result = await launch({
 		runtime: "opencode",
@@ -278,12 +283,15 @@ it("answers the agent's permission requests by the agent's tools", async () => {
 
 it("fails a run whose agent does not start", async () => {
 	const dir = mkdtempSync(join(tmpdir(), "openfabriq-acp-"));
-	const result = await acpAgent(() => ({
-		command: join(dir, "no-such-agent"),
-		args: [],
-		cwd: dir,
-		env: {},
-	}))({
+	const result = await acpAgent(
+		() => ({
+			command: join(dir, "no-such-agent"),
+			args: [],
+			cwd: dir,
+			env: {},
+		}),
+		{ sandbox: false },
+	)({
 		runtime: "opencode",
 		prompt: "p",
 		instructions: "i",
@@ -357,3 +365,64 @@ it("gives the agent the engine's tools and the factory's listed tools through th
 		mcpServers: [{ name: "openfabriq" }],
 	});
 });
+
+const unavailable = await sandboxReady();
+
+it.skipIf(unavailable)(
+	"runs the agent's whole process in its sandbox: it writes its worktree and temp folder only, reaches only its sites, and still calls the engine's tools",
+	async () => {
+		const proposed: string[] = [];
+		const comment = engineTool({
+			name: "add_comment",
+			description: "Comment on the issue.",
+			schema: { body: z.string() },
+			run: async ({ body }) => {
+				proposed.push(body);
+				return { text: "Recorded." };
+			},
+		});
+		const outside = `${mkdtempSync(join(tmpdir(), "openfabriq-outside-"))}/x`;
+		const { result, received } = await play(
+			{
+				turns: [
+					[
+						{
+							shell: [
+								`echo note > note.txt && echo "write worktree: ok" || echo "write worktree: refused"`,
+								`touch "${outside}" 2>/dev/null && echo "write outside: YES" || echo "write outside: no"`,
+								`echo x > "$TMPDIR/x" && echo "TMPDIR: $TMPDIR"`,
+								`ls ~/.claude >/dev/null 2>&1 && echo "read ~/.claude: YES" || echo "read ~/.claude: no"`,
+								`echo "off the list: $(curl -s -o /dev/null -w "%{http_connect}" --max-time 10 https://off-the-list.invalid/)"`,
+							].join("\n"),
+						},
+						{
+							mcp: {
+								name: "add_comment",
+								arguments: { body: "From the sandbox." },
+							},
+						},
+						{ command: ["sleep", "30"], detached: true },
+						usage(0.1),
+					],
+				],
+			},
+			{ network: [], outputs: { tools: [comment], propose: () => {} } },
+			true,
+		);
+		const shell = String(received.find((r) => r.shell)?.shell);
+		expect(result.status, shell).toBe("succeeded");
+		expect(shell).toContain("write worktree: ok");
+		expect(shell).toContain("write outside: no");
+		expect(existsSync(outside)).toBe(false);
+		// The run's temp folder, not the sandbox's own.
+		expect(shell).toMatch(/TMPDIR: \/.*(openfabriq-agent-|\/of-)/);
+		expect(shell).toContain("read ~/.claude: no");
+		// The sandbox's proxy refuses a site off the network (403), offline or not.
+		expect(shell).toContain("off the list: 403");
+		expect(proposed).toEqual(["From the sandbox."]);
+		// What it left running in its temp folder, out of its process group, is stopped with the run.
+		const pid = received.find((r) => r.commandPid)?.commandPid as number;
+		expect(() => process.kill(pid, 0)).toThrow();
+	},
+	30_000,
+);

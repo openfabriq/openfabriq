@@ -5,7 +5,10 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { SandboxManager } from "@anthropic-ai/sandbox-runtime";
+import {
+	SandboxManager,
+	type SandboxRuntimeConfig,
+} from "@anthropic-ai/sandbox-runtime";
 import { type Network, scriptOf } from "@openfabriq/core";
 import {
 	commandSandbox,
@@ -39,7 +42,7 @@ export function tail(output: string, lines = 20): string {
 	return output.trimEnd().split("\n").slice(-lines).join("\n").slice(-2000);
 }
 
-const quote = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
+export const quote = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
 
 /**
  * A command that starts with scripts/ runs that script of the applied factory, beside the clone,
@@ -88,7 +91,7 @@ async function commandTemp(
 let sandbox: Promise<string | undefined> | undefined;
 
 /** Undefined once the machine can run the sandbox of the engine's commands, or why it cannot. */
-function sandboxReady(): Promise<string | undefined> {
+export function sandboxReady(): Promise<string | undefined> {
 	sandbox ??= (async () => {
 		if (!SandboxManager.isSupportedPlatform())
 			return `not supported on ${process.platform}`;
@@ -178,27 +181,42 @@ function sandboxed(
 	refusedFile = "",
 ): string {
 	// exec: the sandbox process takes the shell's place, so a signal to the line reaches it.
-	return `exec ${[
+	return `exec ${sandboxProcess(
+		commandSandbox(
+			writable,
+			engineSecretPaths(),
+			commandsTmp(),
+			network,
+			sockets,
+		),
+		command,
+		refusedFile,
+	)
+		.map(quote)
+		.join(" ")}`;
+}
+
+/**
+ * The process, `node` and its arguments, that runs the shell line `command` in a sandbox of `config`
+ * and exits with its code: its stdio is the command's. The sites the network refused go to
+ * `refusedFile`, when given.
+ */
+export function sandboxProcess(
+	config: SandboxRuntimeConfig,
+	command: string,
+	refusedFile = "",
+): string[] {
+	return [
 		process.execPath,
 		"--input-type=module",
 		"-e",
 		SANDBOX_PROCESS,
 		sandboxLibrary,
-		JSON.stringify(
-			commandSandbox(
-				writable,
-				engineSecretPaths(),
-				commandsTmp(),
-				network,
-				sockets,
-			),
-		),
+		JSON.stringify(config),
 		// The sandbox gives the network through HTTPS_PROXY only, which Node's fetch ignores without this.
 		`export NODE_USE_ENV_PROXY=1\n${command}`,
 		refusedFile,
-	]
-		.map(quote)
-		.join(" ")}`;
+	];
 }
 
 function spawnShell(

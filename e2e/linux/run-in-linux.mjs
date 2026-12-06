@@ -3,6 +3,8 @@
 //   node run-in-linux.mjs shell   an agent with shell runs probe.sh in the sandbox
 //   node run-in-linux.mjs read    an agent without shell answers, no Bash
 //   node run-in-linux.mjs commands  the engine runs probe.sh as a check would, no agent
+//   node run-in-linux.mjs acp     a fake ACP agent, in the sandbox of its whole process, runs probe.sh
+//                                 and calls an engine tool through the MCP bridge
 //   node run-in-linux.mjs token   the engine's Claude login comes from CLAUDE_CODE_OAUTH_TOKEN, as in
 //                                 Docker; a fake API (no account) has the agent's shell look for it
 //   node run-in-linux.mjs api-key the same with ANTHROPIC_API_KEY next to the token: the key wins
@@ -28,6 +30,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import {
+	acpAgent,
 	claudeAgent,
 	credentialFreeEnv,
 	projectDir,
@@ -139,6 +142,74 @@ if (scenario === "commands") {
 	);
 	console.log(
 		`RESULT ${JSON.stringify({ loggedIn: false, status: ok ? "succeeded" : "failed", reason: ok ? "" : output, costUsd: 0, bash: [output], outsideWritten: existsSync(outside), committed: "" })}`,
+	);
+	process.exit(0);
+}
+
+if (scenario === "acp") {
+	const { engineTool } = await import("/repo/packages/runner/dist/index.js");
+	const { z } = await import("/repo/packages/runner/node_modules/zod/index.js");
+	const log = join(worktree, ".fake-acp.jsonl");
+	const proposed = [];
+	const comment = engineTool({
+		name: "add_comment",
+		description: "Comment on the issue.",
+		schema: { body: z.string() },
+		run: async ({ body }) => {
+			proposed.push(body);
+			return { text: "Recorded." };
+		},
+	});
+	const result = await acpAgent((run) => ({
+		command: process.execPath,
+		args: ["/repo/packages/runner/test/agent/acp/fake-agent.mjs"],
+		cwd: run.cwd,
+		env: {
+			...credentialFreeEnv({ name: "e2e", email: "e2e@example.com" }),
+			FAKE_ACP: JSON.stringify({
+				turns: [
+					[
+						{ shell: "sh probe.sh" },
+						{
+							mcp: { name: "add_comment", arguments: { body: "From Linux." } },
+						},
+						{
+							update: {
+								sessionUpdate: "usage_update",
+								used: 0,
+								size: 1,
+								cost: { amount: 0.01, currency: "USD" },
+							},
+						},
+					],
+				],
+			}),
+			FAKE_ACP_LOG: log,
+		},
+		modelHosts: ["api.mistral.ai"],
+	}))({
+		runtime: "opencode",
+		prompt: "Probe.",
+		instructions: "",
+		cwd: worktree,
+		model: "mistral/mistral-medium-latest",
+		tools: ["read", "edit", "shell"],
+		network: ["packages"],
+		outputs: { tools: [comment], propose: () => {} },
+		budgetUsd: 1,
+		timeoutMs: 120_000,
+		env: {},
+		transcript: join(engineHome, "transcript.jsonl"),
+	});
+	const received = existsSync(log)
+		? readFileSync(log, "utf8")
+				.trim()
+				.split("\n")
+				.map((l) => JSON.parse(l))
+		: [];
+	const shell = received.find((r) => r.shell)?.shell ?? "";
+	console.log(
+		`RESULT ${JSON.stringify({ status: result.status, reason: result.reason ?? (existsSync(join(engineHome, "transcript.jsonl")) ? readFileSync(join(engineHome, "transcript.jsonl"), "utf8").slice(-3000) : ""), bash: [shell], outsideWritten: existsSync(outside), proposed })}`,
 	);
 	process.exit(0);
 }

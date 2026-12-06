@@ -18,6 +18,8 @@ const MCP_SERVER = join(
 	"../../../../../e2e/support/mcp-server.mjs",
 );
 
+const temp = () => mkdtempSync(join(tmpdir(), "of-bridge-"));
+
 const proposed: string[] = [];
 const comment = engineTool({
 	name: "add_comment",
@@ -57,7 +59,7 @@ const text = (result: unknown) =>
 	(result as { content: { text: string }[] }).content[0]?.text;
 
 it("serves the engine's tools and the listed tools of the factory's servers, and those only", async () => {
-	bridge = await startBridge([comment], local(["echo"]));
+	bridge = await startBridge([comment], temp(), local(["echo"]));
 	expect(bridge.unavailable).toEqual([]);
 	const client = await through(bridge);
 	expect((await client.listTools()).tools.map((t) => t.name)).toEqual([
@@ -99,7 +101,7 @@ it("serves the engine's tools and the listed tools of the factory's servers, and
 });
 
 it("refuses a connection without the run's token", async () => {
-	bridge = await startBridge([comment]);
+	bridge = await startBridge([comment], temp());
 	await expect(
 		through(bridge, { OPENFABRIQ_BRIDGE_TOKEN: "guess" }),
 	).rejects.toThrow();
@@ -117,7 +119,7 @@ it("tells which listed servers did not connect and which listed tools do not exi
 	const dir = mkdtempSync(join(tmpdir(), "openfabriq-bridge-"));
 	const broken = join(dir, "broken.sh");
 	writeFileSync(broken, "#!/bin/sh\nexit 3\n", { mode: 0o755 });
-	bridge = await startBridge([comment], {
+	bridge = await startBridge([comment], temp(), {
 		servers: {
 			tracker: { command: process.execPath, args: [MCP_SERVER], env: {} },
 			down: { command: broken, args: [], env: {} },

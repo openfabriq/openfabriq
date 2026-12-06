@@ -1,15 +1,18 @@
+import { rm } from "node:fs/promises";
 import {
 	type ContentBlock,
 	type McpServer,
 	PROTOCOL_VERSION,
 } from "@agentclientprotocol/sdk";
+import { stopProcessesIn } from "../../workspace/processes.js";
 import {
 	BRIDGE_SERVER,
 	type Bridge,
 	startBridge,
 } from "../mcp-bridge/server.js";
 import type { AgentLauncher, AgentRun } from "../port.js";
-import { type AcpCommand, startAcp } from "./client.js";
+import { runTemp } from "../sandbox.js";
+import { type AcpCommand, type AcpProcess, startAcp } from "./client.js";
 import {
 	type AcpRunState,
 	acpResult,
@@ -21,6 +24,7 @@ import {
 	toolStep,
 } from "./events.js";
 import { permissionAnswer } from "./permissions.js";
+import { sandboxedAcp } from "./sandbox.js";
 
 // A run on an ACP agent: one session, the run's prompt, then the factory's checks at each stop,
 // within the run's time and budget.
@@ -36,42 +40,54 @@ const GRACE_MS = 5000;
 
 const text = (value: string): ContentBlock => ({ type: "text", text: value });
 
-/** A launcher for an ACP runtime: `command` starts its agent for a run. */
+/** How an ACP runtime starts its agent for a run: its command, and the hosts its model is served from. */
+export interface AcpStart extends AcpCommand {
+	modelHosts?: string[];
+}
+
+/**
+ * A launcher for an ACP runtime: `prepare` gives the command that starts its agent for a run, with
+ * its state in `temp`, the run's temp folder, gone at its end. The agent runs in its sandbox;
+ * `sandbox: false` is for the tests of the protocol alone.
+ */
 export function acpAgent(
-	command: (run: AgentRun) => AcpCommand,
-	graceMs = GRACE_MS,
+	prepare: (run: AgentRun, temp: string) => AcpStart,
+	{ graceMs = GRACE_MS, sandbox = true } = {},
 ): AgentLauncher {
 	return async (run) => {
 		const state: AcpRunState = { reachedModel: false, turns: 0 };
 		let sessionId: string | undefined;
-		const agent = startAcp(command(run), run.transcript, {
-			onUpdate: ({ update }) => {
-				if (fromModel(update)) state.reachedModel = true;
-				const step = toolStep(update);
-				if (step) run.onStep?.(step);
-				if (toolEnded(update)) run.stop?.afterTool();
-				const cost = sessionCost(update);
-				if (cost === undefined) return;
-				state.costUsd = cost;
-				// The cost arrives at the end of a turn: the turn that crosses the budget is the last.
-				if (cost > run.budgetUsd && !state.limit) {
-					state.limit = "budget";
-					stop();
-				}
-			},
-			onPermission: (request) => permissionAnswer(request, run.tools),
-		});
+		const temp = runTemp();
+		let agent: AcpProcess | undefined;
+		const start = async (command: AcpCommand) =>
+			startAcp(command, run.transcript, {
+				onUpdate: ({ update }) => {
+					if (fromModel(update)) state.reachedModel = true;
+					const step = toolStep(update);
+					if (step) run.onStep?.(step);
+					if (toolEnded(update)) run.stop?.afterTool();
+					const cost = sessionCost(update);
+					if (cost === undefined) return;
+					state.costUsd = cost;
+					// The cost arrives at the end of a turn: the turn that crosses the budget is the last.
+					if (cost > run.budgetUsd && !state.limit) {
+						state.limit = "budget";
+						stop();
+					}
+				},
+				onPermission: (request) => permissionAnswer(request, run.tools),
+			});
 		const timers: NodeJS.Timeout[] = [];
 		let bridge: Bridge | undefined;
 		/** Cancels the turn, then stops the process if the agent does not end it. */
 		const stop = () => {
 			if (sessionId)
-				void agent.connection.agent
+				void agent?.connection.agent
 					.notify("session/cancel", { sessionId })
 					.catch(() => {});
 			timers.push(
-				setTimeout(() => agent.kill("SIGTERM"), graceMs),
-				setTimeout(() => agent.kill("SIGKILL"), 2 * graceMs),
+				setTimeout(() => agent?.kill("SIGTERM"), graceMs),
+				setTimeout(() => agent?.kill("SIGKILL"), 2 * graceMs),
 			);
 		};
 		timers.push(
@@ -81,6 +97,15 @@ export function acpAgent(
 			}, run.timeoutMs),
 		);
 		try {
+			// The engine's tools and the factory's, through the bridge: the agent's only MCP server.
+			if (run.outputs.tools.length || run.mcp) {
+				bridge = await startBridge(run.outputs.tools, temp, run.mcp);
+				state.mcpUnavailable = bridge.unavailable;
+			}
+			const { modelHosts = [], ...command } = prepare(run, temp);
+			agent = await start(
+				sandbox ? await sandboxedAcp(command, run, temp, modelHosts) : command,
+			);
 			const api = agent.connection.agent;
 			const init = await api.request("initialize", {
 				protocolVersion: PROTOCOL_VERSION,
@@ -93,11 +118,6 @@ export function acpAgent(
 			});
 			const systemPrompt =
 				!!init.agentCapabilities?.sessionCapabilities?.systemPrompt;
-			// The engine's tools and the factory's, through the bridge: the agent's only MCP server.
-			if (run.outputs.tools.length || run.mcp) {
-				bridge = await startBridge(run.outputs.tools, run.mcp);
-				state.mcpUnavailable = bridge.unavailable;
-			}
 			const mcpServers: McpServer[] = bridge
 				? [
 						{
@@ -159,9 +179,15 @@ export function acpAgent(
 			if (!state.limit) state.error = error;
 		} finally {
 			for (const t of timers) clearTimeout(t);
-			agent.kill("SIGKILL");
-			await agent.exited;
+			agent?.kill("SIGKILL");
+			await agent?.exited;
 			await bridge?.close();
+			// What the agent started and detached from its process, working in the temp folder: it
+			// would outlive the run. The workspace stops those in the worktree when it is released.
+			// shortcut: one that changed its working folder elsewhere survives, in its sandbox; the
+			// environment would mark it, but macOS shows no other process's environment (measured).
+			await stopProcessesIn(temp);
+			await rm(temp, { recursive: true, force: true });
 		}
 		return acpResult(run, state);
 	};
