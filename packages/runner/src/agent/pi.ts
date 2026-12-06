@@ -72,6 +72,30 @@ const shownName = (name: string) =>
 		? "Bash"
 		: (FILE_TOOLS[name]?.shown ?? `${OUTPUT_TOOL_PREFIX}${name}`);
 
+/**
+ * A tool call's arguments as the studio reads them: Pi's file tools by Claude Code's names, so it shows
+ * the file, the change and its line counts. Pi's edit takes its pairs in `edits`, or one beside the path.
+ */
+export function shownInput(name: string, args: unknown): unknown {
+	if (!FILE_TOOLS[name] || !args || typeof args !== "object") return args;
+	const { path, edits, oldText, newText, ...rest } = args as Record<
+		string,
+		unknown
+	>;
+	const shown: Record<string, unknown> = { file_path: path, ...rest };
+	if (name !== "edit") return shown;
+	const pairs = (
+		Array.isArray(edits) ? edits : [{ oldText, newText }]
+	) as Record<string, unknown>[];
+	const claude = pairs.map((e) => ({
+		old_string: e.oldText,
+		new_string: e.newText,
+	}));
+	return claude.length === 1
+		? { ...shown, ...claude[0] }
+		: { ...shown, edits: claude };
+}
+
 /** Why an agent cannot run on Pi, before anything starts: what it would otherwise lose without a word. */
 function piRefusal(run: AgentRun): string | undefined {
 	const lacks = [
@@ -202,7 +226,12 @@ export function piLauncher(deps: { models: () => Models }): AgentLauncher {
 						beforeTool: (call) => {
 							const checked = guard(call.name, call.arguments);
 							if (checked && "block" in checked) return checked;
-							run.onStep?.(describeTool(shownName(call.name), call.arguments));
+							run.onStep?.(
+								describeTool(
+									shownName(call.name),
+									shownInput(call.name, call.arguments),
+								),
+							);
 							return checked;
 						},
 						afterTool: async (call, ran) => {
@@ -357,7 +386,7 @@ function assistantLine(message: AssistantMessage, model: string) {
 							type: "tool_use",
 							id: block.id,
 							name: shownName(block.name),
-							input: block.arguments,
+							input: shownInput(block.name, block.arguments),
 						}
 					: block,
 			),

@@ -21,7 +21,12 @@ import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { canonicalPath } from "../../src/agent/guard.js";
-import { insideWorktree, piLauncher, piPath } from "../../src/agent/pi.js";
+import {
+	insideWorktree,
+	piLauncher,
+	piPath,
+	shownInput,
+} from "../../src/agent/pi.js";
 import {
 	type AgentRun,
 	engineTool,
@@ -204,6 +209,45 @@ describe("the file tools' guard", () => {
 	});
 });
 
+describe("a tool call as the studio reads it", () => {
+	it("gives Pi's file tools Claude Code's arguments, so the studio shows the file and the change", () => {
+		expect(shownInput("read", { path: "a.ts", offset: 3 })).toEqual({
+			file_path: "a.ts",
+			offset: 3,
+		});
+		expect(shownInput("write", { path: "a.ts", content: "x" })).toEqual({
+			file_path: "a.ts",
+			content: "x",
+		});
+		expect(
+			shownInput("edit", {
+				path: "a.ts",
+				edits: [{ oldText: "a", newText: "b" }],
+			}),
+		).toEqual({ file_path: "a.ts", old_string: "a", new_string: "b" });
+		expect(
+			shownInput("edit", {
+				path: "a.ts",
+				edits: [
+					{ oldText: "a", newText: "b" },
+					{ oldText: "c", newText: "d" },
+				],
+			}),
+		).toEqual({
+			file_path: "a.ts",
+			edits: [
+				{ old_string: "a", new_string: "b" },
+				{ old_string: "c", new_string: "d" },
+			],
+		});
+		// The older form Pi still takes: one pair beside the path.
+		expect(
+			shownInput("edit", { path: "a.ts", oldText: "a", newText: "b" }),
+		).toEqual({ file_path: "a.ts", old_string: "a", new_string: "b" });
+		expect(shownInput("bash", { command: "ls" })).toEqual({ command: "ls" });
+	});
+});
+
 describe("a run on Pi", () => {
 	it("writes in the worktree, proposes through the engine's tools, and goes back to work when the checks refuse", async () => {
 		const cwd = worktree();
@@ -246,6 +290,10 @@ describe("a run on Pi", () => {
 				: [],
 		);
 		expect(calls).toEqual(["Write", "mcp__openfabriq__add_comment", "Write"]);
+		expect(transcript[1].message.content[0].input).toEqual({
+			file_path: "hello.txt",
+			content: "hi",
+		});
 		expect(transcript.at(-1)).toMatchObject({
 			type: "result",
 			subtype: "success",
