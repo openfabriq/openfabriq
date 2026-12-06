@@ -3,6 +3,7 @@ import type {
 	Concurrency,
 	EventName,
 	From,
+	Runtime,
 	Signature,
 	Tool,
 } from "../vocabulary.js";
@@ -29,6 +30,8 @@ export interface Agent {
 	/** The folder of openfabriq/ it is in, like qa; absent at the root. */
 	area?: string;
 	description: string;
+	/** What runs it; the factory's when absent. */
+	runtime?: Runtime;
 	model?: string;
 	tools: Tool[];
 	instructions: string;
@@ -117,6 +120,9 @@ export interface Factory {
 	description?: string;
 	repository: string;
 	maintainers: string[];
+	/** What runs its agents; Claude Code when absent. */
+	runtime?: Runtime;
+	/** The default model of its agents, on its runtime. */
 	model: string;
 	limits: Limits;
 	/** Commands run in the worktree before the agent. */

@@ -1,6 +1,7 @@
 import { SIGNATURES } from "../vocabulary.js";
 import { isOneOf, suggested, unknownWord } from "../words.js";
 import { changesLoading, isEngineVariable } from "./env.js";
+import { runtimeProblems } from "./runtime.js";
 import type { FactoryShape, Parsed } from "./schema.js";
 
 /** A webhook, MCP server, agent or automation name: it goes in URLs, branch names and labels. */
@@ -8,7 +9,7 @@ export const NAME = /^[a-z][a-z0-9-]*$/;
 
 /** What factory.yaml asks that the rest of the factory, or the engine, refuses. */
 export function factoryProblems(fields: Parsed<typeof FactoryShape>): string[] {
-	const problems: string[] = [];
+	const problems: string[] = [...runtimeProblems(fields, fields)];
 	// GitHub sends logins without @: a maintainer written with one would never start anything.
 	for (const login of fields.maintainers ?? [])
 		if (login.startsWith("@"))

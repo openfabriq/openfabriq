@@ -1,0 +1,99 @@
+import { RUNTIMES, type Runtime } from "../vocabulary.js";
+import { isOneOf, unknownWord } from "../words.js";
+
+// What runs each agent, and with which model: the factory's runtime and model, an agent's own, and
+// a reviewer's, which follows the agent it reviews.
+
+/** A runtime and a model, as factory.yaml or an agent.md writes them. */
+interface Settings {
+	runtime?: string | undefined;
+	model?: string | undefined;
+}
+
+/** The model of a runtime when nothing names one: OpenCode has none, a provider must be chosen. */
+const DEFAULT_MODEL: Partial<Record<Runtime, string>> = {
+	"claude-code": "sonnet",
+};
+
+/** A model of each runtime without a default, for the messages. */
+const EXAMPLE_MODEL = "mistral/mistral-medium-latest";
+
+/** What runs the factory's agents. */
+export const factoryRuntime = (factory: Settings): Runtime =>
+	known(factory.runtime) ?? "claude-code";
+
+const known = (runtime: string | undefined): Runtime | undefined =>
+	runtime !== undefined && isOneOf(RUNTIMES, runtime) ? runtime : undefined;
+
+/** What runs an agent: its own runtime, else the one of the agent it reviews, else the factory's. */
+export const agentRuntime = (
+	agent: Settings,
+	factory: Settings,
+	reviewed?: Settings,
+): Runtime =>
+	known(agent.runtime) ??
+	(reviewed ? agentRuntime(reviewed, factory) : factoryRuntime(factory));
+
+/**
+ * The agent's model: its own, else the factory's when it runs on the factory's runtime, else the
+ * default of its runtime. Undefined only where validate refuses the factory.
+ */
+export function agentModel(
+	agent: Settings,
+	factory: Settings,
+	reviewed?: Settings,
+): string | undefined {
+	const runtime = agentRuntime(agent, factory, reviewed);
+	if (agent.model) return agent.model;
+	if (runtime === factoryRuntime(factory) && factory.model)
+		return factory.model;
+	return DEFAULT_MODEL[runtime];
+}
+
+/** The factory's model, written or the default of its runtime. */
+export const factoryModel = (factory: Settings): string | undefined =>
+	factory.model ?? DEFAULT_MODEL[factoryRuntime(factory)];
+
+/** Why a model cannot run on a runtime: none and no default, or not a name of that runtime. */
+export function modelProblem(
+	runtime: Runtime,
+	model: string | undefined,
+): string | undefined {
+	if (model === undefined)
+		return `runtime ${runtime} has no default model: name one, like model: ${EXAMPLE_MODEL}`;
+	// Claude Code's models are checked by Claude Code, as before runtimes existed.
+	if (runtime === "opencode" && !/^[^/\s]+\/\S+$/.test(model))
+		return `model "${model}" is not a model of opencode, which names a provider and its model, like ${EXAMPLE_MODEL}`;
+	return undefined;
+}
+
+/** An unknown runtime in factory.yaml or an agent.md, then its model's problem. */
+export function runtimeProblems(
+	settings: Settings,
+	factory: Settings,
+): string[] {
+	if (settings.runtime !== undefined && !known(settings.runtime))
+		return [unknownWord("runtime", settings.runtime, RUNTIMES)];
+	const problem = modelProblem(
+		agentRuntime(settings, factory),
+		agentModel(settings, factory),
+	);
+	return problem ? [problem] : [];
+}
+
+/** A reviewer without its own runtime runs on the reviewed agent's: its model must fit there. */
+export function reviewerProblem(
+	reviewer: Settings & { name: string },
+	reviewed: Settings,
+	factory: Settings,
+): string | undefined {
+	if (reviewer.runtime) return undefined;
+	const runtime = agentRuntime(reviewer, factory, reviewed);
+	if (runtime === agentRuntime(reviewer, factory)) return undefined;
+	const model = agentModel(reviewer, factory, reviewed);
+	const lead = `reviewed_by: agent "${reviewer.name}" runs on ${runtime}, like the agent it reviews, and`;
+	if (model === undefined)
+		return `${lead} ${runtime} has no default model: give the reviewer one, like model: ${EXAMPLE_MODEL}`;
+	const problem = modelProblem(runtime, model);
+	return problem ? `${lead} ${problem}` : undefined;
+}

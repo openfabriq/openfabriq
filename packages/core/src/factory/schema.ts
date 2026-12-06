@@ -55,7 +55,8 @@ export const FactoryShape = {
 			`must look like "owner/name", got ${JSON.stringify(issue.input)}`,
 	}),
 	maintainers: z.array(z.string().min(1)).min(1),
-	model: z.string().min(1).default("sonnet"),
+	runtime: z.string().optional(),
+	model: z.string().min(1).optional(),
 	limits: z
 		.strictObject(
 			{
@@ -267,6 +268,7 @@ export const FactoryShape = {
 
 export const AgentShape = {
 	description: z.string().min(1),
+	runtime: z.string().optional(),
 	model: z.string().min(1).optional(),
 	tools: z.array(z.string()).default(["read"]),
 	mcp: z

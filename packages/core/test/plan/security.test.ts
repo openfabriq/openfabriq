@@ -22,6 +22,23 @@ const agent = (name: string, header: string) => ({
 	[`agents/${name}/agent.md`]: `---\n${header}\n---\nWork.\n`,
 });
 
+/** The sdlc fixture on OpenCode: its agents' Claude models (opus) give way to the factory's. */
+const onOpencode = (model: string) =>
+	load({
+		...Object.fromEntries(
+			Object.entries(BASE).map(([path, text]) => [
+				path,
+				path.startsWith("agents/")
+					? (text as string).replace(/^model: opus\n/m, "")
+					: text,
+			]),
+		),
+		"factory.yaml": YAML.replace(
+			"model: sonnet",
+			`runtime: opencode\nmodel: ${model}`,
+		),
+	});
+
 type Lines = { security?: string[]; settings?: string[] };
 
 /**
@@ -41,6 +58,78 @@ const cases: [
 		sdlcYaml((y) => y.replace("acme/task-app", "acme/app")),
 		{ security: ["~ repository: acme/task-app → acme/app"] },
 		{ security: ["~ repository: acme/app → acme/task-app"] },
+	],
+	[
+		"runtime",
+		sdlc(),
+		onOpencode("mistral/mistral-medium-latest"),
+		{
+			security: [
+				"~ agents now run on opencode, model mistral/mistral-medium-latest (was claude-code, model sonnet): their prompts and the code they read go to mistral",
+			],
+			settings: ["~ model: sonnet → mistral/mistral-medium-latest"],
+		},
+		{
+			security: [
+				"~ agents now run on claude-code, model sonnet (was opencode, model mistral/mistral-medium-latest): their prompts and the code they read go to Anthropic",
+			],
+			settings: ["~ model: mistral/mistral-medium-latest → sonnet"],
+		},
+	],
+	[
+		"same provider",
+		onOpencode("mistral/mistral-medium-latest"),
+		onOpencode("mistral/mistral-large-latest"),
+		{
+			settings: [
+				"~ model: mistral/mistral-medium-latest → mistral/mistral-large-latest",
+			],
+		},
+		{
+			settings: [
+				"~ model: mistral/mistral-large-latest → mistral/mistral-medium-latest",
+			],
+		},
+	],
+	[
+		"provider changed",
+		onOpencode("mistral/mistral-medium-latest"),
+		onOpencode("ollama/qwen3"),
+		{
+			security: [
+				"~ agents now run on opencode, model ollama/qwen3 (was opencode, model mistral/mistral-medium-latest): their prompts and the code they read go to ollama",
+			],
+			settings: ["~ model: mistral/mistral-medium-latest → ollama/qwen3"],
+		},
+		{
+			security: [
+				"~ agents now run on opencode, model mistral/mistral-medium-latest (was opencode, model ollama/qwen3): their prompts and the code they read go to mistral",
+			],
+			settings: ["~ model: ollama/qwen3 → mistral/mistral-medium-latest"],
+		},
+	],
+	[
+		"agent runtime",
+		sdlc(),
+		load({
+			...BASE,
+			"agents/triage/agent.md": (
+				BASE["agents/triage/agent.md"] as string
+			).replace(
+				"tools: [read]",
+				"tools: [read]\nruntime: opencode\nmodel: mistral/mistral-small-latest",
+			),
+		}),
+		{
+			security: [
+				"~ agent triage now runs on opencode, model mistral/mistral-small-latest (was claude-code, model sonnet): its prompts and the code it reads go to mistral",
+			],
+		},
+		{
+			security: [
+				"~ agent triage now runs on claude-code, model sonnet (was opencode, model mistral/mistral-small-latest): its prompts and the code it reads go to Anthropic",
+			],
+		},
 	],
 	[
 		"limit",

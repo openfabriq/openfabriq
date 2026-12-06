@@ -21,6 +21,7 @@ import {
 } from "./files.js";
 import { importedSkillsProblems } from "./imported.js";
 import { readLearning } from "./learning.js";
+import { agentRuntime, reviewerProblem, runtimeProblems } from "./runtime.js";
 import {
 	AgentShape,
 	AutomationShape,
@@ -131,6 +132,14 @@ export function loadFactory(files: FactoryFiles): {
 	);
 	for (const [name, automation] of Object.entries(automations)) {
 		const reviewer = agents[automation.reviewedBy ?? ""];
+		const author = agents[automation.agent];
+		const unfit =
+			reviewer && author && reviewerProblem(reviewer, author, fields);
+		if (unfit)
+			errors.push({
+				file: layout.automationFiles.get(name) ?? name,
+				message: unfit,
+			});
 		if (reviewer?.tools.includes("edit"))
 			errors.push({
 				file: layout.automationFiles.get(name) ?? name,
@@ -227,6 +236,10 @@ function readAgent(
 	const { tools, problems: toolProblems } = parseTools(fields.tools);
 	problems.push(
 		...toolProblems,
+		// An agent that writes neither follows the factory, whose own problems are said once.
+		...(fields.runtime !== undefined || fields.model !== undefined
+			? runtimeProblems(fields, factory)
+			: []),
 		...agentProblems(
 			{ tools, mcp: fields.mcp, network: fields.network, body },
 			factory,
@@ -238,6 +251,7 @@ function readAgent(
 		agent: {
 			name,
 			description: fields.description,
+			...(fields.runtime ? { runtime: agentRuntime(fields, factory) } : {}),
 			...(fields.model ? { model: fields.model } : {}),
 			tools,
 			instructions: body,

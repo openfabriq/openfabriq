@@ -26,6 +26,7 @@ import {
 	networkGains,
 	powerGains,
 } from "./topics/powers.js";
+import { runtimeChanges } from "./topics/runtime.js";
 import {
 	diffFields,
 	identity,
@@ -52,6 +53,7 @@ const TOPICS: ((
 	after: Factory,
 	files: { before: FactoryFiles; after: FactoryFiles },
 ) => PlanTopic)[] = [
+	runtimeChanges,
 	identity,
 	repositoryAndLimitChanges,
 	harnessChanges,

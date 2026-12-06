@@ -37,6 +37,10 @@ export const RELAY_EVENTS: readonly EventName[] = EVENTS.filter(
 	(e) => eventSource(e) !== "github",
 );
 
+/** What runs an agent: Claude Code, or OpenCode with another provider's model. */
+export const RUNTIMES = ["claude-code", "opencode"] as const;
+export type Runtime = (typeof RUNTIMES)[number];
+
 /** How the relay knows a webhook's sender. Each word is a check written in the relay. */
 export const SIGNATURES = [
 	"github",

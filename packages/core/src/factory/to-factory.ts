@@ -1,5 +1,6 @@
 import type { Signature } from "../vocabulary.js";
 import type { Layout } from "./files.js";
+import { factoryModel, factoryRuntime } from "./runtime.js";
 import type { FactoryShape, Parsed } from "./schema.js";
 import type { Agent, Automation, Factory, Learning, Wiki } from "./types.js";
 
@@ -14,7 +15,8 @@ export function toFactory(
 		automations: Record<string, Automation>;
 	},
 ): Factory | undefined {
-	const { name, repository, maintainers, model, limits } = fields;
+	const { name, repository, maintainers, limits } = fields;
+	const model = factoryModel(fields);
 	if (!name || !repository || !maintainers || !model || !limits)
 		return undefined;
 	// The engine keeps them flat; factory.yaml groups them.
@@ -24,6 +26,7 @@ export function toFactory(
 		...(fields.description ? { description: fields.description } : {}),
 		repository,
 		maintainers,
+		...(fields.runtime ? { runtime: factoryRuntime(fields) } : {}),
 		model,
 		limits,
 		...(fields.setup ? { setup: fields.setup } : {}),
