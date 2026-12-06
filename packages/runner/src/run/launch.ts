@@ -3,7 +3,9 @@ import { join } from "node:path";
 import {
 	type Agent,
 	type Automation,
+	agentModel,
 	agentNetwork,
+	agentRuntime,
 	type Factory,
 	type Network,
 	setupNetwork,
@@ -231,7 +233,7 @@ export async function launchAgent(step: AgentLaunch): Promise<{
 					now,
 				}).tools;
 				const tools = [verdictTool(round.record), ...commandTools];
-				const plugin = deps.workspace.plugin(
+				const skills = deps.workspace.plugin(
 					join(projectDir(repo), "factory"),
 					reviewer,
 					join(paths.runDir, "review-plugin"),
@@ -244,10 +246,11 @@ export async function launchAgent(step: AgentLaunch): Promise<{
 					),
 				);
 				return deps.launch({
+					runtime: agentRuntime(reviewer, factory, agent),
 					prompt: round.prompt,
 					instructions: withWikiPointer(reviewer, factory, paths.worktree),
 					cwd: paths.worktree,
-					model: reviewer.model ?? factory.model,
+					model: agentModel(reviewer, factory, agent) ?? factory.model,
 					tools: reviewer.tools,
 					network: reach,
 					onRefused: (sites) => recordRefusals(paths.runDir, "web", sites),
@@ -256,7 +259,7 @@ export async function launchAgent(step: AgentLaunch): Promise<{
 						propose: () => {},
 						review: round.record,
 					},
-					...(plugin ? { plugin } : {}),
+					...(skills ? { skills } : {}),
 					...(mcp ? { mcp } : {}),
 					budgetUsd: round.budgetUsd,
 					timeoutMs: round.timeoutMs,
@@ -302,7 +305,7 @@ export async function launchAgent(step: AgentLaunch): Promise<{
 		...checks.tools,
 		...(step.tools ?? []),
 	]);
-	const plugin = deps.workspace.plugin(
+	const skills = deps.workspace.plugin(
 		join(projectDir(repo), "factory"),
 		agent,
 		join(paths.runDir, "plugin"),
@@ -329,15 +332,16 @@ export async function launchAgent(step: AgentLaunch): Promise<{
 		deps.workspace.mcpServer(paths.clone, command, agentNetwork(factory, {})),
 	);
 	const result = await deps.launch({
+		runtime: agentRuntime(agent, factory),
 		prompt,
 		instructions: withWikiPointer(agent, factory, paths.worktree),
 		cwd: paths.worktree,
-		model: agent.model ?? factory.model,
+		model: agentModel(agent, factory) ?? factory.model,
 		tools: agent.tools,
 		network,
 		onRefused: (sites) => recordRefusals(paths.runDir, "web", sites),
 		outputs,
-		...(plugin ? { plugin } : {}),
+		...(skills ? { skills } : {}),
 		...(mcp ? { mcp } : {}),
 		stop: checks.stop,
 		budgetUsd: factory.limits.usd_per_run,

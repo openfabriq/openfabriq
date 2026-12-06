@@ -29,6 +29,7 @@ import type {
 	AgentLauncher,
 	AgentResult,
 	AgentRun,
+	AgentRuntime,
 	EngineTool,
 	Stop,
 } from "./port.js";
@@ -140,7 +141,7 @@ export const claudeAgent: AgentLauncher = async (run) => {
 		// every Claude Code session of the user (VULN-013).
 		temp = runTemp();
 		mkdirSync(settingsFolder(temp));
-		const plugin = run.plugin ? [realPath(run.plugin)] : [];
+		const plugin = run.skills ? [realPath(run.skills)] : [];
 		try {
 			const options = queryOptions(run, {
 				executable: claudeExecutable(),
@@ -196,6 +197,12 @@ interface Caught {
 	aborted: boolean;
 }
 
+/** Claude Code, by the Agent SDK, with the user's subscription or key. */
+export const claudeCode: AgentRuntime = {
+	id: "claude-code",
+	launch: claudeAgent,
+};
+
 /**
  * What Claude Code is started with for a run. `plugin` is the factory's plugin folder, as a real
  * path; `guard` keeps the file tools inside the worktree; `sandbox` is for an agent with shell.
@@ -235,7 +242,7 @@ export function queryOptions(
 	if (builtIn.includes("Read"))
 		for (const folder of new Set([
 			...plugin,
-			...(run.plugin ? [resolve(run.plugin)] : []),
+			...(run.skills ? [resolve(run.skills)] : []),
 		]))
 			preApproved.push(`Read(/${folder}/**)`);
 	const outputs = claudeTools(run.outputs.tools);
@@ -288,16 +295,16 @@ export function queryOptions(
 				},
 				model: run.model,
 				// Without Skill, the factory's skills are loaded but the agent cannot open them.
-				tools: run.plugin ? [...builtIn, "Skill"] : builtIn,
+				tools: run.skills ? [...builtIn, "Skill"] : builtIn,
 				allowedTools: [
 					...preApproved,
 					...outputs.names,
 					// Only the tools the agent lists: under dontAsk, its servers' other tools are refused.
 					...(run.mcp ? claudeMcpTools(run.mcp) : []),
 				],
-				...(run.plugin ? { skills: "all" as const } : {}),
+				...(run.skills ? { skills: "all" as const } : {}),
 				mcpServers: { ...run.mcp?.servers, openfabriq: outputs.server },
-				plugins: run.plugin ? [{ type: "local", path: run.plugin }] : [],
+				plugins: run.skills ? [{ type: "local", path: run.skills }] : [],
 			},
 			limits: { maxBudgetUsd: run.budgetUsd, persistSession: false },
 			control: { abortController: given.abort },

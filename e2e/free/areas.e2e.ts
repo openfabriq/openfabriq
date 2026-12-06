@@ -139,8 +139,8 @@ it("the engine runs it with its area's skills, and its issue links to the file i
 	};
 	let skills: string[] = [];
 	const launch: AgentLauncher = async (agentRun) => {
-		skills = agentRun.plugin
-			? readdirSync(join(agentRun.plugin, "skills")).sort()
+		skills = agentRun.skills
+			? readdirSync(join(agentRun.skills, "skills")).sort()
 			: [];
 		agentRun.outputs.propose({
 			action: "create_issue",

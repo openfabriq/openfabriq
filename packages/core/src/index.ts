@@ -56,6 +56,11 @@ export {
 	setupNetwork,
 	unlistedSites,
 } from "./factory/network.js";
+export {
+	agentModel,
+	agentRuntime,
+	factoryRuntime,
+} from "./factory/runtime.js";
 export { isScript, scriptOf } from "./factory/scripts.js";
 export type {
 	Agent,
@@ -121,6 +126,8 @@ export {
 	mentionsWord,
 	misfit,
 	RELAY_EVENTS,
+	RUNTIMES,
+	type Runtime,
 	SOURCE_NAMES,
 	type SourceKind,
 	type SubjectKind,
