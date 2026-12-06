@@ -5,6 +5,7 @@ All notable changes to openfabriq are listed here. The format follows [Keep a Ch
 ### Added
 
 - Learning: set `learning: true` in `factory.yaml` and the factory studies its failed work each week (Monday 08:00, or your own `schedule`). It proposes a rule by pull request, as a sentence in a skill, an `agent.md` or an `automation.md`. Once you merge it, the engine applies that rule on its own. `openfabriq run learning` runs a batch now, and the studio has a Learning page, a page per lesson and a "Run learning now" button.
+- The studio's factory settings page has an "Answer mentions" row. It says which agents answer a maintainer's `@openfabriq` on pull requests and issues, or that the answer is off, or that nobody answers.
 
 ### Changed
 
