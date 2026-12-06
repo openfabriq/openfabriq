@@ -341,7 +341,9 @@ it("runs a turn read-only, then resumes it and notes each turn's own cost", asyn
 			),
 		),
 	);
+	// First, what answers: the runtime and the model, for the app to show.
 	expect(first).toEqual([
+		{ type: "runtime", runtime: "claude-code", model: "sonnet" },
 		{ type: "session", sessionId: SESSION },
 		{ type: "text", delta: "Budget." },
 		{ type: "done", costUsd: 0.25, durationMs: 1200 },
@@ -446,6 +448,7 @@ it("neutralizes the clone's .claude/settings.json env, and refuses a turn when i
 	);
 	expect(seen).toHaveLength(1);
 	expect(refused).toEqual([
+		{ type: "runtime", runtime: "claude-code", model: "sonnet" },
 		{
 			type: "error",
 			message:
@@ -577,9 +580,12 @@ it("stops a turn the app aborts without an error, and stops listening once a tur
 		onClaude(stoppable),
 	)) {
 		events.push(e);
-		app.abort();
+		if (e.type === "session") app.abort();
 	}
-	expect(events).toEqual([{ type: "session", sessionId: SESSION }]);
+	expect(events).toEqual([
+		{ type: "runtime", runtime: "claude-code", model: "sonnet" },
+		{ type: "session", sessionId: SESSION },
+	]);
 	expect(seen[0]?.abortController?.signal.aborted).toBe(true);
 	expect(readChats(REPO)).toEqual([]);
 
@@ -601,7 +607,10 @@ it("notes a turn under the session it continues, none when it never learns one, 
 			fakeQuery([result("success", 0.2)], []),
 		),
 	);
-	expect(unknown).toEqual([{ type: "done", costUsd: 0.2, durationMs: 1200 }]);
+	expect(unknown).toEqual([
+		{ type: "runtime", runtime: "claude-code", model: "sonnet" },
+		{ type: "done", costUsd: 0.2, durationMs: 1200 },
+	]);
 	expect(readChats(REPO)).toEqual([]);
 
 	for await (const e of chatTurn(

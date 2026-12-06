@@ -133,3 +133,23 @@ it("turns a stored conversation back into messages, and marks an answer cut shor
 	]);
 	expect(messages[1]?.turn?.costUsd).toBe(0.01);
 });
+
+it("keeps what answered, and a cost the runtime did not measure as such", () => {
+	const turn = splitEvents(
+		sse(
+			{
+				type: "runtime",
+				runtime: "opencode",
+				model: "mistral/mistral-large-latest",
+			},
+			{ type: "text", delta: "Done." },
+			{ type: "done", costUsd: 0, durationMs: 900, unmeasured: true },
+		),
+	).events.reduce(applyEvent, { parts: [], done: false } as ChatTurn);
+	expect(turn).toMatchObject({
+		runtime: "opencode",
+		model: "mistral/mistral-large-latest",
+		costUsd: 0,
+		unmeasured: true,
+	});
+});

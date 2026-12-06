@@ -177,13 +177,19 @@ function AssistantParts() {
 	);
 }
 
-/** Cost and time of a chat answer, and a copy button, quiet, once it is done. */
+/** What answered, cost and time of a chat answer, and a copy button, quiet, once it is done. */
 function AnswerFooter() {
 	const custom = useAuiState(
 		(s) =>
-			s.message.metadata.custom as { costUsd?: number; durationMs?: number },
+			s.message.metadata.custom as {
+				runtime?: string;
+				model?: string;
+				costUsd?: number;
+				durationMs?: number;
+			},
 	);
 	const facts = [
+		[custom.runtime, custom.model].filter(Boolean).join(" · ") || undefined,
 		custom.costUsd !== undefined ? money(custom.costUsd) : undefined,
 		custom.durationMs !== undefined ? duration(custom.durationMs) : undefined,
 	].filter(Boolean);

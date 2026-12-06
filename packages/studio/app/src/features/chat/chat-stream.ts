@@ -45,7 +45,12 @@ type ChatPart =
 export interface ChatTurn {
 	parts: ChatPart[];
 	sessionId?: string;
+	/** What answered: the runtime and its model. */
+	runtime?: string;
+	model?: string;
 	costUsd?: number;
+	/** The runtime did not say the turn's cost: costUsd is no measure. */
+	unmeasured?: boolean;
 	durationMs?: number;
 	error?: string;
 	done: boolean;
@@ -58,6 +63,8 @@ export function applyEvent(turn: ChatTurn, event: ChatEvent): ChatTurn {
 	const parts = [...turn.parts];
 	const last = parts.at(-1);
 	switch (event.type) {
+		case "runtime":
+			return { ...turn, runtime: event.runtime, model: event.model };
 		case "session":
 			return { ...turn, sessionId: event.sessionId };
 		case "text":
@@ -107,6 +114,7 @@ export function applyEvent(turn: ChatTurn, event: ChatEvent): ChatTurn {
 				...(event.durationMs !== undefined
 					? { durationMs: event.durationMs }
 					: {}),
+				...(event.unmeasured ? { unmeasured: true } : {}),
 			};
 	}
 	return turn;

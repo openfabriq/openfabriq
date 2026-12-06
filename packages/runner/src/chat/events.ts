@@ -1,5 +1,9 @@
+import type { Runtime } from "@openfabriq/core";
+
 /** What a chat turn streams to the app. */
 export type ChatEvent =
+	/** First: what answers this turn. */
+	| { type: "runtime"; runtime: Runtime; model: string }
 	| { type: "session"; sessionId: string }
 	| { type: "text"; delta: string }
 	| { type: "reasoning"; delta: string }

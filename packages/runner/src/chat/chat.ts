@@ -95,6 +95,8 @@ export async function* chatTurn(
 		};
 		return;
 	}
+	const model = input.model ?? factory.model;
+	yield { type: "runtime", runtime: wanted, model };
 	const dir = projectDir(input.repository);
 	const abort = new AbortController();
 	const stop = () => abort.abort();
@@ -107,7 +109,7 @@ export async function* chatTurn(
 			dir,
 			message: input.message,
 			...(input.sessionId ? { sessionId: input.sessionId } : {}),
-			model: input.model ?? factory.model,
+			model,
 			instructions: instructions(input.repository, dir),
 			tools: chatTools(input.repository, factory, extra),
 			costBefore: sessionCost(input.repository, input.sessionId),

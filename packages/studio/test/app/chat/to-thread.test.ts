@@ -55,6 +55,30 @@ it("carries an answer's cost and time, only when known", () => {
 	).toEqual({ custom: { costUsd: 0.04, durationMs: 5200 } });
 });
 
+it("carries what answered, and no cost when the runtime did not measure it", () => {
+	expect(
+		toThreadMessage(
+			answer({
+				turn: {
+					parts: [],
+					done: true,
+					runtime: "opencode",
+					model: "deepseek/deepseek-chat",
+					costUsd: 0,
+					unmeasured: true,
+					durationMs: 900,
+				},
+			}),
+		).metadata,
+	).toEqual({
+		custom: {
+			runtime: "opencode",
+			model: "deepseek/deepseek-chat",
+			durationMs: 900,
+		},
+	});
+});
+
 it("shows an answer not started yet as empty", () => {
 	const { turn: _turn, ...waiting } = answer();
 	expect(toThreadMessage(waiting).content).toEqual([]);
