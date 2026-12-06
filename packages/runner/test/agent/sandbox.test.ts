@@ -1,9 +1,9 @@
 import { expect, it } from "vitest";
 import {
 	agentSandbox,
-	loopbackModelHost,
 	chatSandbox,
 	hiddenFromChat,
+	loopbackModelHost,
 	otherRuns,
 } from "../../src/agent/sandbox.js";
 

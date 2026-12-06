@@ -127,9 +127,11 @@ it("starts a conversation in the clone: its session, the text, the chat's tools 
 	expect(received.find((r) => r.mcpTools)?.mcpTools).toEqual(["list_runs"]);
 	// Without a system prompt, the instructions come with the first message.
 	expect(
-		(method(received, "session/prompt")?.prompt as { text: string }[]).map(
-			(b) => b.text,
-		),
+		(
+			method(received, "session/prompt")?.prompt as
+				| { text: string }[]
+				| undefined
+		)?.map((b) => b.text),
 	).toEqual(["You are the chat.", "Why did run 12 fail?"]);
 });
 
@@ -143,9 +145,11 @@ it("resumes a conversation: no new session, the message alone, the cost since th
 	expect(events.map((e) => e.type)).toEqual(["text", "done"]);
 	expect((events.at(-1) as { costUsd: number }).costUsd).toBeCloseTo(0.1);
 	expect(
-		(method(received, "session/prompt")?.prompt as { text: string }[]).map(
-			(b) => b.text,
-		),
+		(
+			method(received, "session/prompt")?.prompt as
+				| { text: string }[]
+				| undefined
+		)?.map((b) => b.text),
 	).toEqual(["Why did run 12 fail?"]);
 });
 

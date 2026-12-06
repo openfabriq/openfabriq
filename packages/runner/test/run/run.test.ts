@@ -19,11 +19,11 @@ import {
 } from "@openfabriq/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { claudeTools, queryOptions } from "../../src/agent/claude.js";
 import { acpAgent } from "../../src/agent/acp/run.js";
+import { claudeTools, queryOptions } from "../../src/agent/claude.js";
 import type { AgentLauncher, AgentRun } from "../../src/agent/port.js";
-import { launcher } from "../../src/agent/registry.js";
 import type { Proposal, Verdict } from "../../src/agent/proposals.js";
+import { launcher } from "../../src/agent/registry.js";
 import { rememberMerge } from "../../src/engine/cursors.js";
 import type { QueuedRun } from "../../src/engine/queue.js";
 import type { GitHub, Review } from "../../src/github/github.js";
@@ -44,8 +44,8 @@ import {
 } from "../../src/state/journal.js";
 import { diskJournal } from "../../src/state/run-journal.js";
 import {
-	type Workspace,
 	workspace as diskWorkspace,
+	type Workspace,
 } from "../../src/workspace/workspace.js";
 import { type ServedTool, servedTools, stopHook } from "../agent/served.js";
 

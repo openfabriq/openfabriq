@@ -1,10 +1,10 @@
 export * from "./agent/acp/run.js";
 export * from "./agent/claude.js";
+export { claudeLogin, credentialFreeEnv } from "./agent/env.js";
+export { insideOnly } from "./agent/guard.js";
 export * from "./agent/opencode/config.js";
 export * from "./agent/opencode/opencode.js";
 export * from "./agent/opencode/providers.js";
-export { claudeLogin, credentialFreeEnv } from "./agent/env.js";
-export { insideOnly } from "./agent/guard.js";
 export * from "./agent/port.js";
 export type { Finding, Proposal } from "./agent/proposals.js";
 export { launcher } from "./agent/registry.js";

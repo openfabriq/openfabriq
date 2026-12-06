@@ -28,7 +28,10 @@ export interface Secrets {
 	/** OpenCode's model providers, by their id in models.dev: "openfabriq connect provider". */
 	providers?: Record<string, { api_key?: string }>;
 	/** OpenAI-compatible endpoints, by name: the models are `<name>/<model>`. */
-	endpoints?: Record<string, { url: string; api_key?: string; models: string[] }>;
+	endpoints?: Record<
+		string,
+		{ url: string; api_key?: string; models: string[] }
+	>;
 }
 
 const ENV: [keyof Secrets, string, string][] = [
