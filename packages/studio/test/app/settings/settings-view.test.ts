@@ -12,6 +12,7 @@ const bare: FactorySettings = {
 	maintainers: ["ada"],
 	model: "sonnet",
 	yaml: "name: Shop factory\n",
+	mentions: { pullRequests: [], issues: [] },
 	limits: {
 		usd_per_run: 5,
 		usd_per_day: 30,
@@ -244,6 +245,7 @@ it("keeps the order of the sections and their rows", () => {
 			"Time zone",
 			"Wiki",
 			"Learning",
+			"Answer mentions",
 			"Signature",
 		],
 		[
@@ -350,5 +352,51 @@ it("says whether the engine keeps a wiki, and whether what it writes on GitHub i
 	expect(row({ ...bare, signature: false }, "Signature")).toMatchObject({
 		value: "Off",
 		note: "signature: false: what the factory writes on GitHub does not say an agent wrote it.",
+	});
+});
+
+it("says which agents answer a maintainer's @openfabriq, and where", () => {
+	const quickstart = {
+		...bare,
+		mentions: { pullRequests: ["implementer"], issues: ["implementer"] },
+	};
+	expect(row(quickstart, "Answer mentions")).toEqual({
+		label: "Answer mentions",
+		key: "answer_mentions",
+		value: "On",
+		note: "On its pull requests, implementer answers a maintainer's @openfabriq: it may push to them and comment. On issues, it answers with a comment and changes nothing. On one a person opened, implementer answers if it worked on it.",
+	});
+	expect(
+		row(
+			{
+				...bare,
+				mentions: {
+					pullRequests: ["backend", "frontend"],
+					issues: ["backend", "frontend", "triager"],
+				},
+			},
+			"Answer mentions",
+		)?.note,
+	).toBe(
+		"On their pull requests, backend and frontend answer a maintainer's @openfabriq: they may push to them and comment. On issues, backend, frontend and triager answer with a comment and change nothing. On one a person opened, the last of them to work on it answers.",
+	);
+	expect(
+		row(
+			{ ...bare, mentions: { pullRequests: [], issues: ["triager"] } },
+			"Answer mentions",
+		)?.note,
+	).toBe(
+		"On its issues, triager answers a maintainer's @openfabriq with a comment. On one a person opened, triager answers if it worked on it.",
+	);
+	// On, but no agent opens pull requests or issues, or the factory's own automations answer comments.
+	expect(row(bare, "Answer mentions")).toMatchObject({
+		value: "On",
+		note: "No agent answers: none opens pull requests or issues, or your own automations answer their comments.",
+	});
+	expect(
+		row({ ...quickstart, answerMentions: false }, "Answer mentions"),
+	).toMatchObject({
+		value: "Off",
+		note: "answer_mentions: false: the engine does not answer @openfabriq in comments on the factory's pull requests and issues.",
 	});
 });

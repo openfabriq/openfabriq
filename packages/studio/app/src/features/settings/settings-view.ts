@@ -1,4 +1,4 @@
-import { cronWords } from "@openfabriq/core";
+import { cronWords, sentenceList } from "@openfabriq/core";
 import { capitalized, money, serverWhere } from "../../lib/format.js";
 import type { FactorySettings } from "../../lib/types.js";
 
@@ -103,6 +103,15 @@ function factorySection(s: FactorySettings): Section {
 					: "learning: false: the engine proposes no rule from the agents' mistakes. It still counts them on the Learning page.",
 			},
 			{
+				label: "Answer mentions",
+				key: "answer_mentions",
+				value: s.answerMentions === false ? "Off" : "On",
+				note:
+					s.answerMentions === false
+						? "answer_mentions: false: the engine does not answer @openfabriq in comments on the factory's pull requests and issues."
+						: mentionsNote(s.mentions),
+			},
+			{
 				label: "Signature",
 				key: "signature",
 				value: s.signature === false ? "Off" : "On",
@@ -113,6 +122,35 @@ function factorySection(s: FactorySettings): Section {
 			},
 		],
 	};
+}
+
+/** Who answers a maintainer's @openfabriq, and where: the agents that opened the pull request or the issue. */
+function mentionsNote({ pullRequests, issues }: FactorySettings["mentions"]) {
+	if (!pullRequests.length && !issues.length)
+		return "No agent answers: none opens pull requests or issues, or your own automations answer their comments.";
+	const one = (agents: string[]) => agents.length === 1;
+	const verb = (agents: string[], word: string) =>
+		`${word}${one(agents) ? "s" : ""}`;
+	const its = (agents: string[]) => (one(agents) ? "its" : "their");
+	const they = (agents: string[]) => (one(agents) ? "it" : "they");
+	const sameAgents = issues.join() === pullRequests.join();
+	const onIssues = (who: string) =>
+		`On issues, ${who} ${verb(issues, "answer")} with a comment and ${verb(issues, "change")} nothing.`;
+	const sentences = pullRequests.length
+		? [
+				`On ${its(pullRequests)} pull requests, ${sentenceList(pullRequests)} ${verb(pullRequests, "answer")} a maintainer's @openfabriq: ${they(pullRequests)} may push to them and comment.`,
+				...(issues.length
+					? [onIssues(sameAgents ? they(issues) : sentenceList(issues))]
+					: []),
+			]
+		: [
+				`On ${its(issues)} issues, ${sentenceList(issues)} ${verb(issues, "answer")} a maintainer's @openfabriq with a comment.`,
+			];
+	const agents = [...new Set([...pullRequests, ...issues])];
+	const personOpened = one(agents)
+		? `${agents[0]} answers if it worked on it`
+		: "the last of them to work on it answers";
+	return `${sentences.join(" ")} On one a person opened, ${personOpened}.`;
 }
 
 function limitsSection(s: FactorySettings): Section {

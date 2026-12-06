@@ -106,3 +106,23 @@ it("asks the relay whether Linear is installed, since its tokens live there", as
 	expect((await settingsOf(LINEAR))?.ready.linear).toBe(false);
 	expect(JSON.stringify(await settingsOf(LINEAR))).not.toContain('lin"');
 });
+
+it("names the agents that answer @openfabriq, from the engine's own automations", async () => {
+	const QUICKSTART = "acme/api-service";
+	const files = readFactoryFolder(
+		join(import.meta.dirname, "../../../../examples/01-quickstart/openfabriq"),
+	);
+	writeApplied(QUICKSTART, files);
+	expect((await settingsOf(QUICKSTART))?.mentions).toEqual({
+		pullRequests: ["implementer"],
+		issues: ["implementer"],
+	});
+	files["factory.yaml"] = (files["factory.yaml"] ?? "").replace(
+		"answer_mentions: true",
+		"answer_mentions: false",
+	);
+	writeApplied(QUICKSTART, files);
+	const off = await settingsOf(QUICKSTART);
+	expect(off).toMatchObject({ answerMentions: false });
+	expect(off?.mentions).toEqual({ pullRequests: [], issues: [] });
+});
