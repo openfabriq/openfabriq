@@ -28,12 +28,15 @@ In a terminal, it starts with the studio's address, then the log:
   Studio    http://127.0.0.1:4310/?token=…
             open it to follow the runs · Ctrl-C stops the engine
   Watching  acme/api-service, acme/web-app, every 60 s
-  Claude    this machine's Claude Code login
+  Providers Claude Code for the chat, reviewer and triage: this machine's login
+            openai-codex for implementer: a login in pi-auth.json
 
   ── activity ──
 ```
 
-![openfabriq start in a terminal: the mark, then the studio's address, what the engine watches and its Claude, then the activity.](/screenshots/cli/start.png)
+![openfabriq start in a terminal: the mark, then the studio's address, what the engine watches and its providers, then the activity.](/screenshots/cli/start.png)
+
+**Providers** names each one the engine sends work to, what goes through it, and the login or key it uses. Claude Code is always there, for the studio's chat at least; an agent whose `model` names a provider adds a line, which says what to do when the engine has no login or key for it yet.
 
 Open that address, with its token, to follow the runs in the [studio](/studio/overview/). In a pipe or in Docker's logs, the same facts are log lines, the address on the one that starts with `studio on`.
 

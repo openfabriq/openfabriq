@@ -1,4 +1,5 @@
 import { readFileSync, rmSync } from "node:fs";
+import { type Factory, providerAgents } from "@openfabriq/core";
 import {
 	agentLauncher,
 	claudeKeyPath,
@@ -7,6 +8,7 @@ import {
 	gh,
 	githubApp,
 	listProjects,
+	providerAccess,
 	readAppliedFactory,
 	readSecrets,
 	readWiki,
@@ -24,6 +26,7 @@ import { updateNotice } from "../update.js";
 import {
 	announce,
 	plainStartLines,
+	providerRows,
 	type StartFacts,
 	signInAddress,
 	wikiHint,
@@ -88,13 +91,25 @@ async function start(options: {
 		wake: () => engine?.wake(),
 	});
 	const signIn = signInAddress(access, port);
+	const factories = projects.flatMap(
+		(p) => readAppliedFactory(p.repository) ?? [],
+	);
+	// Pi loads here only when an agent names a provider.
+	const named = [
+		...new Set(factories.flatMap((f) => Object.keys(providerAgents(f)))),
+	];
+	const reach = Object.fromEntries(
+		await Promise.all(
+			named.map(async (p) => [p, await providerAccess(p)] as const),
+		),
+	);
 	await new Promise((resolve) => studio.once("listening", resolve));
 	const facts: StartFacts = {
 		// The address with the token is the only way into the studio: it becomes a cookie there.
 		address: `http://127.0.0.1:${port}/?token=${readFileSync(studioTokenPath(), "utf8")}`,
 		watching: projects.map((p) => p.repository),
 		everySeconds: Math.round((options.intervalMs ?? 60_000) / 1000),
-		claude: claudeLogin(),
+		providers: providerRows(factories, claudeLogin(), reach),
 		...(signIn ? { signIn } : {}),
 	};
 	// In a terminal, the studio's address leads, apart from the log; a pipe or Docker keeps the lines.
@@ -107,7 +122,7 @@ async function start(options: {
 		identity,
 		log,
 		...(awake ? { keepAwake: awake } : {}),
-		...connectServices(projects),
+		...connectServices(factories),
 		...engineOptions,
 	});
 	if (!styled) for (const line of plainStartLines(facts)) log(line);
@@ -127,10 +142,7 @@ async function start(options: {
 }
 
 /** The clients of the services the applied factories listen to; logs what is missing first. */
-function connectServices(projects: { repository: string }[]) {
-	const factories = projects.flatMap(
-		(p) => readAppliedFactory(p.repository) ?? [],
-	);
+function connectServices(factories: Factory[]) {
 	const secrets = readSecrets();
 	for (const line of secretWarnings(factories)) log(line);
 	const { clients, notes } = serviceClients(factories, secrets);

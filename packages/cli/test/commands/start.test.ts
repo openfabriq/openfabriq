@@ -19,6 +19,7 @@ import type { ApplyDeps } from "../../src/commands/apply/index.js";
 import {
 	announce,
 	plainStartLines,
+	providerRows,
 	signInAddress,
 	startBlock,
 	wikiHint,
@@ -347,19 +348,19 @@ it("runs one engine per home folder, and takes over the file of an engine that d
 	expect(readFileSync(file, "utf8")).toBe("300");
 });
 
-it("puts the studio's address first, apart from the log, with what the engine watches and its Claude", () => {
+it("puts the studio's address first, apart from the log, with what the engine watches and its providers", () => {
 	expect(
 		startBlock({
 			address: "http://127.0.0.1:4310/?token=abc",
 			watching: ["acme/api", "acme/web"],
 			everySeconds: 60,
-			claude: "Claude: this machine's Claude Code login",
+			providers: ["Claude Code for the chat: this machine's login"],
 		}),
 	).toEqual([
 		"  Studio    http://127.0.0.1:4310/?token=abc",
 		"            open it to follow the runs · Ctrl-C stops the engine",
 		"  Watching  acme/api, acme/web, every 60 s",
-		"  Claude    this machine's Claude Code login",
+		"  Providers Claude Code for the chat: this machine's login",
 	]);
 });
 
@@ -371,8 +372,10 @@ it("wraps the block to a narrow terminal under each value, and never cuts the ad
 				address,
 				watching: ["acme/inventory-management-service", "acme/customer-portal"],
 				everySeconds: 60,
-				claude:
-					"Claude: the API key of ANTHROPIC_API_KEY, billed per token; CLAUDE_CODE_OAUTH_TOKEN is not used",
+				providers: [
+					"Claude Code for the chat and reviewer: the API key of ANTHROPIC_API_KEY, billed per token",
+					"openai-codex for implementer: a login in pi-auth.json",
+				],
 			},
 			60,
 		),
@@ -383,8 +386,53 @@ it("wraps the block to a narrow terminal under each value, and never cuts the ad
 		"  Watching  acme/inventory-management-service",
 		"            acme/customer-portal",
 		"            every 60 s",
-		"  Claude    the API key of ANTHROPIC_API_KEY, billed per",
-		"            token; CLAUDE_CODE_OAUTH_TOKEN is not used",
+		"  Providers Claude Code for the chat and reviewer: the API",
+		"              key of ANTHROPIC_API_KEY, billed per token",
+		"            openai-codex for implementer: a login in",
+		"              pi-auth.json",
+	]);
+});
+
+it("names each provider, what goes through it and how the engine reaches it", () => {
+	const factory = (model: string, agents: Record<string, string | undefined>) =>
+		({
+			model,
+			agents: Object.fromEntries(
+				Object.entries(agents).map(([name, own]) => [
+					name,
+					{ name, ...(own ? { model: own } : {}) },
+				]),
+			),
+		}) as unknown as Factory;
+	const login = "this machine's login";
+	expect(providerRows([], login, {})).toEqual([
+		"Claude Code for the chat: this machine's login",
+	]);
+	expect(
+		providerRows(
+			[
+				factory("sonnet", {
+					wiki: undefined,
+					reviewer: "opus",
+					implementer: "openai-codex/gpt-6-luna",
+				}),
+				factory("google/gemini-3-pro", { triage: undefined }),
+				factory("openrouter/x/y", { reviewer: undefined }),
+			],
+			login,
+			{
+				"openai-codex": { ready: "login", fix: "log in" },
+				google: { ready: "key", fix: "set GEMINI_API_KEY" },
+				openrouter: {
+					fix: "set OPENROUTER_API_KEY in the engine's environment",
+				},
+			},
+		),
+	).toEqual([
+		"Claude Code for the chat, reviewer and wiki: this machine's login",
+		"openai-codex for implementer: a login in pi-auth.json",
+		"google for triage: a key in the engine's environment",
+		"openrouter for reviewer: no login or key yet: set OPENROUTER_API_KEY in the engine's environment",
 	]);
 });
 
@@ -409,7 +457,7 @@ it("says where to sign in when the studio has a password", () => {
 			address: "http://127.0.0.1:4310/?token=abc",
 			watching: ["acme/web"],
 			everySeconds: 60,
-			claude: "Claude: this machine's Claude Code login",
+			providers: ["Claude Code for the chat: this machine's login"],
 			signIn: `${url.origin} with OPENFABRIQ_STUDIO_PASSWORD`,
 		}),
 	).toEqual([
@@ -417,7 +465,7 @@ it("says where to sign in when the studio has a password", () => {
 		"            open it to follow the runs · Ctrl-C stops the engine",
 		"  Sign in   https://factory.example.com with OPENFABRIQ_STUDIO_PASSWORD",
 		"  Watching  acme/web, every 60 s",
-		"  Claude    this machine's Claude Code login",
+		"  Providers Claude Code for the chat: this machine's login",
 	]);
 });
 
@@ -431,7 +479,7 @@ it("prints the block between empty lines, its address in the brand's blue and it
 		address,
 		watching: ["acme/web"],
 		everySeconds: 60,
-		claude: "Claude: this machine's Claude Code login",
+		providers: ["Claude Code for the chat: this machine's login"],
 	});
 	spy.mockRestore();
 	expect(said).toHaveLength(1);
@@ -440,7 +488,7 @@ it("prints the block between empty lines, its address in the brand's blue and it
 		`  Studio    ${address}`,
 		"            open it to follow the runs · Ctrl-C stops the engine",
 		"  Watching  acme/web, every 60 s",
-		"  Claude    this machine's Claude Code login",
+		"  Providers Claude Code for the chat: this machine's login",
 		"",
 		"  ── activity ──",
 	]);
@@ -449,16 +497,16 @@ it("prints the block between empty lines, its address in the brand's blue and it
 	expect(said[0]).toContain("\u001b[2m  ── activity ──");
 });
 
-it("logs what the engine watches, its Claude and the studio's address when its output is no terminal", () => {
+it("logs what the engine watches, its providers and the studio's address when its output is no terminal", () => {
 	const facts = {
 		address: "http://127.0.0.1:4310/?token=abc",
 		watching: ["acme/api", "acme/web"],
 		everySeconds: 60,
-		claude: "Claude: this machine's Claude Code login",
+		providers: ["Claude Code for the chat: this machine's login"],
 	};
 	expect(plainStartLines(facts)).toEqual([
 		"watching acme/api, acme/web every 60 s",
-		"Claude: this machine's Claude Code login",
+		"Claude Code for the chat: this machine's login",
 		"studio on http://127.0.0.1:4310/?token=abc",
 	]);
 	expect(
@@ -468,7 +516,7 @@ it("logs what the engine watches, its Claude and the studio's address when its o
 		}),
 	).toEqual([
 		"watching acme/api, acme/web every 60 s",
-		"Claude: this machine's Claude Code login",
+		"Claude Code for the chat: this machine's login",
 		"studio on http://127.0.0.1:4310/?token=abc",
 		"studio: sign in at https://factory.example.com with OPENFABRIQ_STUDIO_PASSWORD",
 	]);

@@ -1,4 +1,5 @@
-import type { WikiView } from "@openfabriq/runner";
+import { type Factory, modelProvider, sentenceList } from "@openfabriq/core";
+import type { ProviderAccess, WikiView } from "@openfabriq/runner";
 import type { StudioAccess } from "@openfabriq/studio";
 import { brand, dim } from "../../ui.js";
 
@@ -10,7 +11,8 @@ export interface StartFacts {
 	address: string;
 	watching: string[];
 	everySeconds: number;
-	claude: string;
+	/** Each provider, what goes through it and the credential it takes: see providerRows. */
+	providers: string[];
 	/** Where and how to sign in, when the studio has a password or GitHub: "<address> with GitHub". */
 	signIn?: string;
 }
@@ -24,6 +26,40 @@ export function signInAddress(access: StudioAccess, port: number) {
 	return how
 		? `${access.url?.origin ?? `http://127.0.0.1:${port}`} with ${how}`
 		: undefined;
+}
+
+const CLAUDE_CODE = "Claude Code";
+
+/**
+ * Each provider the applied factories send work to, what goes through it, and the credential the
+ * engine reaches it with: Claude Code always, for the chat at least, then each provider an agent names.
+ */
+export function providerRows(
+	factories: Factory[],
+	claude: string,
+	access: Record<string, ProviderAccess>,
+): string[] {
+	const uses = new Map<string, Set<string>>([[CLAUDE_CODE, new Set()]]);
+	for (const factory of factories)
+		for (const agent of Object.values(factory.agents)) {
+			const provider =
+				modelProvider(agent.model ?? factory.model)?.provider ?? CLAUDE_CODE;
+			uses.set(provider, (uses.get(provider) ?? new Set()).add(agent.name));
+		}
+	return [...uses].map(([provider, agents]) => {
+		const names = [...agents].sort();
+		const what = provider === CLAUDE_CODE ? ["the chat", ...names] : names;
+		const reach = access[provider];
+		const how =
+			provider === CLAUDE_CODE
+				? claude
+				: reach?.ready === "login"
+					? "a login in pi-auth.json"
+					: reach?.ready === "key"
+						? "a key in the engine's environment"
+						: `no login or key yet: ${reach?.fix}`;
+		return `${provider} for ${sentenceList(what)}: ${how}`;
+	});
 }
 
 /** The hint under the studio's address. */
@@ -64,7 +100,13 @@ export function startBlock(facts: StartFacts, width = 80): string[] {
 			"Watching",
 			watching.length <= room ? [watching] : [...facts.watching, every],
 		),
-		...row("Claude", wrapWords(facts.claude.replace(/^Claude: /, ""), room)),
+		// A provider's words that wrap go two columns in, apart from the next provider.
+		...row(
+			"Providers",
+			facts.providers.flatMap((line) =>
+				wrapWords(line, room - 2).map((part, i) => (i ? `  ${part}` : part)),
+			),
+		),
 	];
 }
 
@@ -92,7 +134,7 @@ export function announce(facts: StartFacts) {
 export function plainStartLines(facts: StartFacts): string[] {
 	return [
 		`watching ${facts.watching.join(", ")} every ${facts.everySeconds} s`,
-		facts.claude,
+		...facts.providers,
 		`studio on ${facts.address}`,
 		...(facts.signIn ? [`studio: sign in at ${facts.signIn}`] : []),
 	];

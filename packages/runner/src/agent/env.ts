@@ -81,15 +81,15 @@ export function prepareClaudeAuth(
 	};
 }
 
-/** Which Claude credential the runs use, in words, for `start`. */
+/** Which credential Claude Code uses, in words, for `start`. */
 export function claudeLogin(engine: NodeJS.ProcessEnv = process.env): string {
 	if (engine.ANTHROPIC_API_KEY)
 		return engine.CLAUDE_CODE_OAUTH_TOKEN
-			? "Claude: the API key of ANTHROPIC_API_KEY, billed per token; CLAUDE_CODE_OAUTH_TOKEN is not used"
-			: "Claude: the API key of ANTHROPIC_API_KEY, billed per token";
+			? "the API key of ANTHROPIC_API_KEY, billed per token; CLAUDE_CODE_OAUTH_TOKEN is not used"
+			: "the API key of ANTHROPIC_API_KEY, billed per token";
 	return engine.CLAUDE_CODE_OAUTH_TOKEN
-		? "Claude: the subscription of CLAUDE_CODE_OAUTH_TOKEN"
-		: "Claude: this machine's Claude Code login";
+		? "the subscription of CLAUDE_CODE_OAUTH_TOKEN"
+		: "this machine's login";
 }
 
 /**

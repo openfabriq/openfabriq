@@ -48,12 +48,12 @@ it("keeps the API key out of every environment: a helper reads it from the engin
 });
 
 it("names the credential the runs use, and the token left unused", () => {
-	expect(claudeLogin({})).toBe("Claude: this machine's Claude Code login");
+	expect(claudeLogin({})).toBe("this machine's login");
 	expect(claudeLogin({ CLAUDE_CODE_OAUTH_TOKEN: "t" })).toBe(
-		"Claude: the subscription of CLAUDE_CODE_OAUTH_TOKEN",
+		"the subscription of CLAUDE_CODE_OAUTH_TOKEN",
 	);
 	expect(claudeLogin({ ANTHROPIC_API_KEY: "k" })).toBe(
-		"Claude: the API key of ANTHROPIC_API_KEY, billed per token",
+		"the API key of ANTHROPIC_API_KEY, billed per token",
 	);
 	expect(
 		claudeLogin({ ANTHROPIC_API_KEY: "k", CLAUDE_CODE_OAUTH_TOKEN: "t" }),
