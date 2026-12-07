@@ -54,16 +54,20 @@ export function followingReviewers<A extends Settings & { name: string }>(
 export function runtimePlaces(
 	factory: Parameters<typeof followingReviewers>[0],
 ): { runtime: Runtime; model: string | undefined }[] {
+	const following = followingReviewers(factory);
+	// A reviewer that only follows runs nowhere of its own: its model fits the runtime it follows.
+	const onlyFollows = (name: string) =>
+		following.some((f) => f.reviewer.name === name) &&
+		!Object.values(factory.automations).some((a) => a.agent === name);
 	return [
 		{ runtime: factoryRuntime(factory), model: factoryModel(factory) },
-		...Object.values(factory.agents).map((agent) => ({
-			runtime: agentRuntime(agent, factory),
-			model: agentModel(agent, factory),
-		})),
-		...followingReviewers(factory).map(({ runtime, model }) => ({
-			runtime,
-			model,
-		})),
+		...Object.values(factory.agents)
+			.filter((agent) => !onlyFollows(agent.name))
+			.map((agent) => ({
+				runtime: agentRuntime(agent, factory),
+				model: agentModel(agent, factory),
+			})),
+		...following.map(({ runtime, model }) => ({ runtime, model })),
 	];
 }
 

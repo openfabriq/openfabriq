@@ -1,0 +1,3 @@
+name: A factory on two runtimes
+repository: acme/app
+maintainers: [alice]

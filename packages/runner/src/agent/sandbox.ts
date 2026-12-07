@@ -416,6 +416,7 @@ const RUNTIME_SETTINGS = [
 	"~/.claude",
 	"~/.config/opencode",
 	"~/.local/share/opencode",
+	// Codex's login and keys: no runtime of the engine, but a machine may have them.
 	"~/.codex",
 	// OpenCode's settings for the whole machine.
 	"/Library/Application Support/opencode",

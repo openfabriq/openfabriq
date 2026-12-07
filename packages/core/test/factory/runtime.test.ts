@@ -1,7 +1,13 @@
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadFactory } from "../../src/factory/load.js";
-import { agentModel, agentRuntime } from "../../src/factory/runtime.js";
+import {
+	agentModel,
+	agentRuntime,
+	runtimePlaces,
+} from "../../src/factory/runtime.js";
 import type { FactoryFiles } from "../../src/factory/types.js";
+import { ROOT, readFolder } from "../helpers.js";
 
 const FACTORY = "name: F\nrepository: acme/app\nmaintainers: [alice]\n";
 
@@ -132,5 +138,29 @@ describe("runtime", () => {
 				m.includes("reviewer"),
 			),
 		).toEqual([]);
+	});
+
+	it("loads a factory on two runtimes, its reviewer following the agent it reviews", () => {
+		const { factory, problems } = loadFactory(
+			readFolder(join(ROOT, "fixtures/valid/runtimes/openfabriq")),
+		);
+		expect(problems).toEqual([]);
+		if (!factory) throw new Error("no factory");
+		expect(runtimePlaces(factory)).toEqual([
+			{ runtime: "claude-code", model: "sonnet" },
+			{ runtime: "opencode", model: "mistral/mistral-large-latest" },
+			{ runtime: "claude-code", model: "sonnet" },
+			{ runtime: "opencode", model: "openai/gpt-5" },
+		]);
+	});
+
+	it("says each wrong runtime and model of a factory", () => {
+		expect(
+			messages(readFolder(join(ROOT, "fixtures/invalid/runtimes/openfabriq"))),
+		).toEqual([
+			'factory.yaml: unknown runtime "opncode". Did you mean "opencode"?',
+			"agents/coder/agent.md: runtime opencode has no default model: name one, like model: mistral/mistral-large-latest",
+			'agents/writer/agent.md: model "mistral/mistral-large-latest" is not a model of claude-code, which runs Claude models like sonnet: add runtime: opencode to run it there',
+		]);
 	});
 });

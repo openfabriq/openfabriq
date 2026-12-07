@@ -33,6 +33,7 @@ pnpm mutation    # Stryker on core, not part of pnpm test
 pnpm e2e         # end-to-end, free: real relay (wrangler dev), built CLI, engine
 pnpm e2e:agent   # end-to-end with real agents (haiku): costs a few cents
 pnpm e2e:linux   # the shell sandbox on Linux, in Docker (pnpm e2e:linux:login once for real agents)
+pnpm conformance opencode   # the real OpenCode (OPENCODE_BIN) against a fake model, through the engine: free; with each new version
 pnpm docs:dev    # the documentation site, on http://localhost:4320
 ```
 
@@ -77,7 +78,7 @@ Types used: `feat`, `fix`, `docs`, `test`, `refactor`, `chore`, `revert`. The sc
 
 - Branch from `main`, keep the pull request to one topic.
 - Say what changes and why, and link the issue.
-- Check that `pnpm test`, `pnpm lint` and `pnpm typecheck` pass; run `pnpm e2e` when you touch the engine, the relay or the CLI.
+- Check that `pnpm test`, `pnpm lint` and `pnpm typecheck` pass; run `pnpm e2e` when you touch the engine, the relay or the CLI, and `pnpm conformance opencode` when you touch a runtime or move OpenCode to another version.
 - Update the documentation site (`packages/docs`) when the behavior or the format changes.
 - Leave `CHANGELOG.md` alone: after the merge, the factory's docs keeper adds the line users will read.
 
