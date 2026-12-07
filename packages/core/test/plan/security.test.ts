@@ -41,6 +41,13 @@ const onOpencode = (model: string) =>
 
 type Lines = { security?: string[]; settings?: string[] };
 
+/** What the plan tells under the first line that moves work onto OpenCode. */
+const OPENCODE = [
+	"  on opencode, a run can spend past usd_per_run during one turn: OpenCode tells the cost when the turn ends",
+	"  on opencode, a model without a price, like an endpoint of your own, counts each run as its whole usd_per_run",
+	"  OpenCode keeps the provider's key in its process, beside the agent's shell: give it a key of its own, with a spending limit at the provider",
+];
+
 /**
  * One change to the factory, the lines the plan must show for it, and the lines for the
  * change undone: a power gained is a security line, the same power given back is not.
@@ -66,6 +73,7 @@ const cases: [
 		{
 			security: [
 				"~ agents now run on opencode, model mistral/mistral-large-latest (was claude-code, model sonnet): their prompts and the code they read go to mistral",
+				...OPENCODE,
 			],
 			settings: ["~ model: sonnet → mistral/mistral-large-latest"],
 		},
@@ -123,6 +131,7 @@ const cases: [
 		{
 			security: [
 				"~ agent triage now runs on opencode, model mistral/mistral-small-latest (was claude-code, model sonnet): its prompts and the code it reads go to mistral",
+				...OPENCODE,
 			],
 		},
 		{
@@ -843,4 +852,18 @@ describe("powers", () => {
 			"+ automation c now starts for anyone, not only maintainers",
 		]);
 	});
+});
+
+it("tells once what OpenCode changes, under the first line that puts work on it", () => {
+	const plan = planChanges(
+		undefined,
+		onOpencode("mistral/mistral-large-latest"),
+		[],
+		NO_FILES,
+	);
+	expect(plan.security.slice(0, 4)).toEqual([
+		"+ agents run on opencode, model mistral/mistral-large-latest: their prompts and the code they read go to mistral",
+		...OPENCODE,
+	]);
+	expect(plan.security.filter((l) => l.startsWith("  "))).toHaveLength(3);
 });
