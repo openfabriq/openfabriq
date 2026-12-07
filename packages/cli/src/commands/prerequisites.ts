@@ -1,8 +1,17 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { appCredentials, errorText, exec, home } from "@openfabriq/runner";
+import { type Factory, runtimePlaces } from "@openfabriq/core";
+import {
+	appCredentials,
+	errorText,
+	exec,
+	home,
+	listProjects,
+	readAppliedFactory,
+} from "@openfabriq/runner";
 import type { CommandResult } from "../result.js";
+import { checkFactoryFolder } from "./validate.js";
 
 // What openfabriq needs on this machine, checked on first use until it is all there.
 
@@ -13,13 +22,33 @@ export const GIT_NO_NAME =
 export const GIT_NO_EMAIL =
 	"git has no email for your commits: run git config --global user.email you@example.com";
 
+/** Whether a factory runs work on Claude Code: one not read is counted as doing so. */
+export const runsOnClaudeCode = (factory: Factory | undefined) =>
+	!factory || runtimePlaces(factory).some((p) => p.runtime === "claude-code");
+
+/**
+ * Whether a command needs Claude Code: init drafts with it; start runs the applied factories; the
+ * others run the factory of the folder.
+ */
+export function commandNeedsClaude(command: string, dir: string): boolean {
+	if (command === "init") return true;
+	if (command === "start")
+		return listProjects().some((p) =>
+			runsOnClaudeCode(readAppliedFactory(p.repository)),
+		);
+	const checked = checkFactoryFolder(dir);
+	return runsOnClaudeCode(checked.ok ? checked.factory : undefined);
+}
+
 /**
  * Each missing piece, with the exact command that fixes it. As a GitHub App, gh needs no login and
- * git no user: the engine gives gh each repository's token, and commits as the app.
+ * git no user: the engine gives gh each repository's token, and commits as the app. `withClaude`
+ * false: no work runs on Claude Code, which is not checked.
  */
 export async function missingPrerequisites(
 	run = exec,
 	app = appCredentials() !== undefined,
+	withClaude = true,
 ): Promise<string[]> {
 	const outcome = (command: string, args: string[]) =>
 		run(command, args).then(
@@ -31,7 +60,7 @@ export async function missingPrerequisites(
 		);
 	// Each exits 1 when logged out or unset.
 	const [claude, gh, name, email] = await Promise.all([
-		outcome("claude", ["auth", "status"]),
+		withClaude ? outcome("claude", ["auth", "status"]) : ("ok" as const),
 		outcome(
 			"gh",
 			app ? ["--version"] : ["auth", "status", "--hostname", "github.com"],
@@ -58,22 +87,29 @@ interface PrerequisiteDeps {
 	interactive: boolean;
 	confirm: (question: string) => Promise<boolean>;
 	ghLogin: () => Promise<void>;
+	/** Whether the command's work runs on Claude Code: true unless the factories say otherwise. */
+	claude?: boolean;
 }
 
-/** On first use, says what is missing and offers gh auth login; once all is there, it is not checked again. */
+/**
+ * On first use, says what is missing and offers gh auth login; once all is there, Claude Code
+ * included, it is not checked again.
+ */
 export async function checkPrerequisites(
 	deps: PrerequisiteDeps,
 ): Promise<CommandResult | undefined> {
 	const checked = join(home(), "prerequisites-checked");
 	if (existsSync(checked)) return undefined;
-	let missing = await missingPrerequisites(deps.run);
+	const claude = deps.claude ?? true;
+	const missingNow = () => missingPrerequisites(deps.run, undefined, claude);
+	let missing = await missingNow();
 	if (
 		missing.includes(GH_LOGIN) &&
 		deps.interactive &&
 		(await deps.confirm(`${GH_LOGIN}. Run it now?`))
 	) {
 		await deps.ghLogin();
-		missing = await missingPrerequisites(deps.run);
+		missing = await missingNow();
 	}
 	if (missing.length > 0)
 		return {
@@ -84,6 +120,8 @@ export async function checkPrerequisites(
 				"Then run the same command again.",
 			].join("\n"),
 		};
+	// Without Claude Code checked, a later factory on it must still be told.
+	if (!claude) return undefined;
 	mkdirSync(home(), { recursive: true });
 	writeFileSync(checked, `${new Date().toISOString()}\n`);
 	return undefined;

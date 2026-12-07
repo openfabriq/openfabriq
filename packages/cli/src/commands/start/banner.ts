@@ -10,7 +10,8 @@ export interface StartFacts {
 	address: string;
 	watching: string[];
 	everySeconds: number;
-	claude: string;
+	/** How the agents on Claude Code reach Claude: none when no work runs on it. */
+	claude?: string;
 	/** Where and how to sign in, when the studio has a password or GitHub: "<address> with GitHub". */
 	signIn?: string;
 }
@@ -64,7 +65,9 @@ export function startBlock(facts: StartFacts, width = 80): string[] {
 			"Watching",
 			watching.length <= room ? [watching] : [...facts.watching, every],
 		),
-		...row("Claude", wrapWords(facts.claude.replace(/^Claude: /, ""), room)),
+		...(facts.claude
+			? row("Claude", wrapWords(facts.claude.replace(/^Claude: /, ""), room))
+			: []),
 	];
 }
 
@@ -92,7 +95,7 @@ export function announce(facts: StartFacts) {
 export function plainStartLines(facts: StartFacts): string[] {
 	return [
 		`watching ${facts.watching.join(", ")} every ${facts.everySeconds} s`,
-		facts.claude,
+		...(facts.claude ? [facts.claude] : []),
 		`studio on ${facts.address}`,
 		...(facts.signIn ? [`studio: sign in at ${facts.signIn}`] : []),
 	];

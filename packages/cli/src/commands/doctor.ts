@@ -1,13 +1,10 @@
 import { join } from "node:path";
 import {
-	agentModel,
-	agentRuntime,
 	type Factory,
-	factoryRuntime,
-	followingReviewers,
 	IMPORTED_SKILLS,
 	machineNeeds,
 	readImportedSkills,
+	runtimePlaces,
 	sentenceList,
 	skillPlace,
 	unlistedSites,
@@ -27,7 +24,7 @@ import {
 } from "@openfabriq/runner";
 import type { CommandResult } from "../result.js";
 import { secretWarnings } from "../secret-warnings.js";
-import { missingPrerequisites } from "./prerequisites.js";
+import { missingPrerequisites, runsOnClaudeCode } from "./prerequisites.js";
 import { checkFactoryFolder } from "./validate.js";
 
 // What this machine lacks for the factory: read only, it installs and runs nothing of the factory.
@@ -49,8 +46,11 @@ export async function doctorCommand(
 			() => true,
 			() => false,
 		);
+	const checked = checkFactoryFolder(dir);
+	// Claude Code is checked unless the factory, read, runs nothing on it.
+	const claude = runsOnClaudeCode(checked.ok ? checked.factory : undefined);
 	// Sentences, each with the command that fixes it.
-	const lacking = await missingPrerequisites(run, app !== undefined);
+	const lacking = await missingPrerequisites(run, app !== undefined, claude);
 	if (platform === "linux") {
 		const absent = [];
 		for (const [program, apt] of Object.entries(LINUX_SANDBOX))
@@ -62,10 +62,13 @@ export async function doctorCommand(
 	}
 	const lines = lacking.length
 		? lacking.map((line) => `✗ ${line}`)
-		: ["✓ Claude Code, the GitHub CLI and git are ready"];
+		: [
+				claude
+					? "✓ Claude Code, the GitHub CLI and git are ready"
+					: "✓ The GitHub CLI and git are ready; no agent runs on Claude Code",
+			];
 
 	const notInstalled: string[] = [];
-	const checked = checkFactoryFolder(dir);
 	if (!checked.ok) lines.push("", checked.result.output);
 	else {
 		const { folder, factory, files } = checked;
@@ -224,15 +227,11 @@ async function openCodeLines(
 	run: typeof exec,
 	found: (program: string) => Promise<boolean>,
 ): Promise<string[]> {
-	const models = new Set<string>();
-	if (factoryRuntime(factory) === "opencode" && factory.model)
-		models.add(factory.model);
-	for (const agent of Object.values(factory.agents)) {
-		const model = agentModel(agent, factory);
-		if (agentRuntime(agent, factory) === "opencode" && model) models.add(model);
-	}
-	for (const { runtime, model } of followingReviewers(factory))
-		if (runtime === "opencode" && model) models.add(model);
+	const models = new Set(
+		runtimePlaces(factory).flatMap(({ runtime, model }) =>
+			runtime === "opencode" && model ? [model] : [],
+		),
+	);
 	if (!models.size) return [];
 	const install = `npm install -g opencode-ai@${OPENCODE_VERSION}`;
 	const version = await run("opencode", ["--version"]).then(

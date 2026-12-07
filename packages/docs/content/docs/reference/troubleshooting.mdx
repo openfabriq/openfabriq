@@ -23,7 +23,7 @@ Open the run in the [studio](/studio/runs/): **Summary** (what started it, what 
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| *openfabriq needs a few things on this machine first* | Claude Code, the GitHub CLI or your git identity is missing or logged out (checked once, on the first `init`, `plan`, `apply`, `start` or `run`) | Run the commands it lists. After a later logout, the tool's own error shows: `claude auth login` or `gh auth login` |
+| *openfabriq needs a few things on this machine first* | Claude Code, the GitHub CLI or your git identity is missing or logged out (checked once, on the first `init`, `plan`, `apply`, `start` or `run`; Claude Code only when `init` drafts with it or work of the factory runs on it) | Run the commands it lists. After a later logout, the tool's own error shows: `claude auth login` or `gh auth login` |
 | *openfabriq init … needs an interactive terminal and the claude command* | Run from a script, or `claude` is not on your `PATH` | Use a terminal, or copy a template: `openfabriq init --example <name>` |
 | `start` says *no project yet* | No factory applied on this machine | `openfabriq apply` in your repository, or `openfabriq start` there, which applies first |
 | `apply` warns *You are on branch …* or *uncommitted changes* | You apply a factory that is not merged | Commit, push and merge `openfabriq/`, then apply from the default branch |

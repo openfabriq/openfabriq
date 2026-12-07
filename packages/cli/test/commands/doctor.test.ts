@@ -297,6 +297,19 @@ it("for agents on opencode, checks OpenCode's version and that each model's prov
 	);
 });
 
+it("asks nothing of Claude Code when no work of the factory runs on it", async () => {
+	const repo = openCodeFactory("mistral/mistral-large-latest");
+	const noClaude = async (command: string, args: string[]) => {
+		if (command === "claude") throw new Error("spawn claude ENOENT");
+		return withOpenCode(["rg"], "1.19.6")(command, args);
+	};
+	const { output } = await doctorCommand(repo, noClaude, "darwin");
+	expect(output).toContain(
+		"✓ The GitHub CLI and git are ready; no agent runs on Claude Code",
+	);
+	expect(output).not.toContain("Claude Code is not installed");
+});
+
 it("says when OpenCode is missing or another version", async () => {
 	const repo = openCodeFactory("mistral/mistral-large-latest");
 	expect(

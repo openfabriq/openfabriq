@@ -461,6 +461,12 @@ it("logs what the engine watches, its Claude and the studio's address when its o
 		"Claude: this machine's Claude Code login",
 		"studio on http://127.0.0.1:4310/?token=abc",
 	]);
+	// No agent on Claude Code: no line about Claude.
+	const { claude, ...withoutClaude } = facts;
+	expect(plainStartLines(withoutClaude)).toEqual([
+		"watching acme/api, acme/web every 60 s",
+		"studio on http://127.0.0.1:4310/?token=abc",
+	]);
 	expect(
 		plainStartLines({
 			...facts,

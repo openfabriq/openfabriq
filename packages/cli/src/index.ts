@@ -13,7 +13,11 @@ import { deployCommand, githubRepository } from "./commands/deploy/coolify.js";
 import { doctorCommand } from "./commands/doctor.js";
 import { initCommand } from "./commands/init.js";
 import { mcpCommand } from "./commands/mcp.js";
-import { checkPrerequisites, ghLogin } from "./commands/prerequisites.js";
+import {
+	checkPrerequisites,
+	commandNeedsClaude,
+	ghLogin,
+} from "./commands/prerequisites.js";
 import { runCommand } from "./commands/run.js";
 import { secretCommand } from "./commands/secret.js";
 import { skillCommand } from "./commands/skill.js";
@@ -120,6 +124,7 @@ async function main(line: CommandLine): Promise<CommandResult> {
 			interactive: canAsk,
 			confirm: terminalConfirm,
 			ghLogin,
+			claude: commandNeedsClaude(command ?? "", dir),
 		});
 		if (missing) return missing;
 	}

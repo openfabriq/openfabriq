@@ -99,6 +99,24 @@ it("stops the command until all is there, then does not check again", async () =
 	).toBe(undefined);
 });
 
+it("leaves Claude Code alone when no work runs on it, and checks it again the next time", async () => {
+	expect(
+		await missingPrerequisites(machine({ claude: "ENOENT" }), false, false),
+	).toEqual([]);
+	expect(
+		await checkPrerequisites({
+			...quiet,
+			run: machine({ claude: "ENOENT" }),
+			claude: false,
+		}),
+	).toBe(undefined);
+	expect(
+		existsSync(
+			join(process.env.OPENFABRIQ_HOME ?? "", "prerequisites-checked"),
+		),
+	).toBe(false);
+});
+
 it("offers gh auth login in a terminal, then checks again", async () => {
 	let loggedIn = false;
 	const asked: string[] = [];

@@ -47,6 +47,26 @@ export function followingReviewers<A extends Settings & { name: string }>(
 	return [...found.values()];
 }
 
+/**
+ * Where the factory's work runs: the factory's runtime and model (its native automations and the
+ * chat), each agent's, and each reviewer's that follows the agent it reviews elsewhere.
+ */
+export function runtimePlaces(
+	factory: Parameters<typeof followingReviewers>[0],
+): { runtime: Runtime; model: string | undefined }[] {
+	return [
+		{ runtime: factoryRuntime(factory), model: factoryModel(factory) },
+		...Object.values(factory.agents).map((agent) => ({
+			runtime: agentRuntime(agent, factory),
+			model: agentModel(agent, factory),
+		})),
+		...followingReviewers(factory).map(({ runtime, model }) => ({
+			runtime,
+			model,
+		})),
+	];
+}
+
 /** A model of each runtime without a default, for the messages. */
 const EXAMPLE_MODEL = "mistral/mistral-large-latest";
 
