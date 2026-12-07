@@ -14,6 +14,7 @@ import { expect, it } from "vitest";
 import { z } from "zod";
 import type { Connections } from "../../../src/agent/opencode/config.js";
 import {
+	OPENCODE_VERSION,
 	opencode,
 	opencodeChat,
 } from "../../../src/agent/opencode/opencode.js";
@@ -219,4 +220,12 @@ it("chats on OpenCode read only, in the clone, with the factory and the runs ope
 		cwd: string;
 	};
 	expect(created.cwd).toBe(join(dir, "repo"));
+});
+
+it("the engine's image installs the OpenCode the engine was tried on", () => {
+	const dockerfile = readFileSync(
+		join(import.meta.dirname, "../../../../../docker/Dockerfile"),
+		"utf8",
+	);
+	expect(dockerfile).toContain(`ARG OPENCODE_VERSION=${OPENCODE_VERSION}`);
 });

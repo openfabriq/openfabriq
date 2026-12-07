@@ -46,7 +46,8 @@ The settings are the YAML lines between the two `---` at the top of the file.
 | Key | What it says | Example | Default |
 | --- | --- | --- | --- |
 | `description` | One line, shown in the studio and in `plan` | `Reviews a change against the issue's contract` | Required |
-| `model` | `sonnet`, `opus`, `haiku` or a model id | `opus` | The `model` of `factory.yaml` |
+| `runtime` | What runs it: `claude-code` or `opencode` ([agent runtimes](/factory/runtimes/)) | `opencode` | The `runtime` of `factory.yaml` |
+| `model` | `sonnet`, `opus`, `haiku` or a model id; `provider/model` on `opencode` | `opus` | The `model` of `factory.yaml` |
 | `tools` | What the agent may do on the machine: `read`, `edit`, `shell`, `web`, `commands` ([below](#tools)) | `[read, edit, shell]` | `[read]` |
 | `mcp` | The [MCP servers](#mcp-servers) of `factory.yaml` it uses, and their tools | `{ sentry: [search_issues] }` | None |
 | `network` | The [sites](/factory/harness/#network) its shell, its `web` tool, its checks and its commands reach: `packages`, `none`, `any` or a list | `[packages, "*.sentry.io"]` | The `network` of `factory.yaml` |
@@ -55,7 +56,7 @@ The settings are the YAML lines between the two `---` at the top of the file.
 
 An agent runs on its `model` (`sonnet`, `opus`, `haiku` or a full model id), or on the `model` of `factory.yaml`. A reviewer on a different model than the implementer does not share its blind spots: set `model: opus` on the reviewer of a factory that runs on `sonnet`.
 
-Agents run with Claude Code, installed on the engine's machine, which pays for them with one of two credentials:
+Agents run with Claude Code by default, or with OpenCode and the model of any provider: see [agent runtimes](/factory/runtimes/). Claude Code, installed on the engine's machine, pays for them with one of two credentials:
 
 | Credential | How to set it up | Who pays | Use it for |
 | --- | --- | --- | --- |

@@ -64,7 +64,7 @@ Remove `wiki` from `factory.yaml`, or write `wiki: false`: no more runs, no Wiki
 
 ## The wiki's agent
 
-The engine provides it, so it is not in `openfabriq/agents/`. Your factory's `model` and [limits](/factory/factory-yaml/#limits) apply to it, and the studio's [Agents](/studio/agents/) page shows it, marked *built into openfabriq*, with its runs and their cost.
+The engine provides it, so it is not in `openfabriq/agents/`. It runs on your factory's [`runtime`](/factory/runtimes/) and `model`, within its [limits](/factory/factory-yaml/#limits), and the studio's [Agents](/studio/agents/) page shows it, marked *built into openfabriq*, with its runs and their cost.
 
 - It reads the repository, edits files and runs `git` in the [sandbox](/reference/security/), like your agents.
 - It can only open a pull request, and the engine refuses one that touches a file outside the wiki's folder.

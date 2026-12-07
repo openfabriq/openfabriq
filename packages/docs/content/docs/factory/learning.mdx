@@ -53,7 +53,7 @@ Only signals about the quality of the work:
 
 The last two count for the agent that opened the pull request, and only when an automation of yours runs on these events: the engine reads failures in its journal of runs. Requested changes count when a [maintainer](/factory/factory-yaml/) asked for them, even when the automation runs for anyone; never when an agent of your factory requested them in its review, since its account is the engine's. The Learning page says so when none does. Each run on these events is a failure of its own: when two automations run on the same red checks, one pull request counts twice.
 
-Not a failure: a run that hit `usd_per_run` or `minutes_per_run`, an error of Claude Code, a broken `setup`, a service not connected, a site the network refused, an output the factory does not allow. Those are settled in `factory.yaml`, not taught to an agent. The runs of learning and of the [wiki](/factory/wiki/) never count, so learning never learns from itself.
+Not a failure: a run that hit `usd_per_run` or `minutes_per_run`, an error of the runtime (Claude Code, OpenCode), a broken `setup`, a service not connected, a site the network refused, an output the factory does not allow. Those are settled in `factory.yaml`, not taught to an agent. The runs of learning and of the [wiki](/factory/wiki/) never count, so learning never learns from itself.
 
 ## A batch
 
@@ -100,7 +100,7 @@ The [Learning](/studio/learning/) page follows it all: the rules to review, the 
 
 ## The learning agent
 
-The engine provides it, so it is not in `openfabriq/agents/`. Your factory's `model` and [limits](/factory/factory-yaml/#limits) apply to it, and the studio's [Agents](/studio/agents/) page shows it, *built into openfabriq*, with its runs and their cost.
+The engine provides it, so it is not in `openfabriq/agents/`. It runs on your factory's [`runtime`](/factory/runtimes/) and `model`, within its [limits](/factory/factory-yaml/#limits), and the studio's [Agents](/studio/agents/) page shows it, *built into openfabriq*, with its runs and their cost.
 
 - It reads the repository, edits files and runs `git` in the [sandbox](/reference/security/), like your agents.
 - It can only open a pull request, within the rules above.

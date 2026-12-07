@@ -42,7 +42,7 @@ The chat **writes nowhere**: not to GitHub, not to the factory. It starts no run
 
 - Conversations are listed on the left. Reopen one to continue it, or delete it in two clicks. They are stored on the machine, in the project's folder.
 - While the chat answers, a line shows what it is doing ("Read run…") and for how long. The answer continues if you open another page. The stop button ends it.
-- After an answer, the empty input suggests a next message. Press `Tab` or `→` to take it.
-- Each answer shows its cost. A message cannot cost more than `usd_per_run`.
+- After an answer, the empty input suggests a next message. Press `Tab` or `→` to take it. On OpenCode, there is no suggestion.
+- Each answer shows the runtime and the model it ran on, and its cost. A message cannot cost more than `usd_per_run`; on OpenCode, the cost comes at the end of the answer, and a model without a price shows none.
 - One message at a time per project.
-- The chat runs with your Claude Code, like the runs, and with the same protections: no repository hooks, and file tools limited to the project.
+- The chat runs on the factory's [`runtime`](/factory/runtimes/) and `model`, like the runs, and with the same protections: no repository hooks, file tools limited to the project, no write, no shell and no web.

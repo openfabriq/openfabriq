@@ -33,7 +33,9 @@ RUN apt-get update \
 ARG CLAUDE_CODE_VERSION=2.1.318
 # pnpm, pinned: the examples' setup and checks run it, and a run should not download it.
 ARG PNPM_VERSION=10.15.1
-RUN npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} pnpm@${PNPM_VERSION}
+# OpenCode, for agents with runtime: opencode: the version the engine was tried on (OPENCODE_VERSION).
+ARG OPENCODE_VERSION=1.19.6
+RUN npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} pnpm@${PNPM_VERSION} opencode-ai@${OPENCODE_VERSION}
 
 # A browser for the agents: agent-browser and Playwright's headless Chrome with its libraries and
 # fonts, which the skill browser-evidence of the templates drives to screenshot the pages it builds.

@@ -1,0 +1,86 @@
+---
+title: Agent runtimes
+description: Run the agents with Claude Code, or with OpenCode and the model of any provider, your own included.
+---
+
+A runtime is the program that runs an agent on the engine's machine: it talks to the model, reads and edits the code, runs the shell. The factory picks it with `runtime`:
+
+| Runtime | Models | Who pays |
+| --- | --- | --- |
+| `claude-code` (the default) | Claude: `sonnet`, `opus`, `haiku` or a full model id | Your Claude plan, or an Anthropic API key ([how](/factory/agents/#models)) |
+| `opencode` | Any provider OpenCode knows (OpenAI, Anthropic, Google, Mistral, DeepSeek, OpenRouter, Groq and about 300 more), or a server of your own | The provider, per token, with your key |
+
+Whatever the runtime, the guarantees stay the engine's: agents never hold a GitHub credential, only the outputs `can` allows reach GitHub, the agent's process runs in a sandbox that reaches only the sites of [`network`](/factory/harness/#network) and the model's, the checks run before code leaves the machine, and the [limits](/factory/factory-yaml/#limits) stop a run.
+
+## Choose a runtime
+
+```yaml title="openfabriq/factory.yaml"
+runtime: opencode
+model: mistral/mistral-large-latest   # a provider, then its model
+```
+
+An agent can run on another runtime than the factory's:
+
+```markdown title="openfabriq/agents/reviewer/agent.md"
+---
+description: Reviews a change against the issue's contract
+runtime: claude-code
+model: opus
+---
+```
+
+- On `opencode`, `model` is required, as `provider/model`. `sonnet` is Claude Code's alone.
+- An agent without `runtime` follows the factory. A reviewer without one follows the agent it reviews, so its `model` must fit there; `validate` says so otherwise.
+- The [native automations](/factory/native-automations/) (the wiki, learning, the answer to mentions) and the studio's [chat](/studio/chat/) run on the factory's runtime and model.
+- Adding, removing or changing a runtime, or moving agents to another provider, is a security change in [`plan`](/factory/plan-and-apply/): their prompts and the code they read go elsewhere.
+
+## Install OpenCode
+
+```bash
+npm install -g opencode-ai@1.19.6
+```
+
+The engine is tried on that version; `openfabriq doctor` says when yours differs, and checks ripgrep (`rg`), which OpenCode's skill tool needs. The [Docker image](/deployment/docker/) has both.
+
+## Connect a provider
+
+```bash
+openfabriq connect provider mistral
+```
+
+It asks for the key, hidden, tests it where the provider lists its models, and keeps it in the engine's `secrets.json`. The id is the provider's in [models.dev](https://models.dev), the catalog OpenCode ships with: `openai`, `anthropic`, `google`, `deepseek`, `openrouter`, `groq`, `mistral`… On a server, `OPENFABRIQ_PROVIDER_<ID>_API_KEY` (`OPENFABRIQ_PROVIDER_MISTRAL_API_KEY`) in the engine's environment does the same, and wins over the file. `--remove` forgets the key. A key is read at each run: no restart.
+
+Not supported yet: providers that need more than a key (Amazon Bedrock, Google Vertex, Azure, Cloudflare, Databricks…), and GitHub Copilot, which needs a sign-in. If one of them serves an OpenAI-compatible API, connect it as an endpoint.
+
+Give the factory a key of its own, with a spending limit at the provider: see [the key and the agent's shell](#the-key-and-the-agents-shell).
+
+## Models on your own server
+
+Ollama, vLLM, LM Studio, llama.cpp or any server with an OpenAI-compatible API:
+
+```bash
+openfabriq connect endpoint lab --url http://10.0.0.5:11434/v1
+```
+
+It asks for a key, Enter for none, reads the models the server lists at `/models`, and the factory names them `lab/<model>`. A key travels only over `https`, or `http` to a server on this machine:
+
+```yaml title="openfabriq/factory.yaml"
+runtime: opencode
+model: lab/qwen3-coder
+```
+
+On Linux, the agent's sandbox has no route to the machine's loopback: use the server's address on the network or its name, not `localhost`. A run on a model served on the loopback fails and says so.
+
+## What changes with OpenCode
+
+**Cost.** OpenCode prices a turn from its catalog: an estimate at the list price, not your provider's bill. It tells the cost at the end of each turn, so a run can spend past `usd_per_run` during its last turn before the engine stops it; `minutes_per_run` still bounds it. A model without a price, such as one on your own server, counts each run as its whole `usd_per_run` toward `usd_per_day`. `plan` says these three things when it moves agents onto OpenCode.
+
+**Subscriptions.** Only Claude Code runs on a subscription (your Claude plan). OpenCode uses a provider's key, billed per token.
+
+**Model quality.** An agent loops for minutes: it reads, edits, runs the checks, and starts again. Small and open-weight models often lose the thread there. Try your model on one automation, with low limits, before you move the factory.
+
+**The chat.** On OpenCode, the studio's chat shows its reasoning but suggests no next message, and each answer says the runtime and the model it ran on.
+
+### The key and the agent's shell
+
+Claude Code reads its key through a helper, out of reach of the agent's shell. OpenCode keeps the key in its own process: the engine removes it from OpenCode's settings once the session starts, and the agent's shell finds it in no file and not in its environment. On Linux without Yama (`/proc/sys/kernel/yama/ptrace_scope` missing or `0`, as in Docker Desktop), the shell can read OpenCode's memory, and the key with it. So give the factory a key of its own, with a spending limit at the provider, and keep the agents' `network` short: the shell reaches the model's host, but no other site you did not list.

@@ -4,6 +4,7 @@
 		"overview",
 		"factory-yaml",
 		"agents",
+		"runtimes",
 		"automations",
 		"native-automations",
 		"workflow",

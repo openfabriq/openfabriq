@@ -33,7 +33,7 @@ https://github.com/user-attachments/assets/495cb83b-c666-4ce6-a7ce-a97feb6db24c
 
 ---
 
-openfabriq runs a team of Claude agents on your GitHub repository: they triage issues, implement them and review pull requests. You describe them in an `openfabriq/` folder of the repository, and the engine runs them on your machine or your team's server. Agents never hold GitHub credentials, and a person merges.
+openfabriq runs a team of AI agents on your GitHub repository, with Claude Code or with OpenCode and the model of your choice: they triage issues, implement them and review pull requests. You describe them in an `openfabriq/` folder of the repository, and the engine runs them on your machine or your team's server. Agents never hold GitHub credentials, and a person merges.
 
 ## Quickstart
 
@@ -148,7 +148,7 @@ Nothing changes until `openfabriq apply`. It asks for confirmation, creates the 
 ```mermaid
 flowchart LR
   repo["<b>Your repository</b><br/>openfabriq/<br/>agents, automations"]
-  engine["<b>The engine</b><br/>your computer or a server<br/>Claude Code + gh"]
+  engine["<b>The engine</b><br/>your computer or a server<br/>Claude Code or OpenCode, gh"]
   gh["<b>GitHub</b><br/>issues, pull requests,<br/>reviews"]
   relay["<b>Your relay</b><br/>optional"]
   tools["Slack, Linear,<br/>Sentry, webhooks"]
@@ -158,7 +158,7 @@ flowchart LR
   tools --> relay -- "collected by the engine" --> engine
 ```
 
-The engine watches GitHub with `gh`, queues a run when an automation's `when` matches, and starts the agent with your Claude Code in a worktree of a clone kept in `~/.openfabriq/`. When the agent is done, the engine runs the `checks`, then applies the outputs the agent proposed, if `can` allows them.
+The engine watches GitHub with `gh`, queues a run when an automation's `when` matches, and starts the agent with your Claude Code, or OpenCode, in a worktree of a clone kept in `~/.openfabriq/`. When the agent is done, the engine runs the `checks`, then applies the outputs the agent proposed, if `can` allows them.
 
 The guarantees:
 
@@ -166,7 +166,7 @@ The guarantees:
 - **What runs is what was applied.** The engine reads the copy made by `apply`, never your branch, so a pull request cannot change the rules that judge it.
 - **The engine runs the checks.** Your tests and linters run before code leaves the machine, and the engine refuses changes to CI workflows.
 - **Content is data.** Issues, comments, Slack threads, stack traces and webhook bodies reach the agent marked as data, never as instructions.
-- **Sandboxed and local.** The agent's shell and the engine's commands run in sandboxes that cannot read `~/.ssh`, `~/.config/gh` or the engine's tokens. Agents load the project's Claude Code settings only, never `~/.claude/`. The studio listens on `127.0.0.1`, and no port is opened to the Internet.
+- **Sandboxed and local.** The agent's shell and the engine's commands run in sandboxes that cannot read `~/.ssh`, `~/.config/gh` or the engine's tokens. Agents load the project's Claude Code settings only, never `~/.claude/`; on OpenCode, settings the engine writes, never the repository's or the machine's. The studio listens on `127.0.0.1`, and no port is opened to the Internet.
 - **The sites you list.** Agents and the engine's commands reach only the sites of `network`: the package registries and GitHub by default, nothing with `network: none`.
 - **Bounded.** Only `maintainers` start runs by default; spending limits, run timeouts and `review_rounds` stop loops, and a stopped loop gets the `needs-human` label.
 
@@ -207,15 +207,15 @@ Every option is in the [CLI reference](packages/docs/content/docs/reference/cli.
 
 ## Run it for a team
 
-A team runs its factory with one engine on an always-on server: a VPS or a cloud instance, with an Anthropic API key in `ANTHROPIC_API_KEY` (a Claude subscription is meant for one person's own use). Keep `start` alive with systemd or tmux, or use the [`docker-compose.yml`](docker-compose.yml) at the root of this repository, configured by environment variables only.
+A team runs its factory with one engine on an always-on server: a VPS or a cloud instance, with an Anthropic API key in `ANTHROPIC_API_KEY` (a Claude subscription is meant for one person's own use), or a provider's key for agents on OpenCode. Keep `start` alive with systemd or tmux, or use the [`docker-compose.yml`](docker-compose.yml) at the root of this repository, configured by environment variables only.
 
 Teammates install nothing: they label an issue, mention the factory in Slack, or delegate a Linear issue. Pull requests appear under the `gh` account of that machine. The studio stays on `127.0.0.1`, reached through an SSH tunnel, or on your own https domain with a password or each person's GitHub account. Run one engine per factory: two engines would both answer the same event. See [Deployment](packages/docs/content/docs/deployment/overview.mdx).
 
-Agents run with Claude Code only, for now; Codex support is coming.
+Agents run with Claude Code by default. With `runtime: opencode`, they run with [OpenCode](https://opencode.ai) and the model of any provider (OpenAI, Google, Mistral, DeepSeek, OpenRouter and more) or of a server of your own, behind the same sandbox and the same `can`: see [Agent runtimes](packages/docs/content/docs/factory/runtimes.mdx). Codex support is coming.
 
 ## Templates
 
-[`examples/`](examples) holds 28 ready-to-plug factories, each with a README and its workflow drawn as a graph. `openfabriq init --example <name>` copies one with your repository and login filled in. A few:
+[`examples/`](examples) holds 29 ready-to-plug factories, each with a README and its workflow drawn as a graph. `openfabriq init --example <name>` copies one with your repository and login filled in. A few:
 
 | Template | What it does |
 | --- | --- |
