@@ -5,6 +5,7 @@ import { join } from "node:path";
 import {
 	type ChatEvent,
 	chatTurn,
+	condenseTranscript,
 	launcher,
 	OPENCODE_VERSION,
 	opencode,
@@ -181,6 +182,14 @@ it("runs an agent: the engine's tools through the bridge, its own tools and skil
 	expect(requests().every((r) => r.auth === "Bearer <key>")).toBe(true);
 	// An endpoint has no price: the run counts its whole usd_per_run.
 	expect(done?.costUsd).toBe(1);
+	// Its transcript reads like a Claude Code run's: the studio and read_run show it.
+	const transcript = readFileSync(
+		join(projectDir(REPO), "runs", done?.id ?? "", "transcript.jsonl"),
+		"utf8",
+	);
+	expect(condenseTranscript(transcript)).toMatch(
+		/→ mcp__openfabriq__create_issue .*From OpenCode[\s\S]*end: success, 1\.00 USD/,
+	);
 });
 
 it("keeps the agent's shell in the sandbox: no secret, no write outside the run, no site off the network, no provider key", async () => {
