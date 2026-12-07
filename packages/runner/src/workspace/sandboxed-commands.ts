@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync, realpathSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -196,6 +196,31 @@ function sandboxed(
 		.join(" ")}`;
 }
 
+/** `~` as the engine's home: the sandbox's library reads HOME, which a runtime sets to a folder of its own. */
+const homePath = (p: string) =>
+	p === "~" ? homedir() : p.startsWith("~/") ? join(homedir(), p.slice(2)) : p;
+
+const resolveHome = <T extends string | { path: string }>(paths: T[]): T[] =>
+	paths.map((p) =>
+		typeof p === "string"
+			? (homePath(p) as T)
+			: ({ ...(p as { path: string }), path: homePath(p.path) } as T),
+	);
+
+function withHome(config: SandboxRuntimeConfig): SandboxRuntimeConfig {
+	const fs = config.filesystem;
+	return {
+		...config,
+		filesystem: {
+			...fs,
+			denyRead: resolveHome(fs.denyRead),
+			allowWrite: resolveHome(fs.allowWrite),
+			denyWrite: resolveHome(fs.denyWrite),
+			...(fs.allowRead ? { allowRead: resolveHome(fs.allowRead) } : {}),
+		},
+	};
+}
+
 /**
  * The process, `node` and its arguments, that runs the shell line `command` in a sandbox of `config`
  * and exits with its code: its stdio is the command's. The sites the network refused go to
@@ -212,7 +237,7 @@ export function sandboxProcess(
 		"-e",
 		SANDBOX_PROCESS,
 		sandboxLibrary,
-		JSON.stringify(config),
+		JSON.stringify(withHome(config)),
 		// The sandbox gives the network through HTTPS_PROXY only, which Node's fetch ignores without this.
 		`export NODE_USE_ENV_PROXY=1\n${command}`,
 		refusedFile,
