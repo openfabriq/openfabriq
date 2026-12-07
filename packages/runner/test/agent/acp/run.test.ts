@@ -1,4 +1,11 @@
-import { existsSync, mkdtempSync, readFileSync, realpathSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	realpathSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -426,3 +433,49 @@ it.skipIf(unavailable)(
 	},
 	30_000,
 );
+
+it("gives the runtime a copy of the agent's skills in the run's temp folder: its sandbox hides the project's runs, where the engine builds them", async () => {
+	const runDir = realpathSync(mkdtempSync(join(tmpdir(), "openfabriq-run-")));
+	mkdirSync(join(runDir, "plugin/skills/notes"), { recursive: true });
+	writeFileSync(join(runDir, "plugin/skills/notes/SKILL.md"), "Short.\n");
+	let seen: { skills?: string; temp: string; text?: string } | undefined;
+	const launch = acpAgent(
+		(run, temp) => {
+			seen = {
+				...(run.skills ? { skills: run.skills } : {}),
+				temp,
+				text: readFileSync(
+					join(run.skills ?? "", "skills/notes/SKILL.md"),
+					"utf8",
+				),
+			};
+			return {
+				command: process.execPath,
+				args: [FAKE],
+				cwd: runDir,
+				env: {
+					...(process.env as Record<string, string>),
+					FAKE_ACP: JSON.stringify({ turns: [[]] }),
+				},
+			};
+		},
+		{ graceMs: 100, sandbox: false },
+	);
+	await launch({
+		runtime: "opencode",
+		prompt: "Do the task.",
+		instructions: "You are the implementer.",
+		cwd: runDir,
+		model: "mistral/mistral-large-latest",
+		tools: ["read"],
+		network: [],
+		outputs: { tools: [], propose: () => {} },
+		budgetUsd: 2,
+		timeoutMs: 30_000,
+		env: {},
+		transcript: join(runDir, "transcript.jsonl"),
+		skills: join(runDir, "plugin"),
+	});
+	expect(seen?.skills?.startsWith(seen.temp)).toBe(true);
+	expect(seen?.text).toBe("Short.\n");
+});

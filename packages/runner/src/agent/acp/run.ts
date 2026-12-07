@@ -1,4 +1,6 @@
+import { cpSync } from "node:fs";
 import { rm } from "node:fs/promises";
+import { join } from "node:path";
 import {
 	type ContentBlock,
 	type McpServer,
@@ -49,6 +51,17 @@ export interface AcpStart extends AcpCommand {
 	priced?: boolean;
 	/** Once the session has started: the runtime has read its settings. */
 	afterSession?: () => void;
+}
+
+/**
+ * The run with its skills copied into its temp folder: the agent's sandbox hides the project's runs,
+ * where the engine builds the skills folder.
+ */
+function withSkillsIn(temp: string, run: AgentRun): AgentRun {
+	if (!run.skills) return run;
+	const skills = join(temp, "skills");
+	cpSync(run.skills, skills, { recursive: true });
+	return { ...run, skills };
 }
 
 /**
@@ -116,7 +129,7 @@ export function acpAgent(
 				priced: known = true,
 				afterSession,
 				...command
-			} = prepare(run, temp);
+			} = prepare(withSkillsIn(temp, run), temp);
 			priced = known;
 			agent = await start(
 				sandbox ? await sandboxedAcp(command, run, temp, modelHosts) : command,
