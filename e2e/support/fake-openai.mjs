@@ -41,6 +41,11 @@ const server = createServer((req, res) => {
 					: String(req.headers.authorization ?? ""),
 				model: body.model,
 				tools: (body.tools ?? []).map((t) => t.function.name),
+				// What the tools say of themselves: OpenCode's skill tool lists the agent's skills.
+				described: (body.tools ?? [])
+					.map((t) => t.function.description ?? "")
+					.join("\n")
+					.slice(0, 20_000),
 				system: messages
 					.filter((m) => m.role === "system")
 					.map((m) => String(m.content).slice(0, 20_000)),
