@@ -135,7 +135,7 @@ export function acpChat(
 							stop();
 						}
 					},
-					// Read only: the chat's runtime gets no write, no shell and no web (S12).
+					// Read only: the chat's runtime gets no write, no shell and no web.
 					onPermission: (request) => permissionAnswer(request, ["read"]),
 				});
 				const api = hold.agent.connection.agent;

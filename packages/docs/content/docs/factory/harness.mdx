@@ -170,7 +170,7 @@ openfabriq secret set TEST_DATABASE_URL
 The value is read without being displayed, stored in `~/.openfabriq/secrets/<owner>/<repo>.env` (readable by you only), and used from the next run, with no restart. You can also edit that file (`NAME='value'`, one per line), or set the variable in the engine's environment (a container, a systemd `EnvironmentFile`), which wins over the file.
 
 - `start` lists the secrets set nowhere. A run still starts, and the command that needs one fails.
-- Refused in `env` and `secrets`: the engine's own names, starting with `GH_`, `GITHUB_`, `ANTHROPIC_`, `CLAUDE`, `SSH_`, `GIT_`, `OPENFABRIQ_`, `SLACK_`, `LINEAR_` or `SENTRY_`, and a name in both. `env` also refuses `NODE_OPTIONS`, `LD_*` and `DYLD_*`, which change how programs load code.
+- Refused in `env` and `secrets`: the engine's own names, starting with `GH_`, `GITHUB_`, `ANTHROPIC_`, `CLAUDE`, `OPENCODE_`, `SSH_`, `GIT_`, `OPENFABRIQ_`, `SLACK_`, `LINEAR_` or `SENTRY_`, and a name in both. `env` also refuses `NODE_OPTIONS`, `LD_*` and `DYLD_*`, which change how programs load code.
 - An [MCP server](/integrations/mcp/)'s secret is declared on that server, and goes to it alone.
 
 <Callout type="warn">

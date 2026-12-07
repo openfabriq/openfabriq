@@ -237,7 +237,8 @@ it("stops the run at its time: cancel, then the whole process group, its command
 				[toolCall("pending"), { command: ["sleep", "30"] }, { sleep: 60_000 }],
 			],
 		},
-		{ timeoutMs: 300 },
+		// 1.5 s: time for the session to start under a loaded machine, so the stop cancels it.
+		{ timeoutMs: 1500 },
 	);
 	expect(result).toMatchObject({
 		status: "failed",

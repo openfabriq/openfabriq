@@ -2,7 +2,7 @@ import type { Factory } from "./types.js";
 
 /** Variables the engine owns or strips: a factory cannot give them to its commands. */
 const ENGINE =
-	/^(GH_|GITHUB_|ANTHROPIC_|CLAUDE|SSH_|GIT_|OPENFABRIQ_|SLACK_|LINEAR_|SENTRY_)/;
+	/^(GH_|GITHUB_|ANTHROPIC_|CLAUDE|OPENCODE_|SSH_|GIT_|OPENFABRIQ_|SLACK_|LINEAR_|SENTRY_)/;
 
 const SECRET_NAME =
 	/TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|API_?KEY|ACCESS_KEY|PRIVATE_KEY|(^|_)KEY($|_)|^AWS_|^AZURE_|(^|_)DATABASE_URL$/i;

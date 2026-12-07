@@ -29,7 +29,7 @@ model: opus
 ---
 ```
 
-- On `opencode`, `model` is required, as `provider/model`. `sonnet` is Claude Code's alone.
+- On `opencode`, `model` is required, as `provider/model`. `sonnet` is Claude Code's alone, and `validate` refuses a `provider/model` on Claude Code.
 - An agent without `runtime` follows the factory. A reviewer without one follows the agent it reviews, so its `model` must fit there; `validate` says so otherwise.
 - The [native automations](/factory/native-automations/) (the wiki, learning, the answer to mentions) and the studio's [chat](/studio/chat/) run on the factory's runtime and model.
 - Adding, removing or changing a runtime, or moving agents to another provider, is a security change in [`plan`](/factory/plan-and-apply/): their prompts and the code they read go elsewhere.

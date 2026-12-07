@@ -58,6 +58,24 @@ describe("runtime", () => {
 		]);
 	});
 
+	it("refuses a provider's model on Claude Code, but not a Bedrock ARN", () => {
+		expect(messages(files("model: mistral/mistral-large-latest\n"))).toEqual([
+			'factory.yaml: model "mistral/mistral-large-latest" is not a model of claude-code, which runs Claude models like sonnet: add runtime: opencode to run it there',
+		]);
+		expect(
+			messages(files("", "runtime: claude-code\nmodel: openai/gpt-5\n")),
+		).toEqual([
+			'agents/worker/agent.md: model "openai/gpt-5" is not a model of claude-code, which runs Claude models like sonnet: add runtime: opencode to run it there',
+		]);
+		expect(
+			messages(
+				files(
+					"model: arn:aws:bedrock:us-east-1:123456789012:inference-profile/claude\n",
+				),
+			),
+		).toEqual([]);
+	});
+
 	it("lets an agent run on another runtime than the factory's", () => {
 		const { factory, problems } = loadFactory(
 			files("", "runtime: opencode\nmodel: mistral/mistral-small-latest\n"),

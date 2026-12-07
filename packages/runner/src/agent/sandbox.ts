@@ -523,7 +523,7 @@ export function hiddenFromChat(
 }
 
 /**
- * The sandbox of a chat turn's whole process (S12): it reads the project's clone, applied factory and
+ * The sandbox of a chat turn's whole process: it reads the project's clone, applied factory and
  * runs, and the machine but its secrets, any runtime's settings and the rest of the engine's
  * folder; it writes only its temp folder and the runtime's chat state; it reaches the model only.
  */

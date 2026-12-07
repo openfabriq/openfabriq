@@ -93,9 +93,12 @@ export function modelProblem(
 ): string | undefined {
 	if (model === undefined)
 		return `runtime ${runtime} has no default model: name one, like model: ${EXAMPLE_MODEL}`;
-	// Claude Code's models are checked by Claude Code, as before runtimes existed.
-	if (runtime === "opencode" && !/^[^/\s]+\/\S+$/.test(model))
+	// provider/model is OpenCode's form; Claude Code checks its own names, a Bedrock ARN included.
+	const named = /^[^/:\s]+\/\S+$/.test(model);
+	if (runtime === "opencode" && !named)
 		return `model "${model}" is not a model of opencode, which names a provider and its model, like ${EXAMPLE_MODEL}`;
+	if (runtime === "claude-code" && named)
+		return `model "${model}" is not a model of claude-code, which runs Claude models like sonnet: add runtime: opencode to run it there`;
 	return undefined;
 }
 
@@ -106,10 +109,16 @@ export function runtimeProblems(
 ): string[] {
 	if (settings.runtime !== undefined && !known(settings.runtime))
 		return [unknownWord("runtime", settings.runtime, RUNTIMES)];
-	const problem = modelProblem(
-		agentRuntime(settings, factory),
-		agentModel(settings, factory),
-	);
+	const runtime = agentRuntime(settings, factory);
+	// An agent that names no runtime may only review, on the reviewed agent's runtime, where
+	// reviewerProblem checks its model.
+	if (
+		runtime === "claude-code" &&
+		settings !== factory &&
+		settings.runtime === undefined
+	)
+		return [];
+	const problem = modelProblem(runtime, agentModel(settings, factory));
 	return problem ? [problem] : [];
 }
 

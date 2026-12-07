@@ -240,18 +240,19 @@ it("ends the turn quietly when the person leaves in the middle of an answer", as
 });
 
 it("stops a turn after minutes_per_run, whose cost is not measured", async () => {
+	// 1.2 s: time for the session to start under a loaded machine, so the stop cancels it.
 	const { events, received } = await turn(
 		{ turns: [[say("Looking"), { sleep: 5000 }]] },
 		{
 			factory: {
 				...factory,
-				limits: { ...factory.limits, minutes_per_run: 0.005 },
+				limits: { ...factory.limits, minutes_per_run: 0.02 },
 			},
 		},
 	);
 	expect(method(received, "session/cancel")).toBeDefined();
 	expect(events).toContainEqual({
 		type: "error",
-		message: "stopped after 0.005 minutes (minutes_per_run)",
+		message: "stopped after 0.02 minutes (minutes_per_run)",
 	});
 });

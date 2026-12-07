@@ -12,6 +12,7 @@ describe("variables", () => {
 			"GITHUB_TOKEN",
 			"ANTHROPIC_API_KEY",
 			"CLAUDE_CODE_X",
+			"OPENCODE_CONFIG_CONTENT",
 			"SSH_AUTH_SOCK",
 			"GIT_DIR",
 			"OPENFABRIQ_SLACK_BOT_TOKEN",

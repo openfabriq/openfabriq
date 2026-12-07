@@ -4,11 +4,6 @@ All notable changes to openfabriq are listed here. The format follows [Keep a Ch
 
 ### Added
 
-- Agent runtimes: `runtime: opencode` in `factory.yaml` or an `agent.md` runs agents with OpenCode, on the model of any provider OpenCode knows (OpenAI, Anthropic, Google, Mistral, DeepSeek, OpenRouter, Groq…) or of a server of your own, named `provider/model`. Claude Code stays the default. The engine keeps its guarantees on both: no GitHub credential for the agent, outputs limited to `can`, the sandbox, the checks and the limits. The wiki, learning, the answer to mentions and the studio's chat run on the factory's runtime and model.
-- `openfabriq connect provider <id>` keeps a provider's key, tested where the provider lists its models; `OPENFABRIQ_PROVIDER_<ID>_API_KEY` does the same on a server. `openfabriq connect endpoint <name> --url <url>` adds a server with an OpenAI-compatible API (Ollama, vLLM, LM Studio, llama.cpp), whose models the factory names `<name>/<model>`.
-- `plan` shows a runtime or provider change as a security change, and says, when agents move onto OpenCode, that a run can spend past `usd_per_run` during its last turn, that a model without a price counts each run as its whole `usd_per_run`, and that the key sits beside the agent's shell.
-- `doctor` checks OpenCode's version and ripgrep when the factory uses OpenCode. The Docker image installs both.
-- The studio's chat says under each answer the runtime and the model it ran on, and leaves out a cost OpenCode could not measure.
 - Learning: set `learning: true` in `factory.yaml` and the factory studies its failed work each week (Monday 08:00, or your own `schedule`). It proposes a rule by pull request, as a sentence in a skill, an `agent.md` or an `automation.md`. Once you merge it, the engine applies that rule on its own. `openfabriq run learning` runs a batch now, and the studio has a Learning page, a page per lesson and a "Run learning now" button.
 - The studio's factory settings page has an "Answer mentions" row. It says which agents answer a maintainer's `@openfabriq` on pull requests and issues, or that the answer is off, or that nobody answers.
 
@@ -24,6 +19,7 @@ All notable changes to openfabriq are listed here. The format follows [Keep a Ch
 - Runs now use Claude Code's login when it is kept under a custom `CLAUDE_CONFIG_DIR`. Before, `doctor` and `start` said Claude was ready, but every run failed with "Not logged in". Agents cannot read that login's `.credentials.json` either.
 - A typo under `limits` in `factory.yaml` is reported as `limits: unknown key "usd_per_runs". Did you mean "usd_per_run"?`, like the other keys, instead of a raw `Unrecognized key` message.
 - The studio shows a duration under half a second as "<1s" instead of "0s", so a run's log no longer reads as if nothing happened at each step.
+- An agent can no longer write outside its workspace through a link in the repository that points to a file or folder that does not exist yet. The write is refused. Writing a new file inside the workspace still works.
 
 ## [0.2.0] - 2026-11-23
 
