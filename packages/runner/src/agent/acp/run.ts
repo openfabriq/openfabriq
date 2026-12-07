@@ -1,4 +1,4 @@
-import { cpSync } from "node:fs";
+import { appendFileSync, cpSync } from "node:fs";
 import { join } from "node:path";
 import { startBridge } from "../mcp-bridge/server.js";
 import type { AgentLauncher, AgentRun } from "../port.js";
@@ -12,6 +12,7 @@ import {
 	stopFailure,
 	toolEnded,
 	toolStep,
+	turnTokens,
 } from "./events.js";
 import { permissionAnswer } from "./permissions.js";
 import { sandboxedAcp } from "./sandbox.js";
@@ -23,6 +24,7 @@ import {
 	openSession,
 	text,
 } from "./session.js";
+import { acpTranscript } from "./transcript.js";
 
 // A run on an ACP agent: one session, the run's prompt, then the factory's checks at each stop,
 // within the run's time and budget.
@@ -54,7 +56,21 @@ export function acpAgent(
 	{ graceMs = GRACE_MS, sandbox = true } = {},
 ): AgentLauncher {
 	return async (run) => {
-		const state: AcpRunState = { reachedModel: false, turns: 0 };
+		const state: AcpRunState = {
+			reachedModel: false,
+			turns: 0,
+			tokens: { input: 0, output: 0 },
+		};
+		// A few lines a run: one per message, tool call and stderr chunk, written as they come.
+		const file = run.transcript;
+		const line = file
+			? (entry: object) => {
+					try {
+						appendFileSync(file, `${JSON.stringify(entry)}\n`);
+					} catch {}
+				}
+			: undefined;
+		const transcript = line && acpTranscript(line);
 		const temp = runTemp();
 		const hold = acpHold(temp, graceMs);
 		hold.after(run.timeoutMs, () => {
@@ -76,9 +92,10 @@ export function acpAgent(
 			}
 			hold.agent = startAcp(
 				sandbox ? await sandboxedAcp(command, run, temp, modelHosts) : command,
-				run.transcript,
+				line,
 				{
 					onUpdate: ({ update }) => {
+						transcript?.update(update);
 						if (fromModel(update)) state.reachedModel = true;
 						const step = toolStep(update);
 						if (step) run.onStep?.(step);
@@ -121,11 +138,15 @@ export function acpAgent(
 					? [text(run.prompt)]
 					: [text(run.instructions), text(run.prompt)];
 			for (let round = 0; ; round++) {
-				const { stopReason } = await api.request("session/prompt", {
+				const response = await api.request("session/prompt", {
 					sessionId,
 					prompt,
 				});
+				const { stopReason } = response;
 				state.turns++;
+				const tokens = turnTokens(response);
+				state.tokens.input += tokens.input;
+				state.tokens.output += tokens.output;
 				if (state.limit) break;
 				const failure = stopFailure(stopReason);
 				if (failure) state.failure = failure;
@@ -137,12 +158,15 @@ export function acpAgent(
 					break;
 				}
 				prompt = [text(reason)];
+				transcript?.prompt(reason);
 			}
 		} catch (error) {
 			if (!state.limit) state.error = error;
 		} finally {
 			await hold.close();
 		}
-		return acpResult(run, state);
+		const result = acpResult(run, state);
+		transcript?.end(result);
+		return result;
 	};
 }

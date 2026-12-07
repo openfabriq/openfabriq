@@ -21,15 +21,23 @@ export const unbridged = (name: string) =>
 		? name.slice(BRIDGE_SERVER.length + 1)
 		: undefined;
 
+/** A tool call's name as the engine knows it: a tool of the bridge by the name of an output. */
+export function toolName(
+	update: Extract<
+		SessionUpdate,
+		{ sessionUpdate: "tool_call" | "tool_call_update" }
+	>,
+): string | undefined {
+	const name = update.name ?? update.title;
+	if (!name) return undefined;
+	const bridged = unbridged(name);
+	return bridged === undefined ? name : OUTPUT_TOOL_PREFIX + bridged;
+}
+
 /** A tool call the agent starts, named for onStep. */
 export function toolStep(update: SessionUpdate): ToolSummary | undefined {
 	if (update.sessionUpdate !== "tool_call") return undefined;
-	const name = update.name ?? update.title;
-	const bridged = unbridged(name);
-	return describeTool(
-		bridged === undefined ? name : OUTPUT_TOOL_PREFIX + bridged,
-		update.rawInput,
-	);
+	return describeTool(toolName(update) ?? "", update.rawInput);
 }
 
 /** A tool call that ended, done or failed: the code may have changed since a passing stop. */
@@ -48,6 +56,19 @@ export const fromModel = (update: SessionUpdate) =>
 export function sessionCost(update: SessionUpdate): number | undefined {
 	if (update.sessionUpdate !== "usage_update" || !update.cost) return undefined;
 	return update.cost.currency === "USD" ? update.cost.amount : undefined;
+}
+
+/** A turn's tokens, when the agent says them: a field of ACP's unstable schema, which OpenCode fills. */
+export function turnTokens(response: object): {
+	input: number;
+	output: number;
+} {
+	const usage = (
+		response as {
+			usage?: { inputTokens?: number; outputTokens?: number } | null;
+		}
+	).usage;
+	return { input: usage?.inputTokens ?? 0, output: usage?.outputTokens ?? 0 };
 }
 
 /** Why a turn that ended otherwise than by the agent finishing fails the run. */
@@ -98,6 +119,8 @@ export interface AcpRunState {
 	reachedModel: boolean;
 	/** session/prompt requests sent: the first, then one per return to work at the stop. */
 	turns: number;
+	/** The tokens of the turns that said theirs. */
+	tokens: { input: number; output: number };
 	model?: string;
 	/** Which limit the engine stopped the run at. */
 	limit?: "time" | "budget";
@@ -125,8 +148,7 @@ export function acpResult(
 		...(reason === undefined ? {} : { reason }),
 		costUsd: state.costUsd ?? (state.reachedModel ? run.budgetUsd : 0),
 		turns: state.turns,
-		// ACP v1 reports no tokens.
-		tokens: { input: 0, output: 0 },
+		tokens: state.tokens,
 		...(state.model ? { model: state.model } : {}),
 		...(state.mcpUnavailable?.length
 			? { mcpUnavailable: state.mcpUnavailable }

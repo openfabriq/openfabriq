@@ -16,6 +16,7 @@ import {
 	engineTool,
 	type Stop,
 } from "../../../src/agent/port.js";
+import { condenseTranscript } from "../../../src/chat/transcript.js";
 import { sandboxReady } from "../../../src/workspace/sandboxed-commands.js";
 
 const FAKE = join(import.meta.dirname, "fake-agent.mjs");
@@ -108,6 +109,11 @@ const toolCall = (status: string) => ({
 		rawInput: { file_path: "src/app.ts" },
 	},
 });
+const chunk = (sessionUpdate: string) => (text: string) => ({
+	update: { sessionUpdate, content: { type: "text", text } },
+});
+const say = chunk("agent_message_chunk");
+const thought = chunk("agent_thought_chunk");
 const done = {
 	update: {
 		sessionUpdate: "tool_call_update",
@@ -126,7 +132,20 @@ it("runs a turn: the system prompt, the model, each tool call, the cost, and eve
 		{
 			systemPrompt: true,
 			models: ["mistral/mistral-small-latest", "mistral/mistral-large-latest"],
-			turns: [[toolCall("pending"), done, usage(0.42)]],
+			turns: [
+				[
+					thought("Where is it? "),
+					thought("In src."),
+					toolCall("pending"),
+					done,
+					say("Read "),
+					say("it."),
+					usage(0.42),
+					{
+						tokens: { inputTokens: 1200, outputTokens: 80, totalTokens: 1280 },
+					},
+				],
+			],
 		},
 		{ stop },
 	);
@@ -134,7 +153,7 @@ it("runs a turn: the system prompt, the model, each tool call, the cost, and eve
 		status: "succeeded",
 		costUsd: 0.42,
 		turns: 1,
-		tokens: { input: 0, output: 0 },
+		tokens: { input: 1200, output: 80 },
 		model: "mistral/mistral-large-latest",
 	});
 	expect(methods).toEqual([
@@ -157,15 +176,49 @@ it("runs a turn: the system prompt, the model, each tool call, the cost, and eve
 	expect(prompts).toEqual([["Do the task."]]);
 	expect(steps).toEqual(["Read src/app.ts"]);
 	expect(afterTool).toBe(1);
-	// Both ways: each request out and its answer in, each update in.
-	expect(transcript.filter((l) => l.dir === "out")).toHaveLength(4);
+	// The lines a Claude Code run writes: what the studio and read_run read, whatever the runtime.
+	expect(transcript.map(({ timestamp, uuid, ...line }) => line)).toEqual([
+		{
+			type: "assistant",
+			message: {
+				content: [{ type: "thinking", thinking: "Where is it? In src." }],
+			},
+		},
+		{
+			type: "assistant",
+			message: {
+				content: [
+					{
+						type: "tool_use",
+						id: "t1",
+						name: "Read",
+						input: { file_path: "src/app.ts" },
+					},
+				],
+			},
+		},
+		{
+			type: "user",
+			message: {
+				content: [{ type: "tool_result", tool_use_id: "t1", content: "" }],
+			},
+		},
+		{
+			type: "assistant",
+			message: { content: [{ type: "text", text: "Read it." }] },
+		},
+		{
+			type: "result",
+			subtype: "success",
+			is_error: false,
+			errors: [],
+			num_turns: 1,
+			total_cost_usd: 0.42,
+		},
+	]);
 	expect(
-		transcript.some(
-			(l) =>
-				l.dir === "in" &&
-				(l.msg as { method?: string }).method === "session/update",
-		),
-	).toBe(true);
+		condenseTranscript(transcript.map((l) => JSON.stringify(l)).join("\n")),
+	).toContain("agent: Read it.");
 });
 
 it("puts the instructions first in the prompt when the agent takes no system prompt", async () => {

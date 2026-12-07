@@ -66,7 +66,12 @@ it("counts only a cost in USD, and says why a turn the runtime cancelled failed"
 	expect(
 		acpResult(
 			{ budgetUsd: 5, timeoutMs: 60_000 },
-			{ reachedModel: false, turns: 0, error: new Error("spawn ENOENT") },
+			{
+				reachedModel: false,
+				turns: 0,
+				tokens: { input: 0, output: 0 },
+				error: new Error("spawn ENOENT"),
+			},
 		),
 	).toEqual({
 		status: "failed",

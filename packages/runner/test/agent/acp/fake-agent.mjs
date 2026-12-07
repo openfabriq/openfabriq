@@ -112,6 +112,12 @@ const app = agent({ name: "fake" })
 		log({ method: "session/prompt", params });
 		cancelled = false;
 		const steps = scenario.turns[Math.min(turn++, scenario.turns.length - 1)];
+		// The turn's tokens, in the usage field of ACP's unstable schema, as OpenCode answers.
+		const usage = steps.find((step) => step.tokens)?.tokens;
+		const answer = (stopReason) => ({
+			stopReason,
+			...(usage ? { usage } : {}),
+		});
 		for (const step of steps) {
 			if (cancelled) return { stopReason: "cancelled" };
 			if (step.update)
@@ -153,9 +159,9 @@ const app = agent({ name: "fake" })
 				log({ shell: out });
 			}
 			if (step.sleep) await sleep(step.sleep);
-			if (step.stop) return { stopReason: step.stop };
+			if (step.stop) return answer(step.stop);
 		}
-		return { stopReason: cancelled ? "cancelled" : "end_turn" };
+		return answer(cancelled ? "cancelled" : "end_turn");
 	});
 
 app.connect(
