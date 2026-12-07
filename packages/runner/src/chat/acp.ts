@@ -47,6 +47,8 @@ function eventQueue() {
 				settled = true;
 				wake();
 			});
+			// A turn the person stops leaves its request to fail once the process ends: never unhandled.
+			done.catch(() => {});
 			while (true) {
 				while (events.length) yield events.shift() as ChatEvent;
 				if (settled) return await done;
@@ -83,9 +85,15 @@ export function acpChat(
 			let priced = true;
 			let costUsd: number | undefined;
 			let overBudget = false;
+			let overTime = false;
 			/** Replayed history of session/load is not this turn's. */
 			let live = false;
 			session.abort.signal.addEventListener("abort", stop);
+			// A turn whose cost is not measured is still bounded, as a run is.
+			hold.after(session.factory.limits.minutes_per_run * 60_000, () => {
+				overTime = true;
+				stop();
+			});
 			try {
 				const {
 					modelHosts = [],
@@ -182,9 +190,11 @@ export function acpChat(
 				);
 				const failure = overBudget
 					? "stopped at the cost limit of the factory (usd_per_run)"
-					: session.abort.signal.aborted
-						? undefined
-						: stopFailure(stopReason);
+					: overTime
+						? `stopped after ${session.factory.limits.minutes_per_run} minutes (minutes_per_run)`
+						: session.abort.signal.aborted
+							? undefined
+							: stopFailure(stopReason);
 				if (failure) yield { type: "error", message: failure };
 				yield {
 					type: "done",

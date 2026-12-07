@@ -4,7 +4,6 @@ import {
 	existsSync,
 	lstatSync,
 	mkdirSync,
-	mkdtempSync,
 	readdirSync,
 	readFileSync,
 	realpathSync,
@@ -135,18 +134,20 @@ export function otherSessions(
 /**
  * A run's own temp folder, for Claude Code's files and sockets and the shell's TMPDIR under it: its
  * real path, which the sandbox compares. Claude Code puts that TMPDIR there only while the path is
- * short enough for a Unix socket (claudeTempFits), else in the shared /tmp/claude-<uid>. On Linux
- * the shell may open Unix sockets (shellSandbox): the runs' folders sit in /tmp/of-<uid in base 36>,
- * which a shell can neither list nor change (mode 0300, read-only in its sandbox), under names it
- * cannot guess (64 random bits), so no run reaches another's sockets, its browser's daemon.
+ * short enough for a Unix socket (claudeTempFits), else in the shared /tmp/claude-<uid>. The runs'
+ * folders sit in of-<uid in base 36>, which a shell can neither list nor change (mode 0300,
+ * read-only in its sandbox), under names it cannot guess (64 random bits): no run reaches another's
+ * files (an OpenCode run's settings, its conversation) nor, on Linux, where the shell may open Unix
+ * sockets (shellSandbox), its sockets. In /tmp on Linux, short enough for Claude Code; in the
+ * user's temp folder elsewhere, too long for it, as before.
  */
 export function runTemp(
 	platform = process.platform,
 	uid = process.getuid?.() ?? 0,
-	parent = `/tmp/of-${uid.toString(36)}`,
+	parent = platform === "linux"
+		? `/tmp/of-${uid.toString(36)}`
+		: join(realpathSync(tmpdir()), `of-${uid.toString(36)}`),
 ): string {
-	if (platform !== "linux")
-		return mkdtempSync(join(realpathSync(tmpdir()), "openfabriq-agent-"));
 	mkdirSync(parent, { recursive: true, mode: 0o300 });
 	// /tmp is everyone's: a link or another user's folder planted there is refused.
 	const planted = lstatSync(parent);
@@ -155,7 +156,7 @@ export function runTemp(
 	chmodSync(parent, 0o300);
 	const dir = join(parent, randomBytes(8).toString("base64url"));
 	// Too long, every run's shell would share /tmp/claude-<uid>, where it may open sockets.
-	if (!claudeTempFits(dir, uid))
+	if (platform === "linux" && !claudeTempFits(dir, uid))
 		throw new Error(
 			`${dir} is too long for Claude Code to keep the shell's temp folder in it: set a shorter TMPDIR for the engine`,
 		);

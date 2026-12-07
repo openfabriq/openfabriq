@@ -62,7 +62,7 @@ Ollama, vLLM, LM Studio, llama.cpp or any server with an OpenAI-compatible API:
 openfabriq connect endpoint lab --url http://10.0.0.5:11434/v1
 ```
 
-It asks for a key, Enter for none, reads the models the server lists at `/models`, and the factory names them `lab/<model>`. A key travels only over `https`, or `http` to a server on this machine:
+It asks for a key, Enter for none, reads the models the server lists at `/models`, and the factory names them `lab/<model>`. A key travels only over `https`, or `http` to a server on this machine. The URL carries no credential, no user, password or query: the agents can read it, the key they cannot find in a file.
 
 ```yaml title="openfabriq/factory.yaml"
 runtime: opencode
@@ -83,4 +83,6 @@ On Linux, the agent's sandbox has no route to the machine's loopback: use the se
 
 ### The key and the agent's shell
 
-Claude Code reads its key through a helper, out of reach of the agent's shell. OpenCode keeps the key in its own process: the engine removes it from OpenCode's settings once the session starts, and the agent's shell finds it in no file and not in its environment. On Linux without Yama (`/proc/sys/kernel/yama/ptrace_scope` missing or `0`, as in Docker Desktop), the shell can read OpenCode's memory, and the key with it. So give the factory a key of its own, with a spending limit at the provider, and keep the agents' `network` short: the shell reaches the model's host, but no other site you did not list.
+Claude Code reads its key through a helper, out of reach of the agent's shell. OpenCode keeps the key in its own process. The engine removes it from OpenCode's settings once the session starts, so the agent's shell finds it in no file and not in its environment. But OpenCode answers with its settings, key included, on its server on the loopback. That server asks for a password of the run, so no other run reaches it, and the agent's shell inherits that password. On Linux without Yama (`/proc/sys/kernel/yama/ptrace_scope` missing or `0`, as in Docker Desktop), the shell can also read OpenCode's memory.
+
+So count the key as within the agent's reach. Give the factory a key of its own, with a spending limit at the provider, and keep the agents' `network` short: the shell reaches the model's host, but no other site you did not list.

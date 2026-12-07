@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { type Network, networkSites, type Tool } from "@openfabriq/core";
 import type { Secrets } from "../../state/secrets.js";
@@ -209,5 +210,8 @@ export function openCodeEnv(
 		OPENCODE_DISABLE_MODELS_FETCH: "1",
 		OPENCODE_DISABLE_LSP_DOWNLOAD: "1",
 		OPENCODE_EXPERIMENTAL_DISABLE_FILEWATCHER: "1",
+		// Its server on the loopback answers with its settings, the key with them: a password of the
+		// run, so no other run nor process of the machine reads them. Its own shell inherits it.
+		OPENCODE_SERVER_PASSWORD: randomBytes(24).toString("hex"),
 	};
 }

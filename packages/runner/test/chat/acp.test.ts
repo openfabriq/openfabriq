@@ -43,6 +43,8 @@ async function turn(
 	scenario: object,
 	more: Partial<ChatSession> = {},
 	abortAfter?: number,
+	/** The person leaves at this event, as the studio does when they close the page. */
+	leaveAt?: (event: ChatEvent) => boolean,
 ) {
 	const dir = mkdtempSync(join(tmpdir(), "openfabriq-chat-"));
 	mkdirSync(join(dir, "repo"));
@@ -75,8 +77,10 @@ async function turn(
 		costBefore: 0,
 		abort,
 		...more,
-	}))
+	})) {
 		events.push(event);
+		if (leaveAt?.(event)) break;
+	}
 	const received = existsSync(log)
 		? readFileSync(log, "utf8")
 				.trim()
@@ -221,4 +225,33 @@ it("cancels the turn when the person stops it", async () => {
 	);
 	expect(method(received, "session/cancel")).toBeDefined();
 	expect(events.some((e) => e.type === "error")).toBe(false);
+});
+
+it("ends the turn quietly when the person leaves in the middle of an answer", async () => {
+	const { events } = await turn(
+		{ turns: [[say("Looking"), { sleep: 5000 }]] },
+		{},
+		undefined,
+		(e) => e.type === "text",
+	);
+	expect(events.at(-1)).toEqual({ type: "text", delta: "Looking" });
+	// The prompt still waiting fails when the agent's process ends: no unhandled rejection.
+	await new Promise((resolve) => setTimeout(resolve, 500));
+});
+
+it("stops a turn after minutes_per_run, whose cost is not measured", async () => {
+	const { events, received } = await turn(
+		{ turns: [[say("Looking"), { sleep: 5000 }]] },
+		{
+			factory: {
+				...factory,
+				limits: { ...factory.limits, minutes_per_run: 0.005 },
+			},
+		},
+	);
+	expect(method(received, "session/cancel")).toBeDefined();
+	expect(events).toContainEqual({
+		type: "error",
+		message: "stopped after 0.005 minutes (minutes_per_run)",
+	});
 });

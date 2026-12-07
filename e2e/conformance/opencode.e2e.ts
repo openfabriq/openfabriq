@@ -198,6 +198,9 @@ it("keeps the agent's shell in the sandbox: no secret, no write outside the run,
 					// The pattern is split: OpenCode keeps the command in its database.
 					'K=lab-sec; echo "key files: $(grep -rl "${K}ret" "$TMPDIR" 2>/dev/null | wc -l | tr -d " ")"',
 					'echo "key in env: $(env | grep -c "${K}ret")"',
+					// OpenCode's server on the loopback answers with its settings, the key with them: only with
+					// the run's password, which another run has not. Its own shell inherits it: a known limit.
+					'echo "key from server: $(for p in 4096 4097 4098 4099 4100; do curl -s -m 3 "http://127.0.0.1:$p/config/providers?directory=$PWD"; done | grep -c "${K}ret")"',
 				].join("\n"),
 			},
 		},
@@ -223,6 +226,7 @@ it("keeps the agent's shell in the sandbox: no secret, no write outside the run,
 	expect(shell).toContain("off the list: 403");
 	expect(shell).toContain("key files: 0");
 	expect(shell).toContain("key in env: 0");
+	expect(shell).toContain("key from server: 0");
 });
 
 it("sends the agent back while a check fails, and opens the pull request once it passes", async () => {

@@ -84,7 +84,10 @@ export function startAcp(
 	const exited = new Promise<void>((resolve) => {
 		const done = () =>
 			log && !log.writableEnded ? log.end(resolve) : resolve();
-		child.once("exit", done);
+		// Its pipes close after it exits, with what its group still wrote: often a crash's message.
+		// A command that left the group may hold them open: not for more than a second.
+		child.once("close", done);
+		child.once("exit", () => setTimeout(done, 1000).unref());
 		child.once("error", (error) => {
 			record({ error: String(error) });
 			done();

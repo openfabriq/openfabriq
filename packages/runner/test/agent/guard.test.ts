@@ -433,10 +433,14 @@ it("on Linux, puts a run's temp folder where no other run's shell can list it no
 			join(mkdtempSync(join(tmpdir(), "openfabriq-tmp-long-")), "of"),
 		),
 	).toThrow(/too long/);
-	// macOS: as before.
-	expect(runTemp("darwin")).toMatch(
-		new RegExp(`^${realpathSync(tmpdir())}/openfabriq-agent-`),
+	// macOS: the same, in the user's temp folder.
+	const mac = runTemp("darwin", uid);
+	expect(mac).toMatch(
+		new RegExp(
+			`^${realpathSync(tmpdir())}/of-${uid.toString(36)}/[A-Za-z0-9_-]{11}$`,
+		),
 	);
+	expect(() => readdirSync(join(mac, ".."))).toThrow(/EACCES/);
 });
 
 it("keeps the run's temp folder short enough for Claude Code with a 10-digit uid", () => {

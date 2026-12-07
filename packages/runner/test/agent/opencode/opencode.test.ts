@@ -99,7 +99,7 @@ it("starts OpenCode with settings of the run's own, then takes the provider's ke
 	const shell = String(received.find((r) => r.shell)?.shell);
 	// The key is gone from the file the agent's shell reads; OpenCode keeps what it read.
 	expect(shell).toMatch(/^0\n/);
-	expect(shell).toMatch(/home: .*openfabriq-agent-|home: \/tmp\/of-/);
+	expect(shell).toMatch(/home: .*\/of-[0-9a-z]+\//);
 	expect(shell).toContain("You are the triager.");
 	// The instructions are OpenCode's settings, not a block of the prompt.
 	const prompt = received.find((r) => r.method === "session/prompt")

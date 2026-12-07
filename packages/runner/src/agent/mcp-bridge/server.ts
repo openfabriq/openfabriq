@@ -187,6 +187,10 @@ export async function startBridge(
 	await new Promise<void>((resolve, reject) => {
 		listener.once("error", reject);
 		listener.listen(socket, resolve);
+	}).catch(async (error) => {
+		// The factory's servers already started: they would outlive the run.
+		await Promise.all(clients.map((c) => c.close().catch(() => {})));
+		throw error;
 	});
 	return {
 		stdio: {
