@@ -38,12 +38,10 @@ export function AgentCard({
 	agent,
 	stats,
 	href,
-	defaultModel,
 }: {
 	agent: AgentInfo;
 	stats: Stats;
 	href: string;
-	defaultModel: string;
 }) {
 	const agentHue = useAgentHue();
 	return (
@@ -70,7 +68,7 @@ export function AgentCard({
 							{agent.name}
 						</span>
 						<span className="block truncate font-mono text-xs text-fg-3">
-							{agent.model ?? defaultModel}
+							{agent.model ?? "—"}
 							{/* The wiki's agent comes with the engine, not from openfabriq/. */}
 							{agent.builtIn && (
 								<span className="ml-1.5 font-sans">

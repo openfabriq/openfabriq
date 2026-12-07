@@ -5,7 +5,8 @@ export function launcher(runtimes: AgentRuntime[]): AgentLauncher {
 	const byId = new Map(runtimes.map((r) => [r.id, r]));
 	return async (run) => {
 		const runtime = byId.get(run.runtime);
-		if (runtime) return runtime.launch(run);
+		if (runtime)
+			return { ...(await runtime.launch(run)), runtime: run.runtime };
 		return {
 			status: "failed",
 			reason: `runtime ${run.runtime} is not available on this engine: it runs ${[...byId.keys()].join(", ")}`,

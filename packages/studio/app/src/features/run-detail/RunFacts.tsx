@@ -11,6 +11,10 @@ import {
 } from "../../lib/format.js";
 import type { RunRecord } from "../../lib/types.js";
 
+/** Why OpenCode's cost is marked: it prices the tokens from its catalog, not from the bill. */
+const OPENCODE_COST =
+	"OpenCode's estimate at the list price, not your provider's bill";
+
 function Fact({ label, children }: { label: string; children: ReactNode }) {
 	return (
 		<div className="-mt-px flex items-baseline justify-between gap-4 border-t border-line py-2.5">
@@ -105,7 +109,10 @@ export function Facts({
 				</Fact>
 			)}
 			<Fact label="Model">
-				<span className={mono}>{run.model ?? "—"}</span>
+				<span className={mono}>
+					{run.model ?? "—"}
+					{run.runtime ? ` · ${run.runtime}` : ""}
+				</span>
 			</Fact>
 			<Fact label="Tokens">
 				<span className="tnum">
@@ -160,12 +167,19 @@ export function Figures({ run }: { run: RunRecord }) {
 					className={`${value} text-fg`}
 					{...(run.costUsd === undefined
 						? { title: "Known when the run ends" }
-						: {})}
+						: run.runtime === "opencode"
+							? { title: OPENCODE_COST }
+							: {})}
 				>
 					{run.costUsd === undefined ? (
 						<span className="text-fg-3">—</span>
 					) : (
-						money(run.costUsd)
+						<>
+							{money(run.costUsd)}
+							{run.runtime === "opencode" && (
+								<span className="ml-1 text-xs font-normal text-fg-3">est.</span>
+							)}
+						</>
 					)}
 				</dd>
 			</div>

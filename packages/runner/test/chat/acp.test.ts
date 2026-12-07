@@ -221,7 +221,8 @@ it("cancels the turn when the person stops it", async () => {
 	const { events, received } = await turn(
 		{ turns: [[say("Looking"), { sleep: 5000 }]] },
 		{},
-		300,
+		// 1.5 s: time for the session to start under a loaded machine, so the stop cancels it.
+		1500,
 	);
 	expect(method(received, "session/cancel")).toBeDefined();
 	expect(events.some((e) => e.type === "error")).toBe(false);

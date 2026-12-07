@@ -59,6 +59,7 @@ export {
 export {
 	agentModel,
 	agentRuntime,
+	factoryModel,
 	factoryRuntime,
 	followingReviewers,
 	runtimePlaces,

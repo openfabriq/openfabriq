@@ -1,9 +1,13 @@
 import {
 	type Automation,
+	agentModel,
 	agentOrder,
+	agentRuntime,
 	cronWords,
 	type Factory,
 	type FactoryFiles,
+	factoryModel,
+	factoryRuntime,
 	nextRun,
 	resourceFolder,
 } from "@openfabriq/core";
@@ -47,7 +51,8 @@ export function agentsView(
 	return {
 		repository,
 		name: factory.name,
-		model: factory.model,
+		runtime: factoryRuntime(factory),
+		model: factoryModel(factory),
 		limits: factory.limits,
 		// The factory's harness: what agents can run, and what judges their code.
 		...(factory.commands ? { commands: factory.commands } : {}),
@@ -59,6 +64,9 @@ export function agentsView(
 			.sort((a, b) => rank(a.name) - rank(b.name))
 			.map((agent) => ({
 				...agent,
+				// Where it runs, written or followed: the factory's, else its runtime's default model.
+				runtime: agentRuntime(agent, factory),
+				model: agentModel(agent, factory),
 				automations: automations
 					.filter((a) => a.agent === agent.name)
 					.map(withSchedules),

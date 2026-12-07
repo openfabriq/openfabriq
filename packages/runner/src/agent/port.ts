@@ -92,6 +92,8 @@ export interface AgentResult {
 	turns: number;
 	tokens: { input: number; output: number };
 	model?: string;
+	/** The runtime that ran it: the launcher says it. */
+	runtime?: Runtime;
 	/** Listed MCP tools and servers the agent engine could not offer: the run went on without them. */
 	mcpUnavailable?: string[];
 }

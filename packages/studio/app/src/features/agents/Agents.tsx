@@ -106,7 +106,6 @@ export function Agents({
 										agent={a}
 										stats={agentStats(runsOf(a.name))}
 										href={agentHref(a.name, project)}
-										defaultModel={data.model}
 									/>
 								))}
 							</ul>

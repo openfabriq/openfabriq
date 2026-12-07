@@ -12,11 +12,15 @@ const done = (model: string): AgentResult => ({
 
 const run = (runtime: AgentRun["runtime"]) => ({ runtime }) as AgentRun;
 
-it("hands each run to the adapter of its runtime, and fails a run whose runtime the engine lacks", async () => {
+it("hands each run to the adapter of its runtime, which its result names, and fails a run whose runtime the engine lacks", async () => {
 	const launch = launcher([
 		{ id: "claude-code", launch: async () => done("claude") },
 	]);
-	expect((await launch(run("claude-code"))).model).toBe("claude");
+	// The result says the runtime that ran it: the journal keeps it, the studio reads its cost by it.
+	expect(await launch(run("claude-code"))).toMatchObject({
+		model: "claude",
+		runtime: "claude-code",
+	});
 	expect(await launch(run("opencode"))).toMatchObject({
 		status: "failed",
 		reason:

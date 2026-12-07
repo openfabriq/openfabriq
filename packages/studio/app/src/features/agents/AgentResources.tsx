@@ -23,13 +23,36 @@ import { harnessOf, writesOf } from "./agent-facts.js";
 
 // What an agent works with: its tools, MCP servers, harness and skills.
 
-/** The agent's tools, in words, and the Claude Code tools each one opens (runner/agent.ts). */
-const TOOLS: Record<string, [LucideIcon, string, string]> = {
-	read: [Search, "Read the code", "Read · Grep · Glob"],
-	edit: [FilePen, "Edit files", "Edit · Write"],
-	shell: [SquareTerminal, "Run commands", "Bash"],
-	web: [Globe, "Browse the web", "WebFetch · WebSearch"],
-	commands: [ListChecks, "Run the project's commands", "run_command"],
+/** The agent's tools, in words, and the tools of each runtime they open (the runner's adapters). */
+const TOOLS: Record<string, [LucideIcon, string, Record<string, string>]> = {
+	read: [
+		Search,
+		"Read the code",
+		{
+			"claude-code": "Read · Grep · Glob",
+			opencode: "read · glob · grep · list",
+		},
+	],
+	edit: [
+		FilePen,
+		"Edit files",
+		{ "claude-code": "Edit · Write", opencode: "edit" },
+	],
+	shell: [
+		SquareTerminal,
+		"Run commands",
+		{ "claude-code": "Bash", opencode: "bash" },
+	],
+	web: [
+		Globe,
+		"Browse the web",
+		{ "claude-code": "WebFetch · WebSearch", opencode: "webfetch · websearch" },
+	],
+	commands: [
+		ListChecks,
+		"Run the project's commands",
+		{ "claude-code": "run_command", opencode: "run_command" },
+	],
 };
 
 /** What the agent can run by name, and what judges the code it changes. */
@@ -149,7 +172,11 @@ export function Tools({ agent }: { agent: AgentInfo }) {
 			) : (
 				<ul className="space-y-3">
 					{agent.tools.map((t) => {
-						const [Icon, words, claude] = TOOLS[t] ?? [Bot, t, ""];
+						const [Icon, words, names] = TOOLS[t] ?? [
+							Bot,
+							t,
+							{} as Record<string, string>,
+						];
 						return (
 							<li key={t} className="flex gap-3">
 								<span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sunken ring-1 ring-line">
@@ -160,7 +187,7 @@ export function Tools({ agent }: { agent: AgentInfo }) {
 										{words}
 									</span>
 									<span className="block font-mono text-xs text-fg-3">
-										{claude}
+										{names[agent.runtime] ?? ""}
 									</span>
 								</span>
 							</li>
