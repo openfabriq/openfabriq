@@ -33,11 +33,18 @@ export async function connectProvider(
 				: `"${id}" is not a provider OpenCode calls with a key; models.dev lists them. For another OpenAI-compatible server: openfabriq connect endpoint ${id} --url <its base URL>`,
 		};
 	}
-	const providers = readSecrets().providers ?? {};
+	// The file alone: a key of the environment stays there, never copied to the file.
+	const providers = readSecrets({}).providers ?? {};
 	if (options.remove) {
 		const { [id]: _, ...kept } = providers;
 		writeSecrets("providers", kept);
-		return { code: 0, output: `${provider.name} removed.` };
+		const variable = `OPENFABRIQ_PROVIDER_${id.toUpperCase().replaceAll("-", "_")}_API_KEY`;
+		return {
+			code: 0,
+			output: process.env[variable]
+				? `${provider.name} removed from ${secretsPath()}. ${variable} still gives its key: unset it too.`
+				: `${provider.name} removed.`,
+		};
 	}
 	deps.print(
 		`${provider.name}: the agents with runtime: opencode and a model ${id}/<model> call it with this key. It stays on this machine, where no agent reads it.\n`,

@@ -15,6 +15,38 @@ const DEFAULT_MODEL: Partial<Record<Runtime, string>> = {
 	"claude-code": "sonnet",
 };
 
+/**
+ * Each reviewer that follows the agent it reviews onto another runtime than its own, with what it
+ * runs on there: a reviewer without a runtime runs where the reviewed agent does.
+ */
+export function followingReviewers<A extends Settings & { name: string }>(
+	factory: Settings & {
+		agents: Record<string, A>;
+		automations: Record<string, { agent: string; reviewedBy?: string }>;
+	},
+) {
+	const found = new Map<
+		string,
+		{ reviewer: A; reviewed: A; runtime: Runtime; model: string | undefined }
+	>();
+	for (const automation of Object.values(factory.automations)) {
+		const reviewer = automation.reviewedBy
+			? factory.agents[automation.reviewedBy]
+			: undefined;
+		const reviewed = factory.agents[automation.agent];
+		if (!reviewer || !reviewed || reviewer.runtime) continue;
+		const runtime = agentRuntime(reviewer, factory, reviewed);
+		if (runtime === agentRuntime(reviewer, factory)) continue;
+		found.set(`${reviewer.name} ${reviewed.name}`, {
+			reviewer,
+			reviewed,
+			runtime,
+			model: agentModel(reviewer, factory, reviewed),
+		});
+	}
+	return [...found.values()];
+}
+
 /** A model of each runtime without a default, for the messages. */
 const EXAMPLE_MODEL = "mistral/mistral-large-latest";
 

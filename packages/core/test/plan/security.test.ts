@@ -45,7 +45,7 @@ type Lines = { security?: string[]; settings?: string[] };
 const OPENCODE = [
 	"  on opencode, a run can spend past usd_per_run during one turn: OpenCode tells the cost when the turn ends",
 	"  on opencode, a model without a price, like an endpoint of your own, counts each run as its whole usd_per_run",
-	"  OpenCode keeps the provider's key in its process, beside the agent's shell: give it a key of its own, with a spending limit at the provider",
+	"  OpenCode keeps the provider's key in its process, within reach of the agent's shell: give it a key of its own, with a spending limit at the provider",
 ];
 
 /**
@@ -866,4 +866,52 @@ it("tells once what OpenCode changes, under the first line that puts work on it"
 		...OPENCODE,
 	]);
 	expect(plan.security.filter((l) => l.startsWith("  "))).toHaveLength(3);
+});
+
+it("tells where an agent's own model sends its work, even without a runtime of its own", () => {
+	const before = onOpencode("mistral/mistral-large-latest");
+	const after = load({
+		...Object.fromEntries(
+			Object.entries(BASE).map(([path, text]) => [
+				path,
+				path.startsWith("agents/")
+					? (text as string).replace(/^model: opus\n/m, "")
+					: text,
+			]),
+		),
+		"factory.yaml": YAML.replace(
+			"model: sonnet",
+			"runtime: opencode\nmodel: mistral/mistral-large-latest",
+		),
+		...agent(
+			"triage",
+			"description: Triage\ntools: [read]\nmodel: openai/gpt-4.1",
+		),
+	});
+	expect(planChanges(before, after, [], NO_FILES).security).toEqual([
+		"~ agent triage now runs on opencode, model openai/gpt-4.1 (was opencode, model mistral/mistral-large-latest): its prompts and the code it reads go to openai",
+	]);
+});
+
+it("tells where a reviewer that follows the agent it reviews sends the change", () => {
+	const implementer = (BASE["agents/implementer/agent.md"] as string).replace(
+		"model: opus",
+		"runtime: opencode\nmodel: mistral/mistral-large-latest",
+	);
+	const after = sdlc("", {
+		"agents/implementer/agent.md": implementer,
+		...agent(
+			"checker",
+			"description: Checks\ntools: [read]\nmodel: openai/gpt-4.1",
+		),
+		...automation(
+			"build",
+			"when:\n  issue.labeled: { labels: [build] }\nagent: implementer\nreviewed_by: checker\ncan: [create_pull_request]",
+		),
+	});
+	expect(planChanges(sdlc(), after, [], NO_FILES).security).toEqual(
+		expect.arrayContaining([
+			"~ agent checker, reviewing implementer, runs on opencode, model openai/gpt-4.1 (was claude-code, model sonnet): the change it reads goes to openai",
+		]),
+	);
 });

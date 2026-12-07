@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { projectDir, recordRefusals, skillHash } from "@openfabriq/runner";
 import { expect, it } from "vitest";
 import { doctorCommand } from "../../src/commands/doctor.js";
@@ -311,4 +311,38 @@ it("says when OpenCode is missing or another version", async () => {
 	expect(other.output).toContain(
 		"! ripgrep (rg) is not installed: OpenCode's skill tool needs it",
 	);
+});
+
+it("checks OpenCode for one agent on it in a factory on Claude Code, and for its reviewer that follows it", async () => {
+	process.env.OPENFABRIQ_HOME = mkdtempSync(join(tmpdir(), "openfabriq-home-"));
+	const repo = mkdtempSync(join(tmpdir(), "openfabriq-doctor-"));
+	const files: Record<string, string> = {
+		"factory.yaml": "name: F\nrepository: acme/app\nmaintainers: [alice]\n",
+		"agents/worker/agent.md":
+			"---\ndescription: Works\ntools: [read]\nruntime: opencode\nmodel: mistral/mistral-large-latest\n---\nWork.\n",
+		"agents/checker/agent.md":
+			"---\ndescription: Checks\ntools: [read]\nmodel: openai/gpt-4.1\n---\nCheck.\n",
+		"automations/go/automation.md":
+			"---\nwhen:\n  issue.labeled: { labels: [go] }\nagent: worker\nreviewed_by: checker\ncan: [create_pull_request]\n---\nGo.\n",
+	};
+	for (const [path, text] of Object.entries(files)) {
+		mkdirSync(dirname(join(repo, "openfabriq", path)), { recursive: true });
+		writeFileSync(join(repo, "openfabriq", path), text);
+	}
+	writeFileSync(
+		join(process.env.OPENFABRIQ_HOME as string, "secrets.json"),
+		JSON.stringify({ providers: { mistral: { api_key: "k" } } }),
+	);
+	const result = await doctorCommand(
+		repo,
+		withOpenCode(["rg"], "1.19.6"),
+		"darwin",
+	);
+	expect(result.output).toContain(
+		"✓ OpenCode 1.19.6, the version the engine was tried on",
+	);
+	expect(result.output).toContain(
+		"✓ mistral/mistral-large-latest: Mistral is connected",
+	);
+	expect(result.output).toContain("✗ openai/gpt-4.1:");
 });

@@ -2,6 +2,7 @@ import {
 	agentModel,
 	agentRuntime,
 	factoryRuntime,
+	followingReviewers,
 } from "../../factory/runtime.js";
 import type { Agent, Factory } from "../../factory/types.js";
 import type { Runtime } from "../../vocabulary.js";
@@ -28,7 +29,7 @@ const moved = (was: Place, now: Place) =>
 const OPENCODE_NOTES = [
 	"  on opencode, a run can spend past usd_per_run during one turn: OpenCode tells the cost when the turn ends",
 	"  on opencode, a model without a price, like an endpoint of your own, counts each run as its whole usd_per_run",
-	"  OpenCode keeps the provider's key in its process, beside the agent's shell: give it a key of its own, with a spending limit at the provider",
+	"  OpenCode keeps the provider's key in its process, within reach of the agent's shell: give it a key of its own, with a spending limit at the provider",
 ];
 
 const agentPlace = (agent: Agent, factory: Factory): Place => ({
@@ -51,8 +52,12 @@ export function runtimeChanges(
 		security.push(...OPENCODE_NOTES);
 	};
 	const now: Place = { runtime: factoryRuntime(after), model: after.model };
-	if (before) {
-		const was: Place = { runtime: factoryRuntime(before), model: before.model };
+	const then: Place | undefined = before && {
+		runtime: factoryRuntime(before),
+		model: before.model,
+	};
+	if (then) {
+		const was = then;
 		if (moved(was, now))
 			add(
 				`~ agents now run on ${text(now)} (was ${text(was)}): their prompts and the code they read go to ${receiver(now)}`,
@@ -70,15 +75,38 @@ export function runtimeChanges(
 	);
 	for (const agent of agents) {
 		const previous = before?.agents[agent.name];
-		// An agent that follows the factory moves with it: the line above says it.
-		if (!agent.runtime && !previous?.runtime) continue;
 		const place = agentPlace(agent, after);
 		const was = previous && before ? agentPlace(previous, before) : now;
 		if (!moved(was, place)) continue;
+		// An agent where the factory was and is moves with it: the line above says it.
+		if (!moved(place, now) && !moved(was, then ?? now)) continue;
 		add(
 			previous
 				? `~ agent ${agent.name} now runs on ${text(place)} (was ${text(was)}): its prompts and the code it reads go to ${receiver(place)}`
 				: `+ agent ${agent.name} runs on ${text(place)}: its prompts and the code it reads go to ${receiver(place)}`,
+			was,
+			place,
+		);
+	}
+	// A reviewer that follows the agent it reviews elsewhere sends the change there.
+	const reviewersBefore = before ? followingReviewers(before) : [];
+	for (const { reviewer, reviewed, runtime, model } of followingReviewers(
+		after,
+	)) {
+		const place: Place = { runtime, model };
+		const earlier = reviewersBefore.find(
+			(r) =>
+				r.reviewer.name === reviewer.name && r.reviewed.name === reviewed.name,
+		);
+		const previous = before?.agents[reviewer.name];
+		const was: Place = earlier
+			? { runtime: earlier.runtime, model: earlier.model }
+			: previous && before
+				? agentPlace(previous, before)
+				: now;
+		if (!moved(was, place)) continue;
+		add(
+			`~ agent ${reviewer.name}, reviewing ${reviewed.name}, runs on ${text(place)} (was ${text(was)}): the change it reads goes to ${receiver(place)}`,
 			was,
 			place,
 		);

@@ -4,6 +4,7 @@ import {
 	agentRuntime,
 	type Factory,
 	factoryRuntime,
+	followingReviewers,
 	IMPORTED_SKILLS,
 	machineNeeds,
 	readImportedSkills,
@@ -230,6 +231,8 @@ async function openCodeLines(
 		const model = agentModel(agent, factory);
 		if (agentRuntime(agent, factory) === "opencode" && model) models.add(model);
 	}
+	for (const { runtime, model } of followingReviewers(factory))
+		if (runtime === "opencode" && model) models.add(model);
 	if (!models.size) return [];
 	const install = `npm install -g opencode-ai@${OPENCODE_VERSION}`;
 	const version = await run("opencode", ["--version"]).then(

@@ -44,6 +44,24 @@ it("tests a provider's key, then keeps it on this machine beside the others", as
 	});
 });
 
+it("never copies a key of the environment to the file, and says when one still gives a removed provider", async () => {
+	process.env.OPENFABRIQ_PROVIDER_OPENAI_API_KEY = "sk-env";
+	try {
+		await connectCommand("provider", deps(["m-key"]), { name: "mistral" });
+		expect(saved()).toEqual({ providers: { mistral: { api_key: "m-key" } } });
+		const removed = await connectCommand("provider", deps([]), {
+			name: "openai",
+			remove: true,
+		});
+		expect(removed.output).toContain(
+			"OPENFABRIQ_PROVIDER_OPENAI_API_KEY still gives its key: unset it too.",
+		);
+		expect(saved()).toEqual({ providers: { mistral: { api_key: "m-key" } } });
+	} finally {
+		delete process.env.OPENFABRIQ_PROVIDER_OPENAI_API_KEY;
+	}
+});
+
 it("saves no key the provider refuses, and one it cannot test with a warning", async () => {
 	expect(
 		await connectCommand("provider", deps(["bad"], { status: 401 }), {
@@ -177,4 +195,18 @@ it("removes an endpoint", async () => {
 		await connectCommand("endpoint", deps([]), { name: "lab", remove: true }),
 	).toEqual({ code: 0, output: "Endpoint lab removed." });
 	expect(saved()).toEqual({ endpoints: {} });
+});
+
+it("refuses an endpoint's URL that carries a credential", async () => {
+	for (const url of [
+		"https://user:pass@gw.example/v1",
+		"https://gw.example/v1?api-key=secret",
+	])
+		expect(
+			await connectCommand("endpoint", deps([""]), { name: "gw", url }),
+		).toMatchObject({
+			code: 1,
+			output: expect.stringContaining("would carry a secret"),
+		});
+	expect(calls).toEqual([]);
 });

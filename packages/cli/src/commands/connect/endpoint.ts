@@ -40,6 +40,14 @@ export async function connectEndpoint(
 	}
 	if (!options.url || !URL.canParse(options.url))
 		return { code: 1, output: USAGE };
+	// The URL goes in OpenCode's settings, which the agent's shell reads: only the key is kept apart.
+	const parsed = new URL(options.url);
+	if (parsed.username || parsed.password || parsed.search || parsed.hash)
+		return {
+			code: 1,
+			output:
+				"The URL would carry a secret into the agents' reach: give the server's address alone, and its key when asked. Nothing was saved.",
+		};
 	const url = options.url.replace(/\/+$/, "");
 	const key = (
 		await deps.ask("API key (Enter if it needs none): ", { secret: true })
