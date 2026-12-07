@@ -98,8 +98,8 @@ export function acpTranscript(
 				input: undefined,
 				at: now(),
 			};
-			const name = toolName(update);
-			if (name) call.name = name;
+			// The first title names the tool; OpenCode's later ones say what it read or ran.
+			if (!call.name) call.name = toolName(update) ?? "";
 			if (update.rawInput !== undefined) call.input = update.rawInput;
 			calls.set(update.toolCallId, call);
 			if (update.status !== "completed" && update.status !== "failed") return;

@@ -114,10 +114,12 @@ const chunk = (sessionUpdate: string) => (text: string) => ({
 });
 const say = chunk("agent_message_chunk");
 const thought = chunk("agent_thought_chunk");
+// OpenCode titles a call by its tool when it starts, then by what it read: the name stays the tool's.
 const done = {
 	update: {
 		sessionUpdate: "tool_call_update",
 		toolCallId: "t1",
+		title: "app.ts",
 		status: "completed",
 	},
 };
