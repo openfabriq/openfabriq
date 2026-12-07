@@ -15,15 +15,21 @@ import type { AgentResult, AgentRun } from "../port.js";
 // What an ACP agent says during a run, read by pure functions: its tool calls, its cost, how a turn
 // ended, and the run's result.
 
+/** A tool of the bridge by its own name: a runtime names an MCP server's tools its way (OpenCode: openfabriq_add_comment). */
+export const unbridged = (name: string) =>
+	name.startsWith(`${BRIDGE_SERVER}_`)
+		? name.slice(BRIDGE_SERVER.length + 1)
+		: undefined;
+
 /** A tool call the agent starts, named for onStep. */
 export function toolStep(update: SessionUpdate): ToolSummary | undefined {
 	if (update.sessionUpdate !== "tool_call") return undefined;
 	const name = update.name ?? update.title;
-	// A runtime names an MCP server's tools its own way (OpenCode: openfabriq_add_comment).
-	const bridged = name.startsWith(`${BRIDGE_SERVER}_`)
-		? OUTPUT_TOOL_PREFIX + name.slice(BRIDGE_SERVER.length + 1)
-		: name;
-	return describeTool(bridged, update.rawInput);
+	const bridged = unbridged(name);
+	return describeTool(
+		bridged === undefined ? name : OUTPUT_TOOL_PREFIX + bridged,
+		update.rawInput,
+	);
 }
 
 /** A tool call that ended, done or failed: the code may have changed since a passing stop. */

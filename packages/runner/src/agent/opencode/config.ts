@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { type Network, networkSites, type Tool } from "@openfabriq/core";
+import type { Secrets } from "../../state/secrets.js";
 import { BRIDGE_SERVER } from "../mcp-bridge/server.js";
 import { MORE_THAN_A_KEY, PROVIDERS } from "./providers.js";
 
@@ -9,14 +10,7 @@ import { MORE_THAN_A_KEY, PROVIDERS } from "./providers.js";
 // home folder reaches the model or runs (AGENTS.md, opencode.json, .opencode/, ~/.claude, plugins).
 
 /** The model providers the operator connected ("openfabriq connect provider", "connect endpoint"). */
-export interface Connections {
-	/** Providers of OpenCode's catalog, by id: openai, anthropic, mistral… */
-	providers?: Record<string, { api_key?: string }>;
-	endpoints?: Record<
-		string,
-		{ url: string; api_key?: string; models: string[] }
-	>;
-}
+export type Connections = Pick<Secrets, "providers" | "endpoints">;
 
 export interface ModelProvider {
 	id: string;

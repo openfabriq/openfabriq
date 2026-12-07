@@ -149,7 +149,6 @@ it("keeps what answered, and a cost the runtime did not measure as such", () => 
 	expect(turn).toMatchObject({
 		runtime: "opencode",
 		model: "mistral/mistral-large-latest",
-		costUsd: 0,
-		unmeasured: true,
 	});
+	expect(turn.costUsd).toBeUndefined();
 });

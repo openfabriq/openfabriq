@@ -30,9 +30,7 @@ export const toThreadMessage = (m: ChatMessage): ThreadMessageLike => {
 			custom: {
 				...(turn.runtime ? { runtime: turn.runtime } : {}),
 				...(turn.model ? { model: turn.model } : {}),
-				...(turn.costUsd !== undefined && !turn.unmeasured
-					? { costUsd: turn.costUsd }
-					: {}),
+				...(turn.costUsd !== undefined ? { costUsd: turn.costUsd } : {}),
 				...(turn.durationMs !== undefined
 					? { durationMs: turn.durationMs }
 					: {}),

@@ -54,33 +54,44 @@ const transportOf = (server: McpServer) =>
 				stderr: "ignore",
 			});
 
-/** The factory's servers the agent names, connected, with the listed tools each has. */
-async function connectServers(mcp: AgentMcp | undefined) {
+/** One of the factory's servers, connected, with the listed tools it has and those it lacks. */
+async function connectServer(
+	server: string,
+	listed: string[],
+	reach: McpServer | undefined,
+) {
 	const unavailable: string[] = [];
-	const clients: Client[] = [];
-	const proxied = new Map<string, { client: Client; tool: McpTool }>();
-	for (const [server, listed] of Object.entries(mcp?.tools ?? {})) {
-		const reach = mcp?.servers[server];
-		if (!reach) {
-			unavailable.push(`${server} (not in the factory)`);
-			continue;
+	const proxied: [string, { client: Client; tool: McpTool }][] = [];
+	if (!reach)
+		return { unavailable: [`${server} (not in the factory)`], proxied };
+	const client = new Client({ name: "openfabriq", version: "1" });
+	try {
+		await client.connect(transportOf(reach));
+		const { tools } = await client.listTools();
+		for (const name of listed) {
+			const tool = tools.find((t) => t.name === name);
+			if (tool) proxied.push([proxiedName(server, name), { client, tool }]);
+			else unavailable.push(`${server}.${name}`);
 		}
-		const client = new Client({ name: "openfabriq", version: "1" });
-		try {
-			await client.connect(transportOf(reach));
-			clients.push(client);
-			const { tools } = await client.listTools();
-			for (const name of listed) {
-				const tool = tools.find((t) => t.name === name);
-				if (tool) proxied.set(proxiedName(server, name), { client, tool });
-				else unavailable.push(`${server}.${name}`);
-			}
-		} catch (error) {
-			unavailable.push(`${server} (failed: ${String(error)})`);
-			await client.close().catch(() => {});
-		}
+		return { client, unavailable, proxied };
+	} catch (error) {
+		await client.close().catch(() => {});
+		return { unavailable: [`${server} (failed: ${String(error)})`], proxied };
 	}
-	return { unavailable, clients, proxied };
+}
+
+/** The factory's servers the agent names, connected together, with the listed tools each has. */
+async function connectServers(mcp: AgentMcp | undefined) {
+	const servers = await Promise.all(
+		Object.entries(mcp?.tools ?? {}).map(([server, listed]) =>
+			connectServer(server, listed, mcp?.servers[server]),
+		),
+	);
+	return {
+		unavailable: servers.flatMap((s) => s.unavailable),
+		clients: servers.flatMap((s) => (s.client ? [s.client] : [])),
+		proxied: new Map(servers.flatMap((s) => s.proxied)),
+	};
 }
 
 /** The MCP server one bridge connection talks to. */

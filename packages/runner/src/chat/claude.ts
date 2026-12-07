@@ -7,7 +7,11 @@ import {
 } from "@anthropic-ai/claude-agent-sdk";
 import { OUTPUT_TOOL_PREFIX } from "@openfabriq/core";
 import { claudeExecutable, claudeTools } from "../agent/claude.js";
-import { credentialFreeEnv, prepareClaudeAuth } from "../agent/env.js";
+import {
+	credentialFreeEnv,
+	ENGINE_AUTHOR,
+	prepareClaudeAuth,
+} from "../agent/env.js";
 import { insideOnly } from "../agent/guard.js";
 import { lockedDownOptions } from "../agent/locked-down.js";
 import { repoSettings } from "../agent/repo-settings.js";
@@ -81,11 +85,8 @@ function chatOptions({
 /** The chat on Claude Code; `run` is the SDK's query, a fake one in tests. */
 export const claudeChat = (run: typeof query = query): ChatRuntime => ({
 	id: "claude-code",
-	capabilities: { resume: true, reasoning: true, suggestions: true },
 	async *turn(session) {
-		const auth = prepareClaudeAuth(
-			credentialFreeEnv({ name: "openfabriq", email: "openfabriq@localhost" }),
-		);
+		const auth = prepareClaudeAuth(credentialFreeEnv(ENGINE_AUTHOR));
 		const repoDir = join(session.dir, "repo");
 		// The clone's settings, as for agents: their env cannot set Claude Code's own (ANTHROPIC_BASE_URL
 		// would send the login or the API key elsewhere), and a credential helper is a command the

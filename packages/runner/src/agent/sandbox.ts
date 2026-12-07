@@ -221,6 +221,19 @@ export function homeSockets(
 	return found;
 }
 
+/** A path of the sandbox's rules with `~` as the machine's home, which no helper's HOME may change. */
+export const homePath = (p: string) =>
+	p === "~" ? homedir() : p.startsWith("~/") ? join(homedir(), p.slice(2)) : p;
+
+/** A folder's entries as paths, listed by `list`: none when it cannot be read. */
+const entriesOf = (list: (dir: string) => string[]) => (dir: string) => {
+	try {
+		return list(dir).map((name) => join(dir, name));
+	} catch {
+		return [];
+	}
+};
+
 /**
  * The worktrees of the other runs, of every project of the engine: a run's commands read the
  * engine's folder, and on Linux open any Unix socket, so another run's sockets would be in reach.
@@ -230,13 +243,7 @@ export function otherWorktrees(
 	projects = join(home(), "projects"),
 	list = (dir: string): string[] => readdirSync(dir),
 ): string[] {
-	const entries = (dir: string) => {
-		try {
-			return list(dir).map((name) => join(dir, name));
-		} catch {
-			return [];
-		}
-	};
+	const entries = entriesOf(list);
 	return entries(projects)
 		.flatMap(entries)
 		.flatMap((repo) => entries(join(repo, "worktrees")))
@@ -338,9 +345,7 @@ export function shellSandbox(
 		: null,
 ): SandboxSettings {
 	const denyRead = [...secretPaths(secrets), ...others, ...(sockets ?? [])];
-	const denied = new Set(
-		denyRead.map((p) => (p.startsWith("~/") ? join(homedir(), p.slice(2)) : p)),
-	);
+	const denied = new Set(denyRead.map((p) => homePath(p)));
 	return {
 		enabled: true,
 		// A run whose sandbox cannot start fails: it never runs unsandboxed.
@@ -386,13 +391,7 @@ export function otherRuns(
 	projects = join(home(), "projects"),
 	list = (dir: string): string[] => readdirSync(dir),
 ): string[] {
-	const entries = (dir: string) => {
-		try {
-			return list(dir).map((name) => join(dir, name));
-		} catch {
-			return [];
-		}
-	};
+	const entries = entriesOf(list);
 	return entries(projects)
 		.flatMap(entries)
 		.flatMap((project) => {
@@ -443,12 +442,35 @@ export function agentSandbox(sandbox: {
 	sockets?: string[];
 }): SandboxRuntimeConfig {
 	const sites = networkSites(sandbox.network);
+	return processSandbox({
+		...sandbox,
+		domains:
+			sites === "any" ? ["*"] : [...new Set([...sites, ...sandbox.modelHosts])],
+		allowWrite: [
+			sandbox.cwd,
+			sandbox.temp,
+			...(sandbox.git ? [sandbox.git] : []),
+		],
+		denyWrite: sandbox.refs,
+	});
+}
+
+/**
+ * What the sandboxes of a runtime's whole process share: no secret, no runtime's settings, nothing
+ * `hidden`, the sites of `domains` and the bridge's socket in the temp folder.
+ */
+function processSandbox(sandbox: {
+	temp: string;
+	domains: string[];
+	engineSecrets: string[];
+	hidden: string[];
+	sockets?: string[];
+	allowWrite: string[];
+	denyWrite: string[];
+}): SandboxRuntimeConfig {
 	return {
 		network: {
-			allowedDomains:
-				sites === "any"
-					? ["*"]
-					: [...new Set([...sites, ...sandbox.modelHosts])],
+			allowedDomains: sandbox.domains,
 			deniedDomains: [],
 			allowLocalBinding: true,
 			allowUnixSockets: [sandbox.temp],
@@ -461,12 +483,8 @@ export function agentSandbox(sandbox: {
 				...sandbox.hidden,
 				...(sandbox.sockets ?? []),
 			],
-			allowWrite: [
-				sandbox.cwd,
-				sandbox.temp,
-				...(sandbox.git ? [sandbox.git] : []),
-			],
-			denyWrite: sandbox.refs,
+			allowWrite: sandbox.allowWrite,
+			denyWrite: sandbox.denyWrite,
 		},
 	};
 }
@@ -487,13 +505,7 @@ export function hiddenFromChat(
 	projects = join(home(), "projects"),
 	list = (folder: string): string[] => readdirSync(folder),
 ): string[] {
-	const entries = (folder: string) => {
-		try {
-			return list(folder).map((name) => join(folder, name));
-		} catch {
-			return [];
-		}
-	};
+	const entries = entriesOf(list);
 	return entries(projects)
 		.flatMap(entries)
 		.flatMap((project) =>
@@ -522,25 +534,12 @@ export function chatSandbox(sandbox: {
 	hidden: string[];
 	sockets?: string[];
 }): SandboxRuntimeConfig {
-	return {
-		network: {
-			allowedDomains: [...new Set(sandbox.modelHosts)],
-			deniedDomains: [],
-			allowLocalBinding: true,
-			allowUnixSockets: [sandbox.temp],
-			...(sandbox.sockets ? { allowAllUnixSockets: true } : {}),
-		},
-		filesystem: {
-			denyRead: [
-				...secretPaths(sandbox.engineSecrets),
-				...RUNTIME_SETTINGS,
-				...sandbox.hidden,
-				...(sandbox.sockets ?? []),
-			],
-			allowWrite: [sandbox.temp, sandbox.state],
-			denyWrite: [],
-		},
-	};
+	return processSandbox({
+		...sandbox,
+		domains: [...new Set(sandbox.modelHosts)],
+		allowWrite: [sandbox.temp, sandbox.state],
+		denyWrite: [],
+	});
 }
 
 /**

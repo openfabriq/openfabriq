@@ -50,7 +50,6 @@ async function turn(
 	const abort = new AbortController();
 	const runtime = acpChat(
 		"opencode",
-		{ resume: true, reasoning: true, suggestions: false },
 		() => ({
 			command: process.execPath,
 			args: [FAKE],

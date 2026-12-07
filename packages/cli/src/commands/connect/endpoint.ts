@@ -1,3 +1,4 @@
+import { sentenceList } from "@openfabriq/core";
 import {
 	errorText,
 	PROVIDERS,
@@ -78,6 +79,6 @@ export async function connectEndpoint(
 	const names = models.map((m) => `${name}/${m}`);
 	return {
 		code: 0,
-		output: `Endpoint ${name} connected: agents with runtime: opencode can use ${names.join(", ").replace(/, ([^,]*)$/, " and $1")}. Saved in ${secretsPath()}. Run "openfabriq connect endpoint ${name} --url ${url}" again when it serves other models.`,
+		output: `Endpoint ${name} connected: agents with runtime: opencode can use ${sentenceList(names)}. Saved in ${secretsPath()}. Run "openfabriq connect endpoint ${name} --url ${url}" again when it serves other models.`,
 	};
 }

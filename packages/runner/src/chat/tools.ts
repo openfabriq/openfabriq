@@ -32,7 +32,7 @@ const text = (data: unknown, isError = false): ToolAnswer => ({
 	...(isError ? { isError: true } : {}),
 });
 
-/** One of the chat's tools: an engine tool, which Claude Code, Pi and the MCP server each serve their way. */
+/** One of the chat's tools: an engine tool, which each runtime and the MCP server serve their way. */
 const tool = <Shape extends z.ZodRawShape>(
 	name: string,
 	description: string,

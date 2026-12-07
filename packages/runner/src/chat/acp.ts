@@ -1,24 +1,20 @@
 import { mkdirSync } from "node:fs";
-import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import {
-	type ContentBlock,
-	type LoadSessionResponse,
-	type McpServer,
-	type NewSessionResponse,
-	PROTOCOL_VERSION,
-	type ResumeSessionResponse,
-} from "@agentclientprotocol/sdk";
+import type { SessionConfigOption } from "@agentclientprotocol/sdk";
 import type { Runtime } from "@openfabriq/core";
-import {
-	type AcpCommand,
-	type AcpProcess,
-	startAcp,
-} from "../agent/acp/client.js";
-import { modelOption, sessionCost, stopFailure } from "../agent/acp/events.js";
+import { startAcp } from "../agent/acp/client.js";
+import { sessionCost, stopFailure } from "../agent/acp/events.js";
 import { permissionAnswer } from "../agent/acp/permissions.js";
 import { inSandbox } from "../agent/acp/sandbox.js";
-import { BRIDGE_SERVER, startBridge } from "../agent/mcp-bridge/server.js";
+import {
+	type AcpStart,
+	acpHold,
+	chooseModel,
+	GRACE_MS,
+	openSession,
+	text,
+} from "../agent/acp/session.js";
+import { startBridge } from "../agent/mcp-bridge/server.js";
 import {
 	CHAT_STATE,
 	chatSandbox,
@@ -28,29 +24,12 @@ import {
 } from "../agent/sandbox.js";
 import { errorText } from "../files.js";
 import { engineSecretPaths } from "../state/secrets.js";
-import { stopProcessesIn } from "../workspace/processes.js";
 import { acpChatEvents } from "./acp-events.js";
-import type { ChatCapabilities, ChatRuntime, ChatSession } from "./chat.js";
+import type { ChatRuntime, ChatSession } from "./chat.js";
 import type { ChatEvent } from "./events.js";
 
 // The chat on an ACP runtime: one process per turn, which resumes the conversation from the state
 // the runtime keeps in the project's folder, read only, with the chat's tools through the bridge.
-
-/** After a cancel, how long the agent has to end its turn before its process is stopped. */
-const GRACE_MS = 5000;
-
-const text = (value: string): ContentBlock => ({ type: "text", text: value });
-
-/** How an ACP runtime starts its agent for a chat turn: its profile builds this. */
-export interface AcpChatStart extends AcpCommand {
-	modelHosts?: string[];
-	/** The runtime gives the agent the chat's instructions itself (its settings). */
-	instructionsGiven?: boolean;
-	/** false: the runtime does not know the model's price, so the turn's cost is not measured. */
-	priced?: boolean;
-	/** Once the session has started or resumed: the runtime has read its settings. */
-	afterSession?: () => void;
-}
 
 /** Events that arrive while a request waits: the generator yields them as they come. */
 function eventQueue() {
@@ -86,42 +65,28 @@ function eventQueue() {
  */
 export function acpChat(
 	id: Runtime,
-	capabilities: ChatCapabilities,
-	prepare: (session: ChatSession, temp: string, state: string) => AcpChatStart,
+	prepare: (session: ChatSession, temp: string, state: string) => AcpStart,
 	{ sandbox = true, graceMs = GRACE_MS } = {},
 ): ChatRuntime {
 	return {
 		id,
-		capabilities,
 		async *turn(session) {
 			const started = Date.now();
 			const state = join(session.dir, CHAT_STATE, id);
 			mkdirSync(state, { recursive: true, mode: 0o700 });
 			const temp = runTemp();
+			const hold = acpHold(temp, graceMs);
+			const stop = () => hold.stop();
 			const queue = eventQueue();
 			const budget = session.factory.limits.usd_per_run;
-			let agent: AcpProcess | undefined;
-			let bridge: Awaited<ReturnType<typeof startBridge>> | undefined;
-			let sessionId = session.sessionId;
+			hold.sessionId = session.sessionId;
 			let priced = true;
 			let costUsd: number | undefined;
 			let overBudget = false;
 			/** Replayed history of session/load is not this turn's. */
 			let live = false;
-			const timers: NodeJS.Timeout[] = [];
-			const stop = () => {
-				if (sessionId)
-					void agent?.connection.agent
-						.notify("session/cancel", { sessionId })
-						.catch(() => {});
-				timers.push(
-					setTimeout(() => agent?.kill("SIGTERM"), graceMs),
-					setTimeout(() => agent?.kill("SIGKILL"), 2 * graceMs),
-				);
-			};
 			session.abort.signal.addEventListener("abort", stop);
 			try {
-				bridge = await startBridge(session.tools, temp);
 				const {
 					modelHosts = [],
 					instructionsGiven = false,
@@ -130,6 +95,7 @@ export function acpChat(
 					...command
 				} = prepare(session, temp, state);
 				priced = known;
+				hold.bridge = await startBridge(session.tools, temp);
 				const cwd = join(session.dir, "repo");
 				const sandboxed = sandbox
 					? await inSandbox(
@@ -148,7 +114,7 @@ export function acpChat(
 							modelHosts,
 						)
 					: command;
-				agent = startAcp(sandboxed, join(temp, "transcript.jsonl"), {
+				hold.agent = startAcp(sandboxed, undefined, {
 					onUpdate: ({ update }) => {
 						if (!live) return;
 						queue.push(...acpChatEvents(update));
@@ -164,57 +130,23 @@ export function acpChat(
 					// Read only: the chat's runtime gets no write, no shell and no web (S12).
 					onPermission: (request) => permissionAnswer(request, ["read"]),
 				});
-				const api = agent.connection.agent;
-				const init = await api.request("initialize", {
-					protocolVersion: PROTOCOL_VERSION,
-					clientCapabilities: {
-						fs: { readTextFile: false, writeTextFile: false },
-						terminal: false,
-					},
-					clientInfo: { name: "openfabriq", version: "1" },
-				});
-				const caps = init.agentCapabilities;
-				const systemPrompt =
-					!instructionsGiven && !!caps?.sessionCapabilities?.systemPrompt;
-				const mcpServers: McpServer[] = [
-					{
-						name: BRIDGE_SERVER,
-						command: bridge.stdio.command,
-						args: bridge.stdio.args,
-						env: Object.entries(bridge.stdio.env).map(([name, value]) => ({
-							name,
-							value,
-						})),
-					},
-				];
-				const instructions = {
+				const api = hold.agent.connection.agent;
+				const { caps, systemPrompt, params } = await openSession(api, {
 					cwd,
-					mcpServers,
-					...(systemPrompt
-						? {
-								systemPrompt: {
-									mode: "append" as const,
-									content: [text(session.instructions)],
-								},
-							}
-						: {}),
-				};
-				let options: Parameters<typeof modelOption>[0];
+					bridge: hold.bridge,
+					instructions: session.instructions,
+					instructionsGiven,
+				});
+				let options: SessionConfigOption[] | null | undefined;
+				let sessionId = session.sessionId;
 				if (sessionId) {
-					const params = { sessionId, ...instructions };
-					if (caps?.sessionCapabilities?.resume) {
-						const resumed: ResumeSessionResponse = await api.request(
-							"session/resume",
-							params,
-						);
-						options = resumed.configOptions;
-					} else if (caps?.loadSession) {
-						const loaded: LoadSessionResponse = await api.request(
-							"session/load",
-							params,
-						);
-						options = loaded.configOptions;
-					} else {
+					const resume = { sessionId, ...params };
+					if (caps?.sessionCapabilities?.resume)
+						options = (await api.request("session/resume", resume))
+							.configOptions;
+					else if (caps?.loadSession)
+						options = (await api.request("session/load", resume)).configOptions;
+					else {
 						yield {
 							type: "error",
 							message: `${id} cannot continue an earlier conversation: start a new one.`,
@@ -222,25 +154,22 @@ export function acpChat(
 						return;
 					}
 				} else {
-					const created: NewSessionResponse = await api.request(
-						"session/new",
-						instructions,
-					);
+					const created = await api.request("session/new", params);
 					sessionId = created.sessionId;
+					hold.sessionId = sessionId;
 					options = created.configOptions;
-					yield { type: "session", sessionId: created.sessionId };
+					yield { type: "session", sessionId };
 				}
-				const option = modelOption(options, session.model);
-				if (option && "refused" in option) {
-					yield { type: "error", message: option.refused };
+				const refused = await chooseModel(
+					api,
+					sessionId,
+					options,
+					session.model,
+				);
+				if (refused) {
+					yield { type: "error", message: refused };
 					return;
 				}
-				if (option)
-					await api.request("session/set_config_option", {
-						sessionId,
-						configId: option.configId,
-						value: session.model,
-					});
 				afterSession?.();
 				live = true;
 				// Without a system prompt, the agent reads the instructions with the first message.
@@ -271,12 +200,7 @@ export function acpChat(
 					yield { type: "error", message: errorText(error) };
 			} finally {
 				session.abort.signal.removeEventListener("abort", stop);
-				for (const t of timers) clearTimeout(t);
-				agent?.kill("SIGKILL");
-				await agent?.exited;
-				await bridge?.close();
-				await stopProcessesIn(temp);
-				await rm(temp, { recursive: true, force: true });
+				await hold.close();
 			}
 		},
 	};

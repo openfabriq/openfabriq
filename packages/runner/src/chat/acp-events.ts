@@ -1,15 +1,9 @@
 import type { SessionUpdate, ToolCallContent } from "@agentclientprotocol/sdk";
-import { BRIDGE_SERVER } from "../agent/mcp-bridge/server.js";
+import { toolEnded, unbridged } from "../agent/acp/events.js";
 import type { ChatEvent } from "./events.js";
 
 // What an ACP agent says during a chat turn, as the chat's events: pure. The turn's end and its
 // cost are the runtime's (acp.ts): ACP says them in the answer to session/prompt and usage_update.
-
-/** The chat's tools come through the bridge: a runtime names them its way (OpenCode: openfabriq_list_runs). */
-const toolName = (name: string) =>
-	name.startsWith(`${BRIDGE_SERVER}_`)
-		? name.slice(BRIDGE_SERVER.length + 1)
-		: name;
 
 /** A tool call's output as text: its text blocks, else its raw output. */
 function resultText(
@@ -42,10 +36,13 @@ export function acpChatEvents(update: SessionUpdate): ChatEvent[] {
 				events.push({
 					type: "tool-call",
 					id: update.toolCallId,
-					name: toolName(update.name ?? update.title),
+					name:
+						unbridged(update.name ?? update.title) ??
+						update.name ??
+						update.title,
 					args: update.rawInput ?? {},
 				});
-			if (update.status === "completed" || update.status === "failed")
+			if (toolEnded(update))
 				events.push({
 					type: "tool-result",
 					id: update.toolCallId,

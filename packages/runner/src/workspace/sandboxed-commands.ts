@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync, realpathSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -12,6 +12,7 @@ import {
 import { type Network, scriptOf } from "@openfabriq/core";
 import {
 	commandSandbox,
+	homePath,
 	machineSockets,
 	otherWorktrees,
 	runTemp,
@@ -197,9 +198,6 @@ function sandboxed(
 }
 
 /** `~` as the engine's home: the sandbox's library reads HOME, which a runtime sets to a folder of its own. */
-const homePath = (p: string) =>
-	p === "~" ? homedir() : p.startsWith("~/") ? join(homedir(), p.slice(2)) : p;
-
 const resolveHome = <T extends string | { path: string }>(paths: T[]): T[] =>
 	paths.map((p) =>
 		typeof p === "string"

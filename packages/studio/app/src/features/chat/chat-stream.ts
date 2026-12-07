@@ -49,8 +49,6 @@ export interface ChatTurn {
 	runtime?: string;
 	model?: string;
 	costUsd?: number;
-	/** The runtime did not say the turn's cost: costUsd is no measure. */
-	unmeasured?: boolean;
 	durationMs?: number;
 	error?: string;
 	done: boolean;
@@ -110,11 +108,13 @@ export function applyEvent(turn: ChatTurn, event: ChatEvent): ChatTurn {
 			return {
 				...turn,
 				done: true,
-				...(event.costUsd !== undefined ? { costUsd: event.costUsd } : {}),
+				// A cost the runtime did not measure is not shown.
+				...(event.costUsd !== undefined && !event.unmeasured
+					? { costUsd: event.costUsd }
+					: {}),
 				...(event.durationMs !== undefined
 					? { durationMs: event.durationMs }
 					: {}),
-				...(event.unmeasured ? { unmeasured: true } : {}),
 			};
 	}
 	return turn;

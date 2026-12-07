@@ -39,20 +39,9 @@ export interface ChatSession {
 	abort: AbortController;
 }
 
-/** What a runtime's chat gives besides the text and the tools: the studio hides what it lacks. */
-export interface ChatCapabilities {
-	/** Continues an earlier conversation. */
-	resume: boolean;
-	/** Streams the model's reasoning. */
-	reasoning: boolean;
-	/** Suggests the person's next message. */
-	suggestions: boolean;
-}
-
 /** A runtime the chat can talk through: the factory's runtime, as for its native automations. */
 export interface ChatRuntime {
 	id: Runtime;
-	capabilities: ChatCapabilities;
 	turn: (session: ChatSession) => AsyncIterable<ChatEvent>;
 }
 

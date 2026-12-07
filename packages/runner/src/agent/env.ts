@@ -22,6 +22,12 @@ import {
  */
 let ghConfigDir: string | undefined; // one empty gh configuration per engine process
 
+/** The git identity of what the chat's runtimes do: they commit nothing, it only fills git's need. */
+export const ENGINE_AUTHOR = {
+	name: "openfabriq",
+	email: "openfabriq@localhost",
+};
+
 export function credentialFreeEnv(identity: {
 	name: string;
 	email: string;

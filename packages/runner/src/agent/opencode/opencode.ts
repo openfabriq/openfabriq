@@ -4,7 +4,8 @@ import { acpChat } from "../../chat/acp.js";
 import type { ChatRuntime } from "../../chat/chat.js";
 import { readSecrets } from "../../state/secrets.js";
 import { acpAgent } from "../acp/run.js";
-import { credentialFreeEnv } from "../env.js";
+import type { AcpStart } from "../acp/session.js";
+import { credentialFreeEnv, ENGINE_AUTHOR } from "../env.js";
 import type { AgentRuntime } from "../port.js";
 import {
 	type Connections,
@@ -25,7 +26,7 @@ const onPath = (name: string, path = process.env.PATH ?? "") =>
 		.find((file) => existsSync(file));
 
 /** Makes the folders of OpenCode's environment, and gives it the machine's ripgrep. */
-function openCodeHome(env: Record<string, string>): Record<string, string> {
+function openCodeHome(env: Record<string, string>) {
 	for (const key of [
 		"HOME",
 		"XDG_CONFIG_HOME",
@@ -42,7 +43,65 @@ function openCodeHome(env: Record<string, string>): Record<string, string> {
 		mkdirSync(bin, { recursive: true });
 		symlinkSync(rg, join(bin, "rg"));
 	}
-	return env;
+}
+
+/** What the runtime and the chat both take: OpenCode's command, the operator's connections. */
+interface OpenCodeOptions {
+	binary?: string;
+	connections?: () => Connections;
+	sandbox?: boolean;
+}
+
+/**
+ * The start of OpenCode for one run or chat turn: its settings, with the provider's key, written in
+ * `env`'s folders, then the key removed from them once the session has read them.
+ */
+function openCodeStart(
+	connections: Connections,
+	binary: string,
+	{
+		model,
+		instructions: text,
+		env,
+		temp,
+		cwd,
+		...access
+	}: {
+		model: string;
+		instructions: string;
+		env: Record<string, string>;
+		temp: string;
+		cwd: string;
+	} & Pick<
+		Parameters<typeof openCodeConfig>[0],
+		"tools" | "network" | "skills" | "readable"
+	>,
+): AcpStart {
+	const found = modelProvider(model, connections);
+	if ("problem" in found) throw new Error(found.problem);
+	openCodeHome(env);
+	const instructions = join(temp, "instructions.md");
+	writeFileSync(instructions, text);
+	const config = openCodeConfig({
+		model,
+		provider: found.provider,
+		providerId: found.id,
+		instructions,
+		...access,
+	});
+	const file = env.OPENCODE_CONFIG as string;
+	writeFileSync(file, JSON.stringify(config, null, 2));
+	return {
+		command: binary,
+		args: ["acp", "--cwd", cwd],
+		cwd,
+		env,
+		modelHosts: found.hosts,
+		instructionsGiven: true,
+		priced: found.priced,
+		afterSession: () =>
+			writeFileSync(file, JSON.stringify(withoutKeys(config), null, 2)),
+	};
 }
 
 /**
@@ -54,43 +113,21 @@ export function opencode({
 	binary = "opencode",
 	connections = (): Connections => readSecrets(),
 	sandbox = true,
-}: {
-	binary?: string;
-	connections?: () => Connections;
-	sandbox?: boolean;
-} = {}): AgentRuntime {
+}: OpenCodeOptions = {}): AgentRuntime {
 	return {
 		id: "opencode",
 		launch: acpAgent(
-			(run, temp) => {
-				const found = modelProvider(run.model, connections());
-				if ("problem" in found) throw new Error(found.problem);
-				const env = openCodeHome(openCodeEnv(run.env, temp));
-				const instructions = join(temp, "instructions.md");
-				writeFileSync(instructions, run.instructions);
-				const config = openCodeConfig({
+			(run, temp) =>
+				openCodeStart(connections(), binary, {
 					model: run.model,
-					provider: found.provider,
-					providerId: found.id,
+					instructions: run.instructions,
+					env: openCodeEnv(run.env, temp),
+					temp,
+					cwd: run.cwd,
 					tools: run.tools,
 					network: run.network,
-					instructions,
 					...(run.skills ? { skills: run.skills } : {}),
-				});
-				const file = env.OPENCODE_CONFIG as string;
-				writeFileSync(file, JSON.stringify(config, null, 2));
-				return {
-					command: binary,
-					args: ["acp", "--cwd", run.cwd],
-					cwd: run.cwd,
-					env,
-					modelHosts: found.hosts,
-					instructionsGiven: true,
-					priced: found.priced,
-					afterSession: () =>
-						writeFileSync(file, JSON.stringify(withoutKeys(config), null, 2)),
-				};
-			},
+				}),
 			{ sandbox },
 		),
 	};
@@ -105,55 +142,24 @@ export function opencodeChat({
 	binary = "opencode",
 	connections = (): Connections => readSecrets(),
 	sandbox = true,
-}: {
-	binary?: string;
-	connections?: () => Connections;
-	sandbox?: boolean;
-} = {}): ChatRuntime {
+}: OpenCodeOptions = {}): ChatRuntime {
 	return acpChat(
 		"opencode",
-		// Reasoning streams when the model gives it; OpenCode suggests no next message.
-		{ resume: true, reasoning: true, suggestions: false },
-		(session, temp, state) => {
-			const found = modelProvider(session.model, connections());
-			if ("problem" in found) throw new Error(found.problem);
-			const env = openCodeHome({
-				...openCodeEnv(
-					credentialFreeEnv({
-						name: "openfabriq",
-						email: "openfabriq@localhost",
-					}),
-					temp,
-				),
-				// Its database of conversations: the one folder kept between turns.
-				XDG_DATA_HOME: state,
-			});
-			const instructions = join(temp, "instructions.md");
-			writeFileSync(instructions, session.instructions);
-			const config = openCodeConfig({
+		(session, temp, state) =>
+			openCodeStart(connections(), binary, {
 				model: session.model,
-				provider: found.provider,
-				providerId: found.id,
+				instructions: session.instructions,
+				env: {
+					...openCodeEnv(credentialFreeEnv(ENGINE_AUTHOR), temp),
+					// Its database of conversations: the one folder kept between turns.
+					XDG_DATA_HOME: state,
+				},
+				temp,
+				cwd: join(session.dir, "repo"),
 				tools: ["read"],
 				network: [],
-				instructions,
 				readable: [join(session.dir, "factory"), join(session.dir, "runs")],
-			});
-			const file = env.OPENCODE_CONFIG as string;
-			writeFileSync(file, JSON.stringify(config, null, 2));
-			const cwd = join(session.dir, "repo");
-			return {
-				command: binary,
-				args: ["acp", "--cwd", cwd],
-				cwd,
-				env,
-				modelHosts: found.hosts,
-				instructionsGiven: true,
-				priced: found.priced,
-				afterSession: () =>
-					writeFileSync(file, JSON.stringify(withoutKeys(config), null, 2)),
-			};
-		},
+			}),
 		{ sandbox },
 	);
 }

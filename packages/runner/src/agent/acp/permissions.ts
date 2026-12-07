@@ -31,7 +31,6 @@ export function permissionAnswer(
 			(o) => o.kind === (allowed ? "allow_once" : "reject_once"),
 		) ?? request.options.find((o) => o.kind === "reject_always");
 	// No option to refuse with: cancelled refuses too.
-	if (!option || (!allowed && option.kind.startsWith("allow")))
-		return { outcome: { outcome: "cancelled" } };
+	if (!option) return { outcome: { outcome: "cancelled" } };
 	return { outcome: { outcome: "selected", optionId: option.optionId } };
 }
