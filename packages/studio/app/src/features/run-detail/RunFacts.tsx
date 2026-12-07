@@ -109,11 +109,13 @@ export function Facts({
 				</Fact>
 			)}
 			<Fact label="Model">
-				<span className={mono}>
-					{run.model ?? "—"}
-					{run.runtime ? ` · ${run.runtime}` : ""}
-				</span>
+				<span className={mono}>{run.model ?? "—"}</span>
 			</Fact>
+			{run.runtime && (
+				<Fact label="Runtime">
+					<span className={mono}>{run.runtime}</span>
+				</Fact>
+			)}
 			<Fact label="Tokens">
 				<span className="tnum">
 					{run.tokens
