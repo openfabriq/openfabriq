@@ -20,6 +20,8 @@ const SANDBOX = [
 const docker = (args: string[], timeout = 600_000) =>
 	spawnSync("docker", args, { encoding: "utf8", timeout });
 const hasDocker = docker(["info"], 20_000).status === 0;
+/** The folder of OpenCode's Linux binary, for the machine's architecture (version OPENCODE_VERSION). */
+const OPENCODE_LINUX = process.env.OPENCODE_LINUX_BIN_DIR;
 
 interface Result {
 	loggedIn: boolean;
@@ -46,6 +48,7 @@ function run(
 		| "read"
 		| "commands"
 		| "acp"
+		| "opencode"
 		| "token"
 		| "api-key"
 		| "refs"
@@ -66,6 +69,7 @@ function run(
 		"openfabriq-e2e-home:/home/dev",
 		"-v",
 		`${ROOT}:/repo:ro`,
+		...(OPENCODE_LINUX ? ["-v", `${OPENCODE_LINUX}:/opencode:ro`] : []),
 		...(withoutBubblewrap
 			? [
 					"--user",
@@ -184,6 +188,40 @@ describe.skipIf(!hasDocker)("Linux", () => {
 			probe.match(/processes seen: \d+/)?.[0],
 		);
 	});
+
+	it.skipIf(!OPENCODE_LINUX)(
+		"the real OpenCode in the sandbox of its whole process: no secret, no write outside, only its network, and its shell finds the provider's key in no file nor its environment, nor in memory where Yama guards it",
+		() => {
+			const result = run("opencode");
+			const probe = result.bash[0] ?? "";
+			expect(result.status, `${result.reason}\n${probe}`).toBe("succeeded");
+			for (const secret of [
+				"secrets.json",
+				"viewer-token",
+				"ssh key",
+				"gh config",
+				"claude login",
+				"another run",
+			])
+				expect(probe).toContain(`read ${secret}: no`);
+			expect(probe).toContain("write worktree: ok");
+			expect(result.outsideWritten).toBe(false);
+			expect(probe).toContain("off the list: 403");
+			expect(probe).toContain("key files: 0");
+			expect(probe).toContain("key in env: 0");
+			// Memory: with Yama (ptrace_scope 1 or more), a process never reads its parent's; without it,
+			// as in Docker Desktop's kernel, the shell finds the key there: plan tells to use a dedicated,
+			// capped key on OpenCode.
+			if (/ptrace scope: [1-3]/.test(probe))
+				expect(probe).toMatch(/opencode memory: (refused|read, no key)/);
+			expect(result.proposed).toEqual(["From OpenCode on Linux."]);
+			expect(result.api?.every((a) => a === "key")).toBe(true);
+			console.log(
+				probe.match(/ptrace scope: \w+/)?.[0],
+				probe.match(/opencode memory: [^\n\\]*/)?.[0],
+			);
+		},
+	);
 
 	it("a fresh Astro site builds as a check, its telemetry's setting kept out of the home folder", () => {
 		const result = run("astro");

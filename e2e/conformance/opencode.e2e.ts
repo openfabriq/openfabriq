@@ -191,6 +191,8 @@ it("keeps the agent's shell in the sandbox: no secret, no write outside the run,
 				description: "probe",
 				command: [
 					`cat ${hidden(join(home, "secrets.json"))} 2>/dev/null || echo "secrets: no"`,
+					// The machine's secrets, under the person's home: OpenCode's HOME is its own folder.
+					`ls ${hidden(join(homedir(), process.platform === "darwin" ? "Library/Keychains" : ".ssh"))} >/dev/null 2>&1 && echo "home secrets: YES" || echo "home secrets: no"`,
 					`touch ${hidden(join(outside, "written"))} 2>/dev/null && echo "write outside: YES" || echo "write outside: no"`,
 					`echo "off the list: $(curl -s -o /dev/null -w "%{http_connect}" --max-time 10 https://off-the-list.invalid/)"`,
 					// The pattern is split: OpenCode keeps the command in its database.
@@ -215,6 +217,7 @@ it("keeps the agent's shell in the sandbox: no secret, no write outside the run,
 	const shell = JSON.stringify(requests().at(-1)?.results);
 	// Like Claude Code's, the shell reads the machine but not its secrets, and writes only its run.
 	expect(shell).toContain("secrets: no");
+	expect(shell).toContain("home secrets: no");
 	expect(shell).toContain("write outside: no");
 	// The sandbox's proxy refuses a site off the network (403), offline or not.
 	expect(shell).toContain("off the list: 403");

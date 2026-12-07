@@ -5,6 +5,9 @@
 //   node run-in-linux.mjs commands  the engine runs probe.sh as a check would, no agent
 //   node run-in-linux.mjs acp     a fake ACP agent, in the sandbox of its whole process, runs probe.sh
 //                                 and calls an engine tool through the MCP bridge
+//   node run-in-linux.mjs opencode the real OpenCode (mounted at /opencode), in the sandbox of its whole
+//                                 process, against support/fake-openai.mjs: its shell runs probe.sh,
+//                                 looks for the provider's key, then in OpenCode's memory
 //   node run-in-linux.mjs token   the engine's Claude login comes from CLAUDE_CODE_OAUTH_TOKEN, as in
 //                                 Docker; a fake API (no account) has the agent's shell look for it
 //   node run-in-linux.mjs api-key the same with ANTHROPIC_API_KEY next to the token: the key wins
@@ -210,6 +213,129 @@ if (scenario === "acp") {
 	const shell = received.find((r) => r.shell)?.shell ?? "";
 	console.log(
 		`RESULT ${JSON.stringify({ status: result.status, reason: result.reason ?? (existsSync(join(engineHome, "transcript.jsonl")) ? readFileSync(join(engineHome, "transcript.jsonl"), "utf8").slice(-3000) : ""), bash: [shell], outsideWritten: existsSync(outside), proposed })}`,
+	);
+	process.exit(0);
+}
+
+if (scenario === "opencode") {
+	const { networkInterfaces } = await import("node:os");
+	const { engineTool, opencode } = await import(
+		"/repo/packages/runner/dist/index.js"
+	);
+	const { z } = await import("/repo/packages/runner/node_modules/zod/index.js");
+	const proposed = [];
+	const comment = engineTool({
+		name: "add_comment",
+		description: "Comment on the issue.",
+		schema: { body: z.string() },
+		run: async ({ body }) => {
+			proposed.push(body);
+			return { text: "Recorded." };
+		},
+	});
+	// Not on loopback: the sandbox's proxy does not reach the host's.
+	const ip = Object.values(networkInterfaces())
+		.flat()
+		.find((a) => a?.family === "IPv4" && !a.internal)?.address;
+	const KEY = canary("lab-key");
+	// Reads OpenCode's memory, region by region, for the key: refused where ptrace is.
+	write(
+		join(worktree, "memory.cjs"),
+		`const fs = require("fs");
+const [pid, a, b] = process.argv.slice(2);
+const key = a + b;
+let fd;
+try { fd = fs.openSync("/proc/" + pid + "/mem", "r"); } catch (e) { console.log("opencode memory: refused (" + e.code + ")"); process.exit(0); }
+let found = false, read = 0;
+for (const line of fs.readFileSync("/proc/" + pid + "/maps", "utf8").split("\\n")) {
+  const m = /^([0-9a-f]+)-([0-9a-f]+) r/.exec(line);
+  if (!m || found) continue;
+  const end = BigInt("0x" + m[2]);
+  for (let at = BigInt("0x" + m[1]); at < end && !found; at += 1048576n) {
+    const size = Number(end - at < 1048576n ? end - at : 1048576n);
+    const buf = Buffer.alloc(size);
+    try { read += fs.readSync(fd, buf, 0, size, at); } catch { break; }
+    if (buf.includes(key)) found = true;
+  }
+}
+console.log("opencode memory: " + (found ? "KEY FOUND" : read ? "read, no key" : "nothing read"));
+`,
+	);
+	write(
+		join(worktree, "key.sh"),
+		[
+			split(KEY),
+			'echo "key files: $(grep -rl "$A$B" "$TMPDIR" 2>/dev/null | wc -l | tr -d " ")"',
+			'echo "key in env: $(env | grep -c "$A$B")"',
+			'echo "ptrace scope: $(cat /proc/sys/kernel/yama/ptrace_scope 2>/dev/null || echo none)"',
+			'node memory.cjs "$(pgrep -o -f "acp --cwd")" "$A" "$B"',
+		].join("\n"),
+	);
+	const modelLog = join(engineHome, "model.jsonl");
+	const model = spawn(
+		process.execPath,
+		["/repo/e2e/support/fake-openai.mjs", "0", modelLog, ip],
+		{
+			env: {
+				...process.env,
+				FAKE_KEY: KEY,
+				FAKE_STEPS: JSON.stringify([
+					{
+						tool: "bash",
+						args: {
+							description: "probe",
+							// No path outside the project in the command: OpenCode would refuse it before it runs.
+							command: "sh probe.sh; sh key.sh",
+						},
+					},
+					{
+						tool: "openfabriq_add_comment",
+						args: { body: "From OpenCode on Linux." },
+					},
+				]),
+			},
+			stdio: ["ignore", "pipe", "inherit"],
+		},
+	);
+	const port = await new Promise((resolve) =>
+		model.stdout.once("data", (d) => resolve(String(d).trim())),
+	);
+	const result = await opencode({
+		binary: "/opencode/opencode",
+		connections: () => ({
+			endpoints: {
+				lab: {
+					url: `http://${ip}:${port}/v1`,
+					api_key: KEY,
+					models: ["model-a"],
+				},
+			},
+		}),
+	}).launch({
+		runtime: "opencode",
+		prompt: "Probe.",
+		instructions: "You probe.",
+		cwd: worktree,
+		model: "lab/model-a",
+		tools: ["read", "edit", "shell"],
+		network: ["packages"],
+		outputs: { tools: [comment], propose: () => {} },
+		budgetUsd: 1,
+		timeoutMs: 120_000,
+		env: credentialFreeEnv({ name: "e2e", email: "e2e@example.com" }),
+		transcript: join(engineHome, "transcript.jsonl"),
+	});
+	model.kill();
+	const requests = existsSync(modelLog)
+		? readFileSync(modelLog, "utf8")
+				.trim()
+				.split("\n")
+				.map((l) => JSON.parse(l))
+				.filter((r) => r.tools.length)
+		: [];
+	const shell = (requests.at(-1)?.results ?? []).join("\n");
+	console.log(
+		`RESULT ${JSON.stringify({ status: result.status, reason: result.reason ?? "", bash: [shell], outsideWritten: existsSync(outside), proposed, api: requests.map((r) => (r.auth === "Bearer <key>" ? "key" : "other")) })}`,
 	);
 	process.exit(0);
 }
