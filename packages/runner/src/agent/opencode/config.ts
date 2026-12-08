@@ -4,12 +4,14 @@ import { join } from "node:path";
 import { type Network, networkSites, type Tool } from "@openfabriq/core";
 import type { Secrets } from "../../state/secrets.js";
 import { BRIDGE_SERVER } from "../mcp-bridge/server.js";
+import { OPENCODE_TOOLS } from "../tool-names.js";
 import { MORE_THAN_A_KEY, PROVIDERS } from "./providers.js";
 
 // What the engine gives OpenCode for a run, from pure data: the provider of the agent's model, the
 // only settings OpenCode reads, and the environment that keeps it off the repository's settings and
-// the machine's. Measured on OpenCode 1.19.6: with these, nothing of the repository nor of the
-// home folder reaches the model or runs (AGENTS.md, opencode.json, .opencode/, ~/.claude, plugins).
+// the machine's. Measured on OpenCode 1.19.6: with these, nothing of the home folder reaches the
+// model or runs (~/.claude, plugins), and of the repository only its conventions file (CLAUDE.md,
+// else AGENTS.md) and its skills do, as on Claude Code: never opencode.json nor .opencode/.
 
 /** The model providers the operator connected ("openfabriq connect provider", "connect endpoint"). */
 export type Connections = Pick<Secrets, "providers" | "endpoints">;
@@ -128,15 +130,6 @@ export function repoSkillsFolder(
  */
 export const STEPS_PER_TURN = 200;
 
-const PERMISSIONS: Record<Tool, string[]> = {
-	read: ["read", "glob", "grep", "list"],
-	edit: ["edit"],
-	shell: ["bash"],
-	web: ["webfetch"],
-	// The engine's run_command, through the bridge.
-	commands: [],
-};
-
 /** The settings OpenCode reads for a run, and no others. */
 export function openCodeConfig(run: {
 	model: string;
@@ -155,7 +148,7 @@ export function openCodeConfig(run: {
 	/** Folders besides the working one its file tools read: the chat's applied factory and runs. */
 	readable?: string[];
 }) {
-	const allowed = run.tools.flatMap((tool) => PERMISSIONS[tool]);
+	const allowed = run.tools.flatMap((tool) => OPENCODE_TOOLS[tool]);
 	if (run.tools.includes("web") && networkSites(run.network) === "any")
 		allowed.push("websearch");
 	return {

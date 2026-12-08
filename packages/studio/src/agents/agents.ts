@@ -12,6 +12,7 @@ import {
 	nextRun,
 	resourceFolder,
 } from "@openfabriq/core";
+import { runtimeTools } from "@openfabriq/runner";
 import { skillDocs } from "./skills.js";
 
 /** A schedule of an automation: in words, and its next run in the factory's time zone. */
@@ -63,24 +64,31 @@ export function agentsView(
 		...(factory.mcp ? { mcp: factory.mcp } : {}),
 		agents: Object.values(factory.agents)
 			.sort((a, b) => rank(a.name) - rank(b.name))
-			.map((agent) => ({
-				...agent,
+			.map((agent) => {
 				// Where it runs, written or followed: a reviewer that only follows runs where the agent it reviews does.
-				...(followedPlace(factory, agent.name) ?? {
+				const place = followedPlace(factory, agent.name) ?? {
 					runtime: agentRuntime(agent, factory),
 					model: agentModel(agent, factory),
-				}),
-				automations: automations
-					.filter((a) => a.agent === agent.name)
-					.map(withSchedules),
-				// The automations whose change it reads before it reaches GitHub (reviewed_by).
-				reviews: automations
-					.filter((a) => a.reviewedBy === agent.name)
-					.map(withSchedules),
-				// Its agent.md as written, settings included; none for an agent of the engine.
-				source:
-					files[`${resourceFolder("agents", agent.name, agent.area)}/agent.md`],
-				skillDocs: skillDocs(files, agent.name, agent.area),
-			})),
+				};
+				return {
+					...agent,
+					...place,
+					// The runtime's own tools each of its tools opens.
+					runtimeTools: runtimeTools(place.runtime, agent.tools),
+					automations: automations
+						.filter((a) => a.agent === agent.name)
+						.map(withSchedules),
+					// The automations whose change it reads before it reaches GitHub (reviewed_by).
+					reviews: automations
+						.filter((a) => a.reviewedBy === agent.name)
+						.map(withSchedules),
+					// Its agent.md as written, settings included; none for an agent of the engine.
+					source:
+						files[
+							`${resourceFolder("agents", agent.name, agent.area)}/agent.md`
+						],
+					skillDocs: skillDocs(files, agent.name, agent.area),
+				};
+			}),
 	};
 }

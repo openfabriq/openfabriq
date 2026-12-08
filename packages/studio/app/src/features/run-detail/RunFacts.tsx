@@ -10,6 +10,7 @@ import {
 	tokens,
 } from "../../lib/format.js";
 import type { RunRecord } from "../../lib/types.js";
+import { runtimeOf } from "./run-facts.js";
 
 /** Why a cost is marked: the runtime's own estimate, or no known price at all. */
 const COST_BASIS = {
@@ -120,10 +121,7 @@ export function Facts({
 				<span className={mono}>{run.model ?? "—"}</span>
 			</Fact>
 			<Fact label="Runtime">
-				{/* Known once the agent starts; a run recorded before runtimes ran on Claude Code. */}
-				<span className={mono}>
-					{run.runtime ?? (run.model ? "claude-code" : "—")}
-				</span>
+				<span className={mono}>{runtimeOf(run) ?? "—"}</span>
 			</Fact>
 			<Fact label="Tokens">
 				<span className="tnum">

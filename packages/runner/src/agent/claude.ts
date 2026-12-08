@@ -39,6 +39,7 @@ import {
 } from "./port.js";
 import { repoSettings } from "./repo-settings.js";
 import { runTemp, settingsFolder, shellSandbox } from "./sandbox.js";
+import { CLAUDE_CODE_TOOLS } from "./tool-names.js";
 
 /** The engine's tools, served to Claude Code as the openfabriq MCP server: mcp__openfabriq__<tool>. */
 export function claudeTools(tools: EngineTool[]) {
@@ -84,15 +85,6 @@ export function claudeHooks(
 		],
 	};
 }
-
-const TOOLS: Record<Tool, string[]> = {
-	read: ["Read", "Grep", "Glob"],
-	edit: ["Edit", "Write"],
-	shell: ["Bash"],
-	web: ["WebFetch", "WebSearch"],
-	// The engine's run_command tool, served with the output tools.
-	commands: [],
-};
 
 /**
  * Pre-approved under dontAsk. Read, Grep and Glob are not: pre-approved, they read outside the
@@ -232,7 +224,7 @@ export function queryOptions(
 	const sites = networkSites(run.network);
 	// A search sends the agent's words to any site's index: only for an agent that reaches any site.
 	const builtIn = run.tools
-		.flatMap((t) => TOOLS[t])
+		.flatMap((t) => CLAUDE_CODE_TOOLS[t])
 		.filter((t) => t !== "WebSearch" || sites === "any");
 	// WebFetch is not in the shell's sandbox: its permission rules keep it to the agent's sites.
 	const preApproved = builtIn

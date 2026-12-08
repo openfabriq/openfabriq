@@ -23,36 +23,13 @@ import { harnessOf, writesOf } from "./agent-facts.js";
 
 // What an agent works with: its tools, MCP servers, harness and skills.
 
-/** The agent's tools, in words, and the tools of each runtime they open (the runner's adapters). */
-const TOOLS: Record<string, [LucideIcon, string, Record<string, string>]> = {
-	read: [
-		Search,
-		"Read the code",
-		{
-			"claude-code": "Read · Grep · Glob",
-			opencode: "read · glob · grep · list",
-		},
-	],
-	edit: [
-		FilePen,
-		"Edit files",
-		{ "claude-code": "Edit · Write", opencode: "edit" },
-	],
-	shell: [
-		SquareTerminal,
-		"Run commands",
-		{ "claude-code": "Bash", opencode: "bash" },
-	],
-	web: [
-		Globe,
-		"Browse the web",
-		{ "claude-code": "WebFetch · WebSearch", opencode: "webfetch · websearch" },
-	],
-	commands: [
-		ListChecks,
-		"Run the project's commands",
-		{ "claude-code": "run_command", opencode: "run_command" },
-	],
+/** The agent's tools, in words; the studio's server says which of its runtime's tools each opens. */
+const TOOLS: Record<string, [LucideIcon, string]> = {
+	read: [Search, "Read the code"],
+	edit: [FilePen, "Edit files"],
+	shell: [SquareTerminal, "Run commands"],
+	web: [Globe, "Browse the web"],
+	commands: [ListChecks, "Run the project's commands"],
 };
 
 /** What the agent can run by name, and what judges the code it changes. */
@@ -172,11 +149,7 @@ export function Tools({ agent }: { agent: AgentInfo }) {
 			) : (
 				<ul className="space-y-3">
 					{agent.tools.map((t) => {
-						const [Icon, words, names] = TOOLS[t] ?? [
-							Bot,
-							t,
-							{} as Record<string, string>,
-						];
+						const [Icon, words] = TOOLS[t] ?? [Bot, t];
 						return (
 							<li key={t} className="flex gap-3">
 								<span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sunken ring-1 ring-line">
@@ -187,7 +160,7 @@ export function Tools({ agent }: { agent: AgentInfo }) {
 										{words}
 									</span>
 									<span className="block font-mono text-xs text-fg-3">
-										{names[agent.runtime] ?? ""}
+										{agent.runtimeTools[t]?.join(" · ") ?? ""}
 									</span>
 								</span>
 							</li>

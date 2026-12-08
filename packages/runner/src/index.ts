@@ -13,6 +13,7 @@ export * from "./agent/port.js";
 export type { Finding, Proposal } from "./agent/proposals.js";
 export { launcher } from "./agent/registry.js";
 export { repoSettings } from "./agent/repo-settings.js";
+export * from "./agent/tool-names.js";
 export * from "./chat/chat.js";
 export type { ChatEvent } from "./chat/events.js";
 export * from "./chat/mcp.js";
