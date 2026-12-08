@@ -35,8 +35,13 @@ export function Figures({
 	return (
 		<dl className="panel mb-8 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 lg:divide-x lg:divide-line">
 			<Stat label="Model">
-				<span className="font-mono text-sm">{agent.model ?? data.model}</span>
-				<span className="ml-1.5 font-mono text-xs font-normal text-fg-3">
+				<span
+					className="block truncate font-mono text-sm"
+					title={agent.model ?? data.model}
+				>
+					{agent.model ?? data.model}
+				</span>
+				<span className="block font-mono text-xs font-normal text-fg-3">
 					on {agent.runtime}
 				</span>
 			</Stat>
