@@ -108,6 +108,46 @@ it("starts OpenCode with settings of the run's own, then takes the provider's ke
 	expect(prompt.prompt.map((b) => b.text)).toEqual(["Comment on the issue."]);
 });
 
+it("lets the agent read its skills' other files, outside the worktree, as Claude Code does", async () => {
+	const { dir, run } = setup();
+	const log = join(dir, "fake.jsonl");
+	const binary = join(dir, "opencode");
+	writeFileSync(
+		binary,
+		`#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(FAKE)}\n`,
+	);
+	chmodSync(binary, 0o755);
+	const skills = join(dir, "built");
+	mkdirSync(join(skills, "skills", "notes"), { recursive: true });
+	writeFileSync(join(skills, "skills", "notes", "SKILL.md"), "Notes.\n");
+	const result = await opencode({
+		binary,
+		connections: () => ({ providers: { mistral: { api_key: "m-secret" } } }),
+		sandbox: false,
+	}).launch(
+		run({
+			skills,
+			env: {
+				PATH: process.env.PATH ?? "",
+				FAKE_ACP: JSON.stringify({
+					turns: [[{ shell: 'cat "$OPENCODE_CONFIG"' }]],
+				}),
+				FAKE_ACP_LOG: log,
+			},
+		}),
+	);
+	expect(result.status, result.reason).toBe("succeeded");
+	const shell = String(lines(log).find((r) => r.shell)?.shell);
+	const config = JSON.parse(shell.slice(shell.indexOf("{")));
+	const allowed = Object.entries(config.permission.external_directory)
+		.filter(([, action]) => action === "allow")
+		.map(([path]) => path);
+	expect(allowed).toEqual([expect.stringMatching(/\/skills\/\*\*$/)]);
+	expect(config.skills.paths).toEqual([
+		allowed[0]?.replace(/\/\*\*$/, "/skills"),
+	]);
+});
+
 it("fails the run with what is missing when the model's provider is not connected", async () => {
 	const { run } = setup();
 	const result = await opencode({

@@ -146,7 +146,8 @@ export function opencode({
 					cwd: run.cwd,
 					tools: run.tools,
 					network: run.network,
-					...(run.skills ? { skills: run.skills } : {}),
+					// The skills' other files too, outside the worktree: as Claude Code reads them.
+					...(run.skills ? { skills: run.skills, readable: [run.skills] } : {}),
 				}),
 			{ sandbox },
 		),
