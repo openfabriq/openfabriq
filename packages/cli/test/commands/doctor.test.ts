@@ -313,6 +313,7 @@ it("asks nothing of Claude Code when no work of the factory runs on it", async (
 it("says when OpenCode is missing or another version", async () => {
 	// No ripgrep that OpenCode downloaded on this machine either.
 	process.env.XDG_CACHE_HOME = mkdtempSync(join(tmpdir(), "openfabriq-cache-"));
+	process.env.XDG_DATA_HOME = process.env.XDG_CACHE_HOME;
 	const repo = openCodeFactory("mistral/mistral-large-latest");
 	expect(
 		(await doctorCommand(repo, withOpenCode(["rg"]), "darwin")).output,

@@ -29,14 +29,17 @@ const onPath = (name: string, path = process.env.PATH ?? "") =>
 		.find((file) => existsSync(file));
 
 /**
- * The ripgrep OpenCode downloaded to the machine's cache when it ran outside the engine. A run
- * cannot download it: its cache is the run's, and the sandbox keeps GitHub off its network.
+ * The ripgrep OpenCode downloaded when it ran outside the engine: in its cache, or in its data
+ * folder for versions before 1.19. A run cannot download it: its folders are the run's, and the
+ * sandbox keeps GitHub off its network.
  */
 export function openCodeRipgrep(
 	cache = process.env.XDG_CACHE_HOME || join(homedir(), ".cache"),
+	data = process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"),
 ) {
-	const rg = join(cache, "opencode", "bin", "rg");
-	return existsSync(rg) ? rg : undefined;
+	return [cache, data]
+		.map((folder) => join(folder, "opencode", "bin", "rg"))
+		.find((rg) => existsSync(rg));
 }
 
 /** Makes the folders of OpenCode's environment, and gives it the machine's ripgrep. */

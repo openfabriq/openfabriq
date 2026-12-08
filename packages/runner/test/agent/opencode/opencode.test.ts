@@ -15,6 +15,7 @@ import { z } from "zod";
 import type { Connections } from "../../../src/agent/opencode/config.js";
 import {
 	OPENCODE_VERSION,
+	openCodeRipgrep,
 	opencode,
 	opencodeChat,
 } from "../../../src/agent/opencode/opencode.js";
@@ -228,4 +229,18 @@ it("the engine's image installs the OpenCode the engine was tried on", () => {
 		"utf8",
 	);
 	expect(dockerfile).toContain(`ARG OPENCODE_VERSION=${OPENCODE_VERSION}`);
+});
+
+it("finds the ripgrep OpenCode downloaded, in its cache or, before 1.19, in its data folder", () => {
+	const cache = mkdtempSync(join(tmpdir(), "openfabriq-cache-"));
+	const data = mkdtempSync(join(tmpdir(), "openfabriq-data-"));
+	expect(openCodeRipgrep(cache, data)).toBeUndefined();
+	const old = join(data, "opencode", "bin", "rg");
+	mkdirSync(join(data, "opencode", "bin"), { recursive: true });
+	writeFileSync(old, "");
+	expect(openCodeRipgrep(cache, data)).toBe(old);
+	const current = join(cache, "opencode", "bin", "rg");
+	mkdirSync(join(cache, "opencode", "bin"), { recursive: true });
+	writeFileSync(current, "");
+	expect(openCodeRipgrep(cache, data)).toBe(current);
 });
