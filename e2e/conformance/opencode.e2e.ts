@@ -359,7 +359,13 @@ it("chats read only: streams the answer, reads the applied factory and nothing o
 	const turn = async (message: string, sessionId?: string) => {
 		const events: ChatEvent[] = [];
 		for await (const e of chatTurn(
-			{ repository: REPO, message, ...(sessionId ? { sessionId } : {}) },
+			{
+				repository: REPO,
+				message,
+				...(sessionId
+					? { sessionId, sessionRuntime: "opencode" as const }
+					: {}),
+			},
 			[opencodeChat({ binary: BIN })],
 		))
 			events.push(e);
