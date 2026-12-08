@@ -1,12 +1,12 @@
 import { existsSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import type { Runtime } from "@openfabriq/core";
 import {
 	type ChatEvent,
 	projectDir,
 	readJsonIfExists,
 	writeFileAtomic,
 } from "@openfabriq/runner";
-import type { Runtime } from "@openfabriq/core";
 import { z } from "zod";
 
 /** Where a project's conversations are kept. */
