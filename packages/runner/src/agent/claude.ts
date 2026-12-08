@@ -123,20 +123,30 @@ export const claudeExecutable = () => {
 	return claudePath;
 };
 
+/** A run that never reached Claude Code. */
+const refused = (reason: string) => ({
+	status: "failed" as const,
+	reason,
+	costUsd: 0,
+	turns: 0,
+	tokens: { input: 0, output: 0 },
+});
+
 export const claudeAgent: AgentLauncher = async (run) => {
+	let auth: ReturnType<typeof prepareClaudeAuth>;
+	try {
+		auth = prepareClaudeAuth(run.env);
+	} catch (error) {
+		return refused(errorText(error));
+	}
+	// The repo's env gets the gateway back: an empty ANTHROPIC_BASE_URL would go around it.
+	const gateway = auth.env.ANTHROPIC_BASE_URL;
 	const repo = repoSettings(
 		run.cwd,
-		run.env,
+		gateway ? { ...run.env, ANTHROPIC_BASE_URL: gateway } : run.env,
 		run.tools.includes("web") && run.network !== "any",
 	);
-	if (repo.refused)
-		return {
-			status: "failed",
-			reason: repo.refused,
-			costUsd: 0,
-			turns: 0,
-			tokens: { input: 0, output: 0 },
-		};
+	if (repo.refused) return refused(repo.refused);
 	const abort = new AbortController();
 	const timer = setTimeout(() => abort.abort(), run.timeoutMs);
 	let temp: string | undefined;
@@ -145,7 +155,6 @@ export const claudeAgent: AgentLauncher = async (run) => {
 	let caught: Caught | undefined;
 	let reachedModel = false;
 	try {
-		const auth = prepareClaudeAuth(run.env);
 		// The run's own temp folder: Claude Code's default, /tmp/claude-<uid>, is shared by every run and
 		// every Claude Code session of the user (VULN-013).
 		temp = runTemp();

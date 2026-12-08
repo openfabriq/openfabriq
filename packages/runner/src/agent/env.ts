@@ -13,6 +13,7 @@ import {
 	ensureFactorySecretsDir,
 	secretValues,
 } from "../state/factory-secrets.js";
+import { readSecrets, type Secrets } from "../state/secrets.js";
 
 /**
  * PATH and HOME stay (Claude Code needs them for its own login); every GitHub, git, SSH and
@@ -59,6 +60,31 @@ export function credentialFreeEnv(identity: {
 	};
 }
 
+type Gateway = Secrets["claude_gateway"];
+
+/**
+ * Why Claude Code cannot go through this gateway, or undefined. Its URL reaches the agent's shell
+ * with Claude Code's environment: it carries no credential, and its key travels only over https
+ * or to this machine.
+ */
+export function gatewayProblem(gateway: {
+	url: string;
+	api_key?: string;
+}): string | undefined {
+	const url = URL.canParse(gateway.url) ? new URL(gateway.url) : undefined;
+	if (!url || !["https:", "http:"].includes(url.protocol))
+		return `the Claude gateway ${gateway.url} is not an http or https URL`;
+	if (url.username || url.password || url.search || url.hash)
+		return "the Claude gateway's URL carries a credential, which the agents would read: give the address alone, and its key apart";
+	if (
+		gateway.api_key &&
+		url.protocol === "http:" &&
+		!["localhost", "127.0.0.1"].includes(url.hostname)
+	)
+		return "the Claude gateway's key would travel in clear over http: use https";
+	return undefined;
+}
+
 /**
  * Claude Code's credential, from the engine's environment. Claude Code keeps an OAuth token from the
  * commands, MCP servers and hooks it starts (measured), but not ANTHROPIC_API_KEY: the
@@ -67,39 +93,52 @@ export function credentialFreeEnv(identity: {
  * a token, as in Claude Code; the engine passes one only. Without either, Claude Code's own login,
  * from the engine's CLAUDE_CONFIG_DIR when it sets one.
  * With a key, it writes the key's file first.
+ *
+ * The operator's gateway, if any, is ANTHROPIC_BASE_URL. Its key takes the API key's place: Claude
+ * Code sends what apiKeyHelper prints as both x-api-key and a bearer token. Without one, the
+ * gateway gets the Anthropic credential, as Claude Code's documentation describes.
  */
 export function prepareClaudeAuth(
 	agent: Record<string, string>,
 	engine: NodeJS.ProcessEnv = process.env,
+	gateway: Gateway = readSecrets(engine).claude_gateway,
 ): { env: Record<string, string>; apiKeyHelper?: string } {
-	const key = engine.ANTHROPIC_API_KEY;
+	const problem = gateway && gatewayProblem(gateway);
+	if (problem) throw new Error(problem);
+	const env = gateway ? { ...agent, ANTHROPIC_BASE_URL: gateway.url } : agent;
+	const key = gateway?.api_key ?? engine.ANTHROPIC_API_KEY;
 	if (key) {
 		const path = claudeKeyPath();
 		ensureFactorySecretsDir();
 		writeFileAtomic(path, key, 0o600);
 		return {
-			env: agent,
+			env,
 			apiKeyHelper: `cat '${path.replaceAll("'", "'\\''")}'`,
 		};
 	}
 	const token = engine.CLAUDE_CODE_OAUTH_TOKEN;
-	if (token) return { env: { ...agent, CLAUDE_CODE_OAUTH_TOKEN: token } };
+	if (token) return { env: { ...env, CLAUDE_CODE_OAUTH_TOKEN: token } };
 	// Claude Code's own login lives in its config folder: a custom one must follow, or the run is logged out.
 	const configDir = engine.CLAUDE_CONFIG_DIR;
 	return {
-		env: configDir ? { ...agent, CLAUDE_CONFIG_DIR: configDir } : agent,
+		env: configDir ? { ...env, CLAUDE_CONFIG_DIR: configDir } : env,
 	};
 }
 
 /** Which Claude credential the runs use, in words, for `start`. */
-export function claudeLogin(engine: NodeJS.ProcessEnv = process.env): string {
+export function claudeLogin(
+	engine: NodeJS.ProcessEnv = process.env,
+	gateway: Gateway = readSecrets(engine).claude_gateway,
+): string {
+	const through = gateway ? `, through the gateway ${gateway.url}` : "";
+	if (gateway?.api_key) return `Claude: the gateway ${gateway.url}, with its key`;
 	if (engine.ANTHROPIC_API_KEY)
 		return engine.CLAUDE_CODE_OAUTH_TOKEN
-			? "Claude: the API key of ANTHROPIC_API_KEY, billed per token; CLAUDE_CODE_OAUTH_TOKEN is not used"
-			: "Claude: the API key of ANTHROPIC_API_KEY, billed per token";
+			? `Claude: the API key of ANTHROPIC_API_KEY, billed per token${through}; CLAUDE_CODE_OAUTH_TOKEN is not used`
+			: `Claude: the API key of ANTHROPIC_API_KEY, billed per token${through}`;
 	return engine.CLAUDE_CODE_OAUTH_TOKEN
-		? "Claude: the subscription of CLAUDE_CODE_OAUTH_TOKEN"
-		: "Claude: this machine's Claude Code login";
+		? `Claude: the subscription of CLAUDE_CODE_OAUTH_TOKEN${through}`
+		: `Claude: this machine's Claude Code login${through}`;
 }
 
 /**

@@ -15,6 +15,7 @@ import {
 import { insideOnly } from "../agent/guard.js";
 import { lockedDownOptions } from "../agent/locked-down.js";
 import { repoSettings } from "../agent/repo-settings.js";
+import { errorText } from "../files.js";
 import type { ChatRuntime, ChatSession } from "./chat.js";
 import type { ChatEvent } from "./events.js";
 
@@ -86,7 +87,16 @@ function chatOptions({
 export const claudeChat = (run: typeof query = query): ChatRuntime => ({
 	id: "claude-code",
 	async *turn(session) {
-		const auth = prepareClaudeAuth(credentialFreeEnv(ENGINE_AUTHOR));
+		let auth: ReturnType<typeof prepareClaudeAuth>;
+		try {
+			auth = prepareClaudeAuth(credentialFreeEnv(ENGINE_AUTHOR));
+		} catch (error) {
+			yield {
+				type: "error",
+				message: `The chat does not start: ${errorText(error)}`,
+			};
+			return;
+		}
 		const repoDir = join(session.dir, "repo");
 		// The clone's settings, as for agents: their env cannot set Claude Code's own (ANTHROPIC_BASE_URL
 		// would send the login or the API key elsewhere), and a credential helper is a command the

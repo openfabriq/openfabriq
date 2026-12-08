@@ -36,6 +36,9 @@ services:
       # One of the two for agents on Claude Code; both empty when they all run on OpenCode.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
+      # Optional: a gateway of yours in front of Claude Code's model, and its key, which replaces both.
+      OPENFABRIQ_CLAUDE_GATEWAY_URL: ${OPENFABRIQ_CLAUDE_GATEWAY_URL:-}
+      OPENFABRIQ_CLAUDE_GATEWAY_KEY: ${OPENFABRIQ_CLAUDE_GATEWAY_KEY:-}
       # A token, or the GitHub App's two variables; the entrypoint stops without either.
       GH_TOKEN: ${GH_TOKEN:-}
       GITHUB_APP_ID: ${GITHUB_APP_ID:-}

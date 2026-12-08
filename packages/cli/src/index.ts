@@ -69,6 +69,9 @@ Commands:
   connect endpoint <name> --url u
                            an OpenAI-compatible server (vLLM, Ollama) for runtime: opencode:
                            its models are <name>/<model>; --remove to stop
+  connect claude-gateway --url u
+                           a gateway of yours in front of Claude Code's model (audit logs,
+                           budgets): runs on claude-code send their requests there; --remove to stop
   deploy coolify           run the engine on your Coolify, through its API: asks for Coolify's
                            address and token and a Claude credential, none for agents all
                            on OpenCode; uses the GitHub App of "connect github"

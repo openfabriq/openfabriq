@@ -71,6 +71,8 @@ Every factory on the machine can name any variable of the engine's environment i
 | Variable | Effect | Values |
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY` | Runs and the chat use this Anthropic API key, billed per token, instead of the Claude Code login. `openfabriq start` says which one it uses. The agents never see it | `sk-ant-api03-…` |
+| `OPENFABRIQ_CLAUDE_GATEWAY_URL` | Agents on Claude Code, the chat and the native automations send their requests to [this gateway](/factory/runtimes/#a-gateway-in-front-of-claude-code) instead of Anthropic; it wins over `openfabriq connect claude-gateway` | `https://llm.example.com` |
+| `OPENFABRIQ_CLAUDE_GATEWAY_KEY` | The gateway's key, sent instead of the Claude login or `ANTHROPIC_API_KEY`. The agents never see it | `sk-…` |
 | `OPENFABRIQ_PROVIDER_<ID>_API_KEY` | The key of a provider for agents on [OpenCode](/factory/runtimes/#connect-a-provider), instead of the one `openfabriq connect provider` saved; it wins over the file | `OPENFABRIQ_PROVIDER_MISTRAL_API_KEY=…` |
 | `OPENFABRIQ_STUDIO_PASSWORD` | The password of the studio's sign-in form, described under the Docker image below; `openfabriq start` reads it wherever it runs | 16 characters or more: the output of `openssl rand -base64 24` |
 | `OPENFABRIQ_STUDIO_URL` | With the password or GitHub: the studio's https address, which it then accepts; `openfabriq start` reads it wherever it runs | an `https://` address: `https://factory.example.com` |

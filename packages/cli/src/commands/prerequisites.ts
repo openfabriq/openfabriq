@@ -9,6 +9,7 @@ import {
 	home,
 	listProjects,
 	readAppliedFactory,
+	readSecrets,
 } from "@openfabriq/runner";
 import type { CommandResult } from "../result.js";
 import { initRuntime } from "./init.js";
@@ -54,6 +55,8 @@ export async function missingPrerequisites(
 	run = exec,
 	app = appCredentials() !== undefined,
 	withClaude = true,
+	// The gateway's key stands for the Claude login: Claude Code need only be installed.
+	gatewayKey = readSecrets().claude_gateway?.api_key !== undefined,
 ): Promise<string[]> {
 	const outcome = (command: string, args: string[]) =>
 		run(command, args).then(
@@ -65,7 +68,9 @@ export async function missingPrerequisites(
 		);
 	// Each exits 1 when logged out or unset.
 	const [claude, gh, name, email] = await Promise.all([
-		withClaude ? outcome("claude", ["auth", "status"]) : ("ok" as const),
+		withClaude
+			? outcome("claude", gatewayKey ? ["--version"] : ["auth", "status"])
+			: ("ok" as const),
 		outcome(
 			"gh",
 			app ? ["--version"] : ["auth", "status", "--hostname", "github.com"],

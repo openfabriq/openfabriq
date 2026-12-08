@@ -99,6 +99,14 @@ it("stops the command until all is there, then does not check again", async () =
 	).toBe(undefined);
 });
 
+it("asks no Claude login when the operator's gateway has a key: Claude Code need only be installed", async () => {
+	const loggedOut = machine({ "claude auth status": "exit 1" });
+	expect(await missingPrerequisites(loggedOut, false, true, true)).toEqual([]);
+	expect(
+		await missingPrerequisites(machine({ claude: "ENOENT" }), false, true, true),
+	).toEqual([expect.stringContaining("Claude Code is not installed")]);
+});
+
 it("leaves Claude Code alone when no work runs on it, and checks it again the next time", async () => {
 	expect(
 		await missingPrerequisites(machine({ claude: "ENOENT" }), false, false),

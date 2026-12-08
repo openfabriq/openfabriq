@@ -32,6 +32,11 @@ export interface Secrets {
 		string,
 		{ url: string; api_key?: string; models: string[] }
 	>;
+	/**
+	 * A gateway in front of Claude Code's model, set by the operator only: "openfabriq connect
+	 * claude-gateway", or OPENFABRIQ_CLAUDE_GATEWAY_URL and OPENFABRIQ_CLAUDE_GATEWAY_KEY, which win.
+	 */
+	claude_gateway?: { url: string; api_key?: string };
 }
 
 const ENV: [keyof Secrets, string, string][] = [
@@ -77,13 +82,23 @@ export function readSecrets(env: NodeJS.ProcessEnv = process.env): Secrets {
 			[id.toLowerCase().replaceAll("_", "-")]: { api_key: value },
 		};
 	}
+	const gateway = {
+		...secrets.claude_gateway,
+		...(env.OPENFABRIQ_CLAUDE_GATEWAY_URL
+			? { url: env.OPENFABRIQ_CLAUDE_GATEWAY_URL }
+			: {}),
+		...(env.OPENFABRIQ_CLAUDE_GATEWAY_KEY
+			? { api_key: env.OPENFABRIQ_CLAUDE_GATEWAY_KEY }
+			: {}),
+	};
+	if (gateway.url) secrets.claude_gateway = { ...gateway, url: gateway.url };
 	return secrets;
 }
 
-/** Merges one service's secrets into the file, readable and writable by the user only. */
+/** Merges one service's secrets into the file, readable and writable by the user only; undefined removes them. */
 export function writeSecrets<K extends keyof Secrets>(
 	service: K,
-	values: NonNullable<Secrets[K]>,
+	values: Secrets[K],
 ): void {
 	const secrets = { ...readFile(), [service]: values };
 	mkdirSync(home(), { recursive: true, mode: 0o700 });
