@@ -75,7 +75,11 @@ export function runtimeChanges(
 		if (followedPlace(after, agent.name)) continue;
 		const previous = before?.agents[agent.name];
 		const place = agentPlace(agent, after);
-		const was = previous && before ? agentPlace(previous, before) : now;
+		// A reviewer that only followed before was where its reviewed agents were.
+		const was =
+			previous && before
+				? (followedPlace(before, agent.name) ?? agentPlace(previous, before))
+				: now;
 		if (!moved(was, place)) continue;
 		// An agent where the factory was and is moves with it: the line above says it.
 		if (!moved(place, now) && !moved(was, then ?? now)) continue;

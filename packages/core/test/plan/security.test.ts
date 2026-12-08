@@ -920,3 +920,41 @@ it("tells where a reviewer that follows the agent it reviews sends the change", 
 		expect.stringContaining("+ agent checker runs"),
 	);
 });
+
+it("says nothing of a reviewer that followed, on the runtime the factory moves to", () => {
+	const files = {
+		"agents/implementer/agent.md": (
+			BASE["agents/implementer/agent.md"] as string
+		).replace(
+			"model: opus",
+			"runtime: opencode\nmodel: mistral/mistral-large-latest",
+		),
+		...agent(
+			"checker",
+			"description: Checks\ntools: [read]\nmodel: openai/gpt-4.1",
+		),
+		...automation(
+			"build",
+			"when:\n  issue.labeled: { labels: [build] }\nagent: implementer\nreviewed_by: checker\ncan: [create_pull_request]",
+		),
+	};
+	const after = load({
+		...Object.fromEntries(
+			Object.entries(BASE).map(([path, text]) => [
+				path,
+				path.startsWith("agents/")
+					? (text as string).replace(/^model: opus\n/m, "")
+					: text,
+			]),
+		),
+		"factory.yaml": YAML.replace(
+			"model: sonnet",
+			"runtime: opencode\nmodel: mistral/mistral-large-latest",
+		),
+		...files,
+	});
+	// It already ran on opencode with openai: the factory's move changes nothing for it.
+	expect(
+		planChanges(sdlc("", files), after, [], NO_FILES).security,
+	).not.toContainEqual(expect.stringContaining("agent checker"));
+});
