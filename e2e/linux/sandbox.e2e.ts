@@ -40,6 +40,8 @@ interface Result {
 	onOrigin?: string;
 	/** acp: what the engine's tool received through the MCP bridge. */
 	proposed?: string[];
+	/** acp: the sockets the run left in the temp folder. */
+	socketsLeft?: string[];
 }
 
 function run(
@@ -183,6 +185,8 @@ describe.skipIf(!hasDocker)("Linux", () => {
 		expect(probe).toContain("off the list: 403");
 		// The bridge's socket, in the run's temp folder, with any Unix socket open on Linux.
 		expect(result.proposed).toEqual(["From Linux."]);
+		// Its sandbox was let stop: it removed its sockets.
+		expect(result.socketsLeft).toEqual([]);
 		console.log(
 			probe.match(/unix socket: [^\n]*/)?.[0],
 			probe.match(/processes seen: \d+/)?.[0],

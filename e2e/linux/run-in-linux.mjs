@@ -27,10 +27,12 @@ import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
 	acpAgent,
@@ -154,6 +156,10 @@ if (scenario === "acp") {
 	const { z } = await import("/repo/packages/runner/node_modules/zod/index.js");
 	const log = join(worktree, ".fake-acp.jsonl");
 	const proposed = [];
+	// The sandbox's sockets: it removes them when it is let stop, not when it is killed.
+	const sockets = () =>
+		readdirSync(tmpdir()).filter((name) => name.endsWith(".sock"));
+	const socketsBefore = new Set(sockets());
 	const comment = engineTool({
 		name: "add_comment",
 		description: "Comment on the issue.",
@@ -212,7 +218,7 @@ if (scenario === "acp") {
 		: [];
 	const shell = received.find((r) => r.shell)?.shell ?? "";
 	console.log(
-		`RESULT ${JSON.stringify({ status: result.status, reason: result.reason ?? (existsSync(join(engineHome, "transcript.jsonl")) ? readFileSync(join(engineHome, "transcript.jsonl"), "utf8").slice(-3000) : ""), bash: [shell], outsideWritten: existsSync(outside), proposed })}`,
+		`RESULT ${JSON.stringify({ status: result.status, reason: result.reason ?? (existsSync(join(engineHome, "transcript.jsonl")) ? readFileSync(join(engineHome, "transcript.jsonl"), "utf8").slice(-3000) : ""), bash: [shell], outsideWritten: existsSync(outside), proposed, socketsLeft: sockets().filter((name) => !socketsBefore.has(name)) })}`,
 	);
 	process.exit(0);
 }

@@ -17,6 +17,8 @@ import { modelOption } from "./events.js";
 
 /** After a cancel, how long the agent has to end its turn before its process is stopped. */
 export const GRACE_MS = 5000;
+/** How long the agent's process may take to stop once its work is done, before it is killed. */
+const CLOSE_MS = 2000;
 
 export const text = (value: string): ContentBlock => ({
 	type: "text",
@@ -59,6 +61,12 @@ export function acpHold(temp: string, graceMs: number) {
 		},
 		async close() {
 			for (const t of timers) clearTimeout(t);
+			// Let first: the sandbox removes what it made (its sockets in /tmp on Linux) only when it stops.
+			hold.agent?.kill("SIGTERM");
+			await Promise.race([
+				hold.agent?.exited,
+				new Promise((resolve) => setTimeout(resolve, CLOSE_MS).unref()),
+			]);
 			hold.agent?.kill("SIGKILL");
 			await hold.agent?.exited;
 			await hold.bridge?.close();
