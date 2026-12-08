@@ -9,7 +9,7 @@ export const NAME = /^[a-z][a-z0-9-]*$/;
 
 /** What factory.yaml asks that the rest of the factory, or the engine, refuses. */
 export function factoryProblems(fields: Parsed<typeof FactoryShape>): string[] {
-	const problems: string[] = [...runtimeProblems(fields, fields)];
+	const problems: string[] = [...runtimeProblems(fields)];
 	// GitHub sends logins without @: a maintainer written with one would never start anything.
 	for (const login of fields.maintainers ?? [])
 		if (login.startsWith("@"))

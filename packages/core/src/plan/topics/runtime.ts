@@ -4,19 +4,14 @@ import {
 	factoryRuntime,
 	followedPlace,
 	followingReviewers,
+	type Place,
 	providerOf,
 } from "../../factory/runtime.js";
 import type { Agent, Factory } from "../../factory/types.js";
-import type { Runtime } from "../../vocabulary.js";
 import type { PlanTopic } from "./topic.js";
 
 // Where agents send their prompts and the code they read: a new runtime, or a new provider of a
 // model, is a security change in either direction.
-
-interface Place {
-	runtime: Runtime;
-	model: string | undefined;
-}
 
 /** Who receives the agent's work: Anthropic through Claude Code, else the provider its model names. */
 const receiver = (p: Place) =>

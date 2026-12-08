@@ -10,6 +10,18 @@ interface Settings {
 	model?: string | undefined;
 }
 
+/** Where a piece of the factory's work runs: the runtime, and the model it gets there. */
+export interface Place {
+	runtime: Runtime;
+	model: string | undefined;
+}
+
+/** A factory's settings, agents and who starts or reviews them: what decides where each runs. */
+type Staffed<A extends Settings & { name: string }> = Settings & {
+	agents: Record<string, A>;
+	automations: Record<string, { agent: string; reviewedBy?: string }>;
+};
+
 /** The model of a runtime when nothing names one: OpenCode has none, a provider must be chosen. */
 const DEFAULT_MODEL: Partial<Record<Runtime, string>> = {
 	"claude-code": "sonnet",
@@ -20,15 +32,9 @@ const DEFAULT_MODEL: Partial<Record<Runtime, string>> = {
  * runs on there: a reviewer without a runtime runs where the reviewed agent does.
  */
 export function followingReviewers<A extends Settings & { name: string }>(
-	factory: Settings & {
-		agents: Record<string, A>;
-		automations: Record<string, { agent: string; reviewedBy?: string }>;
-	},
+	factory: Staffed<A>,
 ) {
-	const found = new Map<
-		string,
-		{ reviewer: A; reviewed: A; runtime: Runtime; model: string | undefined }
-	>();
+	const found = new Map<string, Place & { reviewer: A; reviewed: A }>();
 	for (const automation of Object.values(factory.automations)) {
 		const reviewer = automation.reviewedBy
 			? factory.agents[automation.reviewedBy]
@@ -52,8 +58,8 @@ export function followingReviewers<A extends Settings & { name: string }>(
  * chat), each agent's, and each reviewer's that follows the agent it reviews elsewhere.
  */
 export function runtimePlaces(
-	factory: Parameters<typeof followingReviewers>[0],
-): { runtime: Runtime; model: string | undefined }[] {
+	factory: Staffed<Settings & { name: string }>,
+): Place[] {
 	return [
 		{ runtime: factoryRuntime(factory), model: factoryModel(factory) },
 		...Object.values(factory.agents)
@@ -74,9 +80,9 @@ export function runtimePlaces(
  * the runtime of the first it reviews. Undefined for any other agent, which runs where it would alone.
  */
 export function followedPlace(
-	factory: Parameters<typeof followingReviewers>[0],
+	factory: Staffed<Settings & { name: string }>,
 	name: string,
-): { runtime: Runtime; model: string | undefined } | undefined {
+): Place | undefined {
 	const agent = factory.agents[name];
 	const automations = Object.values(factory.automations);
 	if (!agent || agent.runtime || automations.some((a) => a.agent === name))
@@ -97,7 +103,7 @@ export function followedPlace(
 
 /** The models the factory's work runs on with `runtime`, each once. */
 export const modelsOn = (
-	factory: Parameters<typeof runtimePlaces>[0],
+	factory: Staffed<Settings & { name: string }>,
 	runtime: Runtime,
 ): string[] => [
 	...new Set(
@@ -165,19 +171,19 @@ export function modelProblem(
 	return undefined;
 }
 
-/** An unknown runtime in factory.yaml or an agent.md, then its model's problem. */
+/** An unknown runtime in factory.yaml, or in an agent.md when `factory` is given, then its model's problem. */
 export function runtimeProblems(
 	settings: Settings,
-	factory: Settings,
+	factory?: Settings,
 ): string[] {
 	if (settings.runtime !== undefined && !known(settings.runtime))
 		return [unknownWord("runtime", settings.runtime, RUNTIMES)];
 	// An agent that names no runtime runs where what starts it says: checked once the automations
 	// are read (startedProblem, reviewerProblem).
-	if (settings !== factory && settings.runtime === undefined) return [];
+	if (factory && settings.runtime === undefined) return [];
 	const problem = modelProblem(
-		agentRuntime(settings, factory),
-		agentModel(settings, factory),
+		agentRuntime(settings, factory ?? settings),
+		agentModel(settings, factory ?? settings),
 	);
 	return problem ? [problem] : [];
 }
