@@ -250,7 +250,7 @@ export async function launchAgent(step: AgentLaunch): Promise<{
 					prompt: round.prompt,
 					instructions: withWikiPointer(reviewer, factory, paths.worktree),
 					cwd: paths.worktree,
-					model: agentModel(reviewer, factory, agent) ?? factory.model,
+					model: modelOf(agentModel(reviewer, factory, agent), reviewer.name),
 					tools: reviewer.tools,
 					network: reach,
 					onRefused: (sites) => recordRefusals(paths.runDir, "web", sites),
@@ -335,7 +335,7 @@ export async function launchAgent(step: AgentLaunch): Promise<{
 		prompt,
 		instructions: withWikiPointer(agent, factory, paths.worktree),
 		cwd: paths.worktree,
-		model: agentModel(agent, factory) ?? factory.model,
+		model: modelOf(agentModel(agent, factory), agent.name),
 		tools: agent.tools,
 		network,
 		onRefused: (sites) => recordRefusals(paths.runDir, "web", sites),
@@ -385,6 +385,15 @@ export async function launchAgent(step: AgentLaunch): Promise<{
  * The reviewer's prompt: the run's subject as data, the change to read, the pull request or push
  * the author proposes (its description is part of what goes out), and the previous findings.
  */
+/** The agent's model. validate refuses an agent without one: none here, and the run fails saying why. */
+function modelOf(model: string | undefined, agent: string): string {
+	if (model === undefined)
+		throw new Error(
+			`agent ${agent} has no model for its runtime: name one in its agent.md`,
+		);
+	return model;
+}
+
 function reviewPrompt(
 	step: AgentLaunch,
 	reviewer: Agent,
