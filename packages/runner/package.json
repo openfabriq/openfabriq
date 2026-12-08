@@ -7,7 +7,7 @@
 	"exports": "./dist/index.js",
 	"dependencies": {
 		"@agentclientprotocol/sdk": "2.12.1",
-		"@anthropic-ai/claude-agent-sdk": "0.3.323",
+		"@anthropic-ai/claude-agent-sdk": "0.3.337",
 		"@anthropic-ai/sandbox-runtime": "0.0.83",
 		"@modelcontextprotocol/sdk": "1.32.2",
 		"@openfabriq/core": "workspace:*",
