@@ -37,7 +37,7 @@ A team runs its factory with **one engine**, on an always-on server: a VPS (Hetz
 	]}
 />
 
-The container holds Node, npm, pnpm, Python, git, `gh`, Claude Code, the Linux sandbox, agent-browser with Playwright's headless Chrome, and openfabriq. It is configured by environment variables only. Run it with `docker compose`, or on a platform that deploys a compose file, such as [Coolify](/deployment/coolify/).
+The container holds Node, npm, pnpm, Python, git, `gh`, Claude Code, OpenCode, the Linux sandbox, agent-browser with Playwright's headless Chrome, and openfabriq. It is configured by environment variables only. Run it with `docker compose`, or on a platform that deploys a compose file, such as [Coolify](/deployment/coolify/).
 
 At each start, it clones the default branch of each repository, runs `openfabriq apply --yes --project <owner/repo>` (which refuses a `factory.yaml` naming another repository), then `openfabriq start`.
 
@@ -213,7 +213,7 @@ Then stop the engine on your laptop for these repositories: two engines on one r
 
 ## Open the studio
 
-The studio shows the runs and runs a chat that spends your Claude credential, so it is always locked. Its address also serves Claude Desktop, claude.ai and Claude Code, which read the factories, runs and numbers at `https://factory.example.com/mcp`: see [Connect Claude](/mcp/overview/#connect-claude).
+The studio shows the runs and runs a chat that spends the factory's model credential, so it is always locked. Its address also serves Claude Desktop, claude.ai and Claude Code, which read the factories, runs and numbers at `https://factory.example.com/mcp`: see [Connect Claude](/mcp/overview/#connect-claude).
 
 ### With a password and a domain
 

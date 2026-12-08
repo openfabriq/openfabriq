@@ -58,14 +58,14 @@ npm install -g openfabriq
 
 ### Log in
 
-Agents run with your [Claude Code](https://claude.com/claude-code), and the engine talks to GitHub with the [GitHub CLI](https://cli.github.com): no token to create. Install Claude Code if needed (with Homebrew: `brew install --cask claude-code`), then log in to both:
+Agents run with [Claude Code](https://claude.com/claude-code) or [OpenCode](/factory/runtimes/), and the engine talks to GitHub with the [GitHub CLI](https://cli.github.com): no token to create. For agents on Claude Code, with your Claude plan, install it if needed (with Homebrew: `brew install --cask claude-code`), then log in to both:
 
 ```bash
 npm install -g @anthropic-ai/claude-code
 claude auth login && gh auth login
 ```
 
-To run agents on another model than Claude (OpenAI, Mistral, Google, a server of your own…), also install OpenCode and connect the provider: see [Agent runtimes](/factory/runtimes/). Without Claude Code, `openfabriq init` writes the factory with you in OpenCode.
+For agents on another model (OpenAI, Mistral, Google, a server of your own…), install OpenCode and connect the provider instead, or as well: see [Agent runtimes](/factory/runtimes/). Log in to GitHub with `gh auth login` all the same. Without Claude Code, `openfabriq init` writes the factory with you in OpenCode.
 
 Commits are made under your git identity: `git config user.name` and `git config user.email` must be set.
 

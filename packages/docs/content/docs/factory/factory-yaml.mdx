@@ -86,7 +86,7 @@ learning: true                  # optional: the engine learns from failed work, 
 | Limit | Effect | Default |
 | --- | --- | --- |
 | `usd_per_run` | A run stops when its API-equivalent cost reaches this amount | 5 |
-| `usd_per_day` | Once the day's runs reach this amount, further runs are skipped until the next day. A run stopped before Claude Code reports its cost (by `minutes_per_run` or an error) counts its whole `usd_per_run` | 30 |
+| `usd_per_day` | Once the day's runs reach this amount, further runs are skipped until the next day. A run stopped before its runtime reports its cost (by `minutes_per_run` or an error) counts its whole `usd_per_run` | 30 |
 | `minutes_per_run` | A run stops after this duration, `setup` included | 45 |
 | `review_rounds` | After this many rounds of review, the engine hands the pull request to a person with `needs-human`: rounds of the [internal review](/factory/workflow/#the-internal-review) (`reviewed_by`), or review and rework rounds on GitHub | 3 |
 

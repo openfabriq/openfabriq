@@ -72,6 +72,6 @@ A running engine picks up a new or changed factory on its next pass, within a mi
 openfabriq init
 ```
 
-On a repository that already has `openfabriq/`, `init` opens Claude Code in *change* mode. Describe the change, such as "add a reviewer on opus" or "let the triage run for anyone". Claude Code edits the files, validates them, explains the plan, and saves them on your default branch once you say yes. The next `start` in the repository applies them, or run `apply`.
+On a repository that already has `openfabriq/`, `init` opens Claude Code, or OpenCode, in *change* mode. Describe the change, such as "add a reviewer on another model" or "let the triage run for anyone". The agent edits the files, validates them, explains the plan, and saves them on your default branch once you say yes. The next `start` in the repository applies them, or run `apply`.
 
 The studio's chat can also check a change you describe, with the same validation and plan, without writing anything.

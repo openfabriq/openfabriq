@@ -1,6 +1,6 @@
 ---
 title: Quickstart
-description: From an empty repository to a first pull request opened by an agent, with openfabriq, your Claude Code and the gh CLI, in about ten minutes.
+description: From an empty repository to a first pull request opened by an agent, with openfabriq, Claude Code or OpenCode, and the gh CLI, in about ten minutes.
 ---
 
 The smallest useful factory: a maintainer labels an issue `ready-for-agent`, an agent opens a pull request, and a person merges it. About ten minutes.
@@ -61,11 +61,11 @@ Within a minute, the run appears on the studio's board. A few minutes later, the
 ![A run in the studio: what started it, what the agent did, and the outputs the engine applied.](/screenshots/studio/run.png)
 
 <Accordions>
-<Accordion title="Let Claude Code write the issue">
+<Accordion title="Let your coding agent write the issue">
 
-Run `claude` in your repository, in another terminal, and paste this prompt. Claude Code uses your `gh` login, so the label counts as added by you.
+Open Claude Code or OpenCode in your repository, in another terminal, and paste this prompt. It uses your `gh` login, so the label counts as added by you.
 
-```text title="Prompt for Claude Code"
+```text title="Prompt for your coding agent"
 Suggest one small, well-bounded change to this repository that a coding agent
 can finish in a few minutes. Write it as a GitHub issue: a short title, what to
 change, and how to check it is done (a test to add or to pass).

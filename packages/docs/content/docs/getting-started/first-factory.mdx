@@ -18,7 +18,7 @@ openfabriq/
         └── automation.md     when it works, what it may write
 ```
 
-About twenty minutes. The [Quickstart](/getting-started/quickstart/) gets there faster, with Claude Code writing the files.
+About twenty minutes. The [Quickstart](/getting-started/quickstart/) gets there faster, with Claude Code or OpenCode writing the files.
 
 ## Before you start
 
@@ -226,11 +226,11 @@ Open an issue with a small, clear change, for example:
 Add the `ready-for-agent` label.
 
 <Accordions>
-<Accordion title="Let Claude Code write the issue">
+<Accordion title="Let your coding agent write the issue">
 
-Run `claude` in your repository, in another terminal, and paste this prompt.
+Open Claude Code or OpenCode in your repository, in another terminal, and paste this prompt.
 
-```text title="Prompt for Claude Code"
+```text title="Prompt for your coding agent"
 Suggest one small, well-bounded change to this repository that a coding agent
 can finish in a few minutes. Write it as a GitHub issue: a short title, what to
 change, and how to check it is done (a test to add or to pass).
@@ -239,7 +239,7 @@ the ready-for-agent label. Do not change any code yourself: the factory does
 the work.
 ```
 
-Claude Code uses your `gh` login, so the label counts as added by you: it starts the factory as long as your GitHub login is in `maintainers`.
+It uses your `gh` login, so the label counts as added by you: it starts the factory as long as your GitHub login is in `maintainers`.
 
 </Accordion>
 </Accordions>

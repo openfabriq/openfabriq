@@ -8,8 +8,8 @@ openfabriq is at **version 0.2.0**; 0.1.0 was its first public release.
 ## In 0.1.0
 
 - **The format**: `factory.yaml`, agents, automations, skills and scripts in an `openfabriq/` folder; `validate`, `plan` with the security changes first, and `apply`.
-- **`openfabriq init`**: Claude Code writes the folder with you, or copies one of the [templates](/templates/).
-- **The engine** on your computer, or in [Docker](/deployment/docker/) on a server, with a Claude subscription or an Anthropic API key.
+- **`openfabriq init`**: Claude Code or OpenCode writes the folder with you, or copies one of the [templates](/templates/).
+- **The engine** on your computer, or in [Docker](/deployment/docker/) on a server, with a Claude subscription, an Anthropic API key, or a provider's key for agents on OpenCode.
 - **Where work starts**: GitHub, and [Slack](/integrations/slack/), [Linear](/integrations/linear/), [Sentry](/integrations/sentry/) and [signed webhooks](/integrations/webhooks/) through a relay you deploy.
 - **The internal review**: [`reviewed_by`](/factory/automations/#reviewed-by) names an agent that reviews the change before the pull request exists, at most `review_rounds` times.
 - **The studio**: overview and costs, board, runs, agents, workflow, wiki and a chat that only reads.

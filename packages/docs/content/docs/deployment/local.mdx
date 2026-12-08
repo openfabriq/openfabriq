@@ -3,13 +3,13 @@ title: Local
 description: Install openfabriq on your computer and run the engine in a terminal. The quickest way to start.
 ---
 
-openfabriq installed on your computer, started in a terminal, with your Claude Code and `gh` logins. For a team, on an always-on server, use [Docker](/deployment/docker/).
+openfabriq installed on your computer, started in a terminal, with your `gh` login and your Claude Code login or the keys of the providers your agents use through OpenCode. For a team, on an always-on server, use [Docker](/deployment/docker/).
 
 ## Before you start
 
 On your computer:
 
-1. [Install openfabriq](/getting-started/install/), with Claude Code and `gh` logged in.
+1. [Install openfabriq](/getting-started/install/), with `gh` logged in, and Claude Code logged in or OpenCode set up with a provider.
 2. In a clone of each repository, run `openfabriq apply` ([Quickstart](/getting-started/quickstart/)).
 
 ## Start the engine
@@ -42,7 +42,7 @@ Open that address, with its token, to follow the runs in the [studio](/studio/ov
 1. **Watch.** Read each project's new GitHub events with `gh`, take what the relay kept for Slack, Linear, Sentry and webhooks, and compare them with the `when` of the applied factory.
 2. **Queue.** Each matching event becomes a run in the queue, written to disk: a restart loses nothing. A run interrupted by a stop is marked failed and queued once more.
 3. **Prepare.** Create a worktree of the engine's own clone (from the default branch, or the pull request's branch), run `setup`, load the skills.
-4. **Run the agent** with your Claude Code: its brief, the automation's task, the subject marked as data, its tools, one tool per `can` word.
+4. **Run the agent** with its runtime, Claude Code or OpenCode: its brief, the automation's task, the subject marked as data, its tools, one tool per `can` word.
 5. **Apply.** Run the checks if the agent changed files, check each proposal against `can`, apply it with `gh`, note what was refused.
 6. **Record** the run: status, duration, tokens, cost, outputs.
 
@@ -55,7 +55,7 @@ openfabriq start --interval 30     # poll every 30 seconds (10 or more)
 openfabriq start --port 4320       # the studio on another port
 openfabriq status                  # runs in progress, waiting and recent, from another terminal
 openfabriq run <automation> [--issue n | --pr n] [--project owner/repo]
-openfabriq mcp                     # the factories, read only, for Claude Code or Claude Desktop
+openfabriq mcp                     # the factories, read only, for Claude Code, OpenCode or Claude Desktop
 ```
 
 ![openfabriq status: for each project, the runs in progress, waiting and recent, each status in its color.](/screenshots/cli/status.png)
@@ -76,7 +76,7 @@ sudo pmset repeat wakeorpoweron MTWRFSU 01:55:00
 
 ## Your quota
 
-Runs use the machine's Claude Code subscription: on your computer, they share its quota with your own sessions. Keep `limits` honest, and watch the cost in the [studio's overview](/studio/overview/).
+Runs on Claude Code use the machine's Claude Code subscription: on your computer, they share its quota with your own sessions. Runs on OpenCode use the provider's key, billed per token. Keep `limits` honest, and watch the cost in the [studio's overview](/studio/overview/).
 
 If `ANTHROPIC_API_KEY` is set in the shell that starts the engine, runs use that key instead, billed per token, and `openfabriq start` says so on its first lines. Unset it before `openfabriq start` to stay on your subscription.
 
