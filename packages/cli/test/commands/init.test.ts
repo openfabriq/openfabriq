@@ -12,8 +12,9 @@ import { expect, it } from "vitest";
 import {
 	chooseInit,
 	init,
+	initRuntime,
 	onPath,
-	WITHOUT_CLAUDE,
+	WITHOUT_AGENT,
 } from "../../src/commands/init.js";
 import { validateCommand } from "../../src/commands/validate.js";
 
@@ -83,9 +84,9 @@ it("quotes paths with spaces in the opening message", () => {
 it("without a terminal, says why and suggests --example", () => {
 	expect(chooseInit({ interactive: false, ...PATHS })).toEqual({
 		mode: "unavailable",
-		output: WITHOUT_CLAUDE,
+		output: WITHOUT_AGENT,
 	});
-	expect(WITHOUT_CLAUDE).toContain("--example 01-quickstart");
+	expect(WITHOUT_AGENT).toContain("--example 01-quickstart");
 });
 
 it("copies an example with the detected repository and maintainer, and it validates", () => {
@@ -127,4 +128,57 @@ it("lists the examples when the name is unknown, and says what is left to fill i
 	expect(init(dir, "02-sdlc", {}, EXAMPLES).output).toContain(
 		"! set repository",
 	);
+});
+
+it("holds the conversation with the agent --runtime names, else Claude Code when installed, else OpenCode", () => {
+	const installed =
+		(...commands: string[]) =>
+		(command: string) =>
+			commands.includes(command);
+	expect(initRuntime(undefined, installed("claude", "opencode"))).toBe(
+		"claude-code",
+	);
+	expect(initRuntime(undefined, installed("opencode"))).toBe("opencode");
+	// Neither: Claude Code, whose absence init explains with WITHOUT_AGENT.
+	expect(initRuntime(undefined, installed())).toBe("claude-code");
+	expect(initRuntime("opencode", installed("claude"))).toBe("opencode");
+	expect(initRuntime("codex", installed("claude"))).toEqual({
+		problem: '--runtime is claude-code or opencode, not "codex".',
+	});
+});
+
+it("opens OpenCode on the setup skill, with openfabriq's tools added to the person's own settings", () => {
+	const choice = chooseInit({
+		interactive: true,
+		...PATHS,
+		runtime: "opencode",
+		onPath: true,
+	});
+	expect(choice).toEqual({
+		mode: "opencode",
+		args: [
+			"--prompt",
+			"Set up openfabriq in this repository. You run in OpenCode. Follow the skill in /opt/openfabriq/packages/cli/plugin/skills/setup/SKILL.md, and read /opt/openfabriq/packages/cli/plugin/skills/setup/reference.md before writing any file. The openfabriq command is `openfabriq`. The examples are in /opt/openfabriq/examples.",
+		],
+		env: {
+			OPENCODE_CONFIG_CONTENT: JSON.stringify({
+				mcp: { openfabriq: { type: "local", command: ["openfabriq", "mcp"] } },
+				permission: {
+					external_directory: {
+						"/opt/openfabriq/packages/cli/plugin/**": "allow",
+						"/opt/openfabriq/examples/**": "allow",
+					},
+				},
+			}),
+		},
+	});
+	// Not on the PATH: the MCP server runs through node, as the command the skill is told.
+	const linked = chooseInit({
+		interactive: true,
+		...PATHS,
+		runtime: "opencode",
+	});
+	expect(
+		linked.mode === "opencode" && linked.env.OPENCODE_CONFIG_CONTENT,
+	).toContain('["node","/opt/openfabriq/packages/cli/dist/index.js","mcp"]');
 });

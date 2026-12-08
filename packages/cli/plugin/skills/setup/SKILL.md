@@ -12,7 +12,7 @@ When `openfabriq init` opens this conversation, its message gives you two facts:
 - `command -v openfabriq` finds nothing → tell the person this needs the openfabriq command (`npm install -g openfabriq`, or Homebrew on a Mac, as openfabriq's install page says) and stop. The plugin alone cannot validate or plan a factory.
 - Otherwise the command is `openfabriq`, and the examples are in `examples/` beside its `dist/`: `"$(dirname "$(realpath "$(command -v openfabriq)")")/../examples"`. If that folder does not exist (openfabriq linked from a clone of its sources), it is `../../../examples` from the same `dist/`.
 
-The format: [reference.md](${CLAUDE_SKILL_DIR}/reference.md). Read it before writing or changing any file in `openfabriq/`.
+The format: [reference.md](${CLAUDE_SKILL_DIR}/reference.md), beside this file. Read it before writing or changing any file in `openfabriq/`.
 
 Speak the person's language; before they have written, use the language of the repository's README and issues. Keep each message short: they are setting up a tool, not reading a manual.
 
@@ -39,9 +39,10 @@ Open with three or four lines of what you found. Then ask, **one question per me
 2. **Who starts the factory?** The `maintainers`: suggest the user's login, and the regular issue authors you saw if they look like teammates.
 3. **How far does it go alone?** Only opens pull requests that a human reviews, or also comes back to its own pull requests (a review that requests changes, a conflict) until a human merges. A human merges, unless the factory gives `merge_pull_request` with conditions: propose it only for low-risk files (`only_paths: ["docs/**"]`, imported content), never on a label alone.
 4. **Does an agent review each change first?** A reviewer agent, read-only and on another model, reads the change before the pull request exists and sends it back to the implementer until it holds (`reviewed_by`); the pull request then opens with `ready-to-merge` and a risk label, or with `needs-human`. Suggest yes; it costs a review per run. `02-sdlc` has one; from `01-quickstart`, copy `02-sdlc`'s `agents/reviewer/` and add `reviewed_by: reviewer` to each automation that can `create_pull_request` or `push_to_pull_request`. On a no, remove the reviewer and every `reviewed_by`.
-5. **What budget?** `usd_per_run` and `usd_per_day`, in API-equivalent dollars taken from their Claude subscription quota. Suggest 5 and 20.
+5. **Which model?** Ask only when you run in OpenCode, or the person mentions another model or provider than Claude. Agents run with Claude Code (`model: sonnet`) unless `factory.yaml` says `runtime: opencode`, with `model` as `provider/model` (`mistral/mistral-large-latest`, `openai/gpt-5`); in OpenCode, suggest the model of this conversation. A reviewer on another model than the implementer catches more: on OpenCode, another model of the same provider or of a second one.
+6. **What budget?** `usd_per_run` and `usd_per_day`, in API-equivalent dollars: taken from the quota on a Claude subscription, real spend with an API key or on OpenCode. Suggest 5 and 20.
 
-Done when you know the example to start from, the maintainers, the stopping point, the reviewer and the limits. Five questions is the norm; ask a sixth only when the answer changes a file.
+Done when you know the example to start from, the maintainers, the stopping point, the reviewer, the model and the limits. Five questions is the norm; ask another only when the answer changes a file.
 
 ## 3. Write the factory
 
@@ -89,8 +90,9 @@ On a yes, save it where `openfabriq start` will read it, the default branch:
 
 Never run `apply`, `start` or `connect` yourself: `apply` writes to GitHub, `start` launches agents on their machine, `connect` asks for secrets. If they ask you to run one, give them the command instead.
 
-Then give the next steps, short. If the command you were given is `npx openfabriq@latest`, step 1 starts with installing openfabriq for good, `brew install openfabriq/tap/openfabriq` on a Mac or `npm install -g openfabriq`, then uses `openfabriq`: `start` runs for a long time, and the Claude Code plugin calls `openfabriq` on the PATH.
+Then give the next steps, short. If the command you were given is `npx openfabriq@latest`, step 1 starts with installing openfabriq for good, `brew install openfabriq/tap/openfabriq` on a Mac or `npm install -g openfabriq`, then uses `openfabriq`: `start` runs for a long time, and openfabriq's tools in this conversation call `openfabriq` on the PATH.
 
+1. Only if agents run on OpenCode: `openfabriq connect provider <id>` (`mistral`, `openai`…), which asks for the provider's key, or `openfabriq connect endpoint <name> --url <address>` for a server of their own.
 1. `openfabriq start`, in this repository: it shows the plan once more, asks to apply it (they answer `y`), then watches GitHub and runs the agents, with a board at the address it prints, http://127.0.0.1:4310/?token=….
 2. Only if the factory uses Slack, Linear, Sentry or webhooks: `openfabriq connect relay` once, then `openfabriq connect slack` (or `linear`, `sentry`, `webhook <name>`). Each `connect` is read by `start` when it starts: if `start` already runs, restart it after the last `connect`.
 3. To try it: the first event of their flow (for `01-quickstart`, add the label to a small, clear issue). Then, to change a pull request the factory opened, a comment on it that mentions `@openfabriq`.

@@ -8,6 +8,7 @@ export function readCommandLine(args: string[]) {
 		options: {
 			yes: { type: "boolean", default: false },
 			example: { type: "string" },
+			runtime: { type: "string" },
 			interval: { type: "string" },
 			port: { type: "string" },
 			issue: { type: "string" },

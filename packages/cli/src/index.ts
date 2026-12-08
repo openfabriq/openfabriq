@@ -34,9 +34,10 @@ import { canAsk, header, outcome, paintUsage, print, styled } from "./ui.js";
 const USAGE = `Usage: openfabriq <command> [folder]
 
 Commands:
-  init [folder] [--example name]
-                           set up openfabriq/ in a conversation with Claude Code,
-                           or copy an example without AI (see examples/: 01-quickstart, 02-sdlc…)
+  init [folder] [--example name] [--runtime claude-code|opencode]
+                           set up openfabriq/ in a conversation with Claude Code or OpenCode
+                           (the one installed, Claude Code first), or copy an example
+                           without AI (see examples/: 01-quickstart, 02-sdlc…)
   validate [folder]        check the openfabriq/ files
   doctor [folder]          say what this machine lacks to run the factory; installs nothing
   plan [folder]            show what apply would change, security first
@@ -124,7 +125,7 @@ async function main(line: CommandLine): Promise<CommandResult> {
 			interactive: canAsk,
 			confirm: terminalConfirm,
 			ghLogin,
-			claude: commandNeedsClaude(command ?? "", dir),
+			claude: commandNeedsClaude(command ?? "", dir, values.runtime),
 		});
 		if (missing) return missing;
 	}
@@ -136,7 +137,7 @@ async function main(line: CommandLine): Promise<CommandResult> {
 	};
 	switch (command) {
 		case "init":
-			return initCommand(dir, values.example);
+			return initCommand(dir, values.example, values.runtime);
 		case "validate":
 			return validateCommand(dir);
 		case "doctor":

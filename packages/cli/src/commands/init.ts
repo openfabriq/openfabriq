@@ -14,13 +14,39 @@ import { PATHS } from "../paths.js";
 import type { CommandResult } from "../result.js";
 import { canAsk } from "../ui.js";
 
-export const WITHOUT_CLAUDE = `openfabriq init sets up your factory in a conversation with Claude Code. It needs an interactive terminal and the claude command on your PATH (https://claude.com/claude-code).
+export const WITHOUT_AGENT = `openfabriq init sets up your factory in a conversation with Claude Code or OpenCode. It needs an interactive terminal and the claude command (https://claude.com/claude-code) or the opencode command (https://opencode.ai) on your PATH.
 Without them, copy an example instead: openfabriq init --example 01-quickstart (the others are in the examples/ folder of openfabriq).`;
+
+/** The agents init can hold the conversation with, by their runtime's name in factory.yaml. */
+const INIT_RUNTIMES = ["claude-code", "opencode"] as const;
+export type InitRuntime = (typeof INIT_RUNTIMES)[number];
 
 type InitChoice =
 	| { mode: "example"; example: string }
 	| { mode: "claude"; args: string[] }
+	| { mode: "opencode"; args: string[]; env: Record<string, string> }
 	| { mode: "unavailable"; output: string };
+
+/** Whether `name` is a command on the PATH. */
+const commandOnPath = (name: string, path = process.env.PATH ?? "") =>
+	path.split(delimiter).some((dir) => dir && existsSync(join(dir, name)));
+
+/**
+ * Which agent holds init's conversation: the one --runtime names, else Claude Code when it is
+ * installed, else OpenCode when it is, else Claude Code, whose absence init then explains.
+ */
+export function initRuntime(
+	flag: string | undefined,
+	installed: (command: string) => boolean = commandOnPath,
+): InitRuntime | { problem: string } {
+	if (flag !== undefined)
+		return (INIT_RUNTIMES as readonly string[]).includes(flag)
+			? (flag as InitRuntime)
+			: { problem: `--runtime is claude-code or opencode, not "${flag}".` };
+	if (installed("claude")) return "claude-code";
+	if (installed("opencode")) return "opencode";
+	return "claude-code";
+}
 
 const quote = (path: string) => (/\s/.test(path) ? `"${path}"` : path);
 
@@ -39,10 +65,15 @@ export function onPath(cli: string, path = process.env.PATH ?? ""): boolean {
 		.some((dir) => dir && target && real(join(dir, "openfabriq")) === target);
 }
 
-/** With --example, copy it; otherwise open Claude Code with the openfabriq plugin on the setup skill. */
+/**
+ * With --example, copy it; otherwise open the agent on the setup skill: Claude Code with the
+ * openfabriq plugin, or OpenCode with the plugin's MCP server added to the person's own settings.
+ */
 export function chooseInit(options: {
 	example?: string | undefined;
 	interactive: boolean;
+	/** The agent of the conversation, Claude Code when absent. */
+	runtime?: InitRuntime;
 	cli: string;
 	plugin: string;
 	examples: string;
@@ -58,7 +89,34 @@ export function chooseInit(options: {
 			: `node ${quote(options.cli)}`;
 	if (options.example) return { mode: "example", example: options.example };
 	if (!options.interactive)
-		return { mode: "unavailable", output: WITHOUT_CLAUDE };
+		return { mode: "unavailable", output: WITHOUT_AGENT };
+	if (options.runtime === "opencode") {
+		const skill = join(options.plugin, "skills", "setup");
+		// The person's own OpenCode, its settings and login, with openfabriq's tools added.
+		const mcp =
+			options.onPath || options.npx
+				? ["openfabriq", "mcp"]
+				: ["node", options.cli, "mcp"];
+		return {
+			mode: "opencode",
+			args: [
+				"--prompt",
+				`Set up openfabriq in this repository. You run in OpenCode. Follow the skill in ${quote(join(skill, "SKILL.md"))}, and read ${quote(join(skill, "reference.md"))} before writing any file. The openfabriq command is \`${command}\`. The examples are in ${quote(options.examples)}.`,
+			],
+			env: {
+				OPENCODE_CONFIG_CONTENT: JSON.stringify({
+					mcp: { openfabriq: { type: "local", command: mcp } },
+					// The skill and the examples sit outside the repository: read without asking.
+					permission: {
+						external_directory: {
+							[join(options.plugin, "**")]: "allow",
+							[join(options.examples, "**")]: "allow",
+						},
+					},
+				}),
+			},
+		};
+	}
 	return {
 		mode: "claude",
 		args: [
@@ -123,35 +181,50 @@ export function init(
 	};
 }
 
-/** Hands the terminal to Claude Code until the user leaves the conversation. */
-function openClaudeCode(args: string[], cwd: string): Promise<CommandResult> {
+/** Hands the terminal to the agent until the user leaves the conversation. */
+function openAgent(
+	command: string,
+	args: string[],
+	cwd: string,
+	env: Record<string, string> = {},
+): Promise<CommandResult> {
 	mkdirSync(cwd, { recursive: true });
 	return new Promise((resolve) => {
-		spawn("claude", args, { cwd, stdio: "inherit" })
+		spawn(command, args, {
+			cwd,
+			stdio: "inherit",
+			env: { ...process.env, ...env },
+		})
 			.on("error", (error: NodeJS.ErrnoException) =>
 				resolve({
 					code: 1,
-					output: error.code === "ENOENT" ? WITHOUT_CLAUDE : error.message,
+					output: error.code === "ENOENT" ? WITHOUT_AGENT : error.message,
 				}),
 			)
 			.on("exit", (code) => resolve({ code: code ?? 1, output: "" }));
 	});
 }
 
-/** openfabriq init: opens Claude Code, or copies an example with what gh knows filled in. */
+/** openfabriq init: opens Claude Code or OpenCode, or copies an example with what gh knows filled in. */
 export async function initCommand(
 	dir: string,
 	example: string | undefined,
+	runtimeFlag?: string,
 ): Promise<CommandResult> {
+	const runtime = initRuntime(runtimeFlag);
+	if (typeof runtime === "object") return { code: 1, output: runtime.problem };
 	const choice = chooseInit({
 		example,
 		interactive: canAsk,
+		runtime,
 		...PATHS,
 		onPath: onPath(PATHS.cli),
 		npx: process.env.npm_command === "exec",
 	});
 	if (choice.mode === "unavailable") return { code: 1, output: choice.output };
-	if (choice.mode === "claude") return openClaudeCode(choice.args, dir);
+	if (choice.mode === "claude") return openAgent("claude", choice.args, dir);
+	if (choice.mode === "opencode")
+		return openAgent("opencode", choice.args, dir, choice.env);
 	const detect = (args: string[]) =>
 		exec("gh", args).then(
 			(out) => out.trim() || undefined,

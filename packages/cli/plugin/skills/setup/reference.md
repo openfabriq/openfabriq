@@ -31,7 +31,7 @@ openfabriq/
 
 A large factory may order its resources by area: a folder of `openfabriq/` holding `agents/` or `automations/` (and optionally `skills/`, read by that area's agents only), such as `qa/agents/tester/agent.md`. Names stay unique in the whole factory and carry no area; an automation may start the agent of another area; `factory.yaml` stays one, at the root. `agents`, `automations`, `skills` and `scripts` cannot be areas, and an area holds no other area. Example: `04-large-factory`.
 
-A skill is a Claude Code skill: a `SKILL.md` with `name` and `description` in its header, then short prescriptive text (stack, commands, conventions). Never `allowed-tools`: the agent's `tools` say what it may use, and `validate` refuses it. To use a public skill, have the person run `openfabriq skill add <owner/repo> --skill <name>` (`--agent` or `--area` for a narrower folder) instead of copying it: it declares the skill in `factory.yaml`'s `skills` and pins it. `openfabriq skill update` updates the declared skills. Never edit an imported skill or `imported-skills.json`, and adapt it in the agent's body instead.
+A skill is an agent skill, as Claude Code and OpenCode read them: a `SKILL.md` with `name` and `description` in its header, then short prescriptive text (stack, commands, conventions). Never `allowed-tools`: the agent's `tools` say what it may use, and `validate` refuses it. To use a public skill, have the person run `openfabriq skill add <owner/repo> --skill <name>` (`--agent` or `--area` for a narrower folder) instead of copying it: it declares the skill in `factory.yaml`'s `skills` and pins it. `openfabriq skill update` updates the declared skills. Never edit an imported skill or `imported-skills.json`, and adapt it in the agent's body instead.
 
 ## `factory.yaml`
 
@@ -41,10 +41,11 @@ description: From issue to review-ready pull request, a human merges   # optiona
 repository: acme/task-app        # owner/name on GitHub
 maintainers: [alice, bob]        # GitHub logins; only their actions start the factory
 model: sonnet                    # default model of the agents (sonnet, opus, haiku)
+# runtime: opencode              # optional: agents run with OpenCode, model as provider/model
 timezone: Europe/Paris           # optional: the time zone of schedules; the machine's by default
 
 limits:                          # all optional; these are the defaults
-  usd_per_run: 5                 # API-equivalent cost of one run, taken from the subscription quota
+  usd_per_run: 5                 # API-equivalent cost of one run (the subscription's quota, or real spend)
   usd_per_day: 30                # all automations together
   minutes_per_run: 45            # includes the setup command
   review_rounds: 3               # rounds of review before a person takes over
@@ -64,6 +65,8 @@ network: [packages, api.stripe.com]  # optional: the sites agents and commands r
 ```
 
 Required: `name`, `repository`, `maintainers`.
+
+Runtime: agents run with Claude Code (`runtime: claude-code`, the default) on Claude models. `runtime: opencode` runs them with OpenCode on any provider's model, written `provider/model` (`mistral/mistral-large-latest`) and then required; an agent may set its own `runtime`, and its `model` must fit it. The provider's key is connected on the engine's machine by `openfabriq connect provider <id>`, never written in `openfabriq/`. Moving agents to another runtime or provider is a security change in `plan`.
 
 `setup` is one command or a list of commands. The engine runs it in the run's worktree, without credentials, with a 10-minute limit; a failure stops the run as `failed`. Use the repository's own install command, read from its lockfile (`pnpm install --frozen-lockfile`, `npm ci`, `uv sync`, `bundle install`…). Without it, agents cannot run the tests. `plan` reports it as a security change: it runs on the user's machine.
 
@@ -85,6 +88,7 @@ Native automations: the engine provides three, without a file. The wiki, off unl
 ---
 description: Implements a ready issue and opens a pull request
 model: opus              # optional, otherwise the factory's model
+runtime: claude-code     # optional, otherwise the factory's runtime
 tools: [read, edit, shell]
 network: packages        # optional, otherwise the factory's network
 ---

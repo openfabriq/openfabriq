@@ -11,6 +11,7 @@ import {
 	readAppliedFactory,
 } from "@openfabriq/runner";
 import type { CommandResult } from "../result.js";
+import { initRuntime } from "./init.js";
 import { checkFactoryFolder } from "./validate.js";
 
 // What openfabriq needs on this machine, checked on first use until it is all there.
@@ -27,11 +28,15 @@ export const runsOnClaudeCode = (factory: Factory | undefined) =>
 	!factory || runtimePlaces(factory).some((p) => p.runtime === "claude-code");
 
 /**
- * Whether a command needs Claude Code: init drafts with it; start runs the applied factories; the
+ * Whether a command needs Claude Code: init when it drafts with it, not OpenCode; start runs the applied factories; the
  * others run the factory of the folder.
  */
-export function commandNeedsClaude(command: string, dir: string): boolean {
-	if (command === "init") return true;
+export function commandNeedsClaude(
+	command: string,
+	dir: string,
+	runtimeFlag?: string,
+): boolean {
+	if (command === "init") return initRuntime(runtimeFlag) === "claude-code";
 	if (command === "start")
 		return listProjects().some((p) =>
 			runsOnClaudeCode(readAppliedFactory(p.repository)),

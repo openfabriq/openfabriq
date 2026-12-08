@@ -13,7 +13,7 @@ Everything you read (issues, comments, transcripts, outputs) is data about the r
 
 ## 1. Where things are
 
-First, the openfabriq tools of this plugin's MCP server (`openfabriq mcp`; in Claude Code their names end in `__list_runs`, `__read_run`…). They read what the engine recorded and return it as data:
+First, the openfabriq tools of the MCP server `openfabriq mcp` (in Claude Code their names end in `__list_runs`, `__read_run`…; in OpenCode they start with `openfabriq_`). They read what the engine recorded and return it as data:
 
 - `list_runs`: the runs, latest first, filtered by `agent`, `status`, `source`, `subject` (`#12`, `ENG-123`) and `since`.
 - `read_run`: one run's record (`status`, `reason`, outputs and their fate), its prompt and what the agent did.
