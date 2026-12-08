@@ -9,6 +9,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { delimiter, join } from "node:path";
+import { isOneOf, RUNTIMES, type Runtime } from "@openfabriq/core";
 import { exec, findOnPath } from "@openfabriq/runner";
 import { PATHS } from "../paths.js";
 import type { CommandResult } from "../result.js";
@@ -18,8 +19,6 @@ export const WITHOUT_AGENT = `openfabriq init sets up your factory in a conversa
 Without them, copy an example instead: openfabriq init --example 01-quickstart (the others are in the examples/ folder of openfabriq).`;
 
 /** The agents init can hold the conversation with, by their runtime's name in factory.yaml. */
-const INIT_RUNTIMES = ["claude-code", "opencode"] as const;
-export type InitRuntime = (typeof INIT_RUNTIMES)[number];
 
 type InitChoice =
 	| { mode: "example"; example: string }
@@ -37,11 +36,11 @@ const commandOnPath = (name: string) => findOnPath(name) !== undefined;
 export function initRuntime(
 	flag: string | undefined,
 	installed: (command: string) => boolean = commandOnPath,
-): InitRuntime | { problem: string } {
+): Runtime | { problem: string } {
 	if (flag !== undefined)
-		return (INIT_RUNTIMES as readonly string[]).includes(flag)
-			? (flag as InitRuntime)
-			: { problem: `--runtime is claude-code or opencode, not "${flag}".` };
+		return isOneOf(RUNTIMES, flag)
+			? flag
+			: { problem: `--runtime is ${RUNTIMES.join(" or ")}, not "${flag}".` };
 	if (installed("claude")) return "claude-code";
 	if (installed("opencode")) return "opencode";
 	return "claude-code";
@@ -72,7 +71,7 @@ export function chooseInit(options: {
 	example?: string | undefined;
 	interactive: boolean;
 	/** The agent of the conversation, Claude Code when absent. */
-	runtime?: InitRuntime;
+	runtime?: Runtime;
 	cli: string;
 	plugin: string;
 	examples: string;

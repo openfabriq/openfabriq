@@ -141,4 +141,4 @@ export {
 	TOOLS,
 	type Tool,
 } from "./vocabulary.js";
-export { sentenceList, unknownWord } from "./words.js";
+export { isOneOf, sentenceList, unknownWord } from "./words.js";
