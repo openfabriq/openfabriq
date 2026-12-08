@@ -46,7 +46,7 @@ Not verified yet: the hosted Sentry MCP server offers OAuth, which openfabriq do
 
 1. Copy the `openfabriq/` folder to the root of your repository.
 2. In `factory.yaml`, replace `repository`, `maintainers`, the Sentry `organization` and `project` (add `url` for a self-hosted Sentry), `setup` and the `commands`. Adjust the `query` in the automation: it is Sentry's own search, `times_seen:>50` works too.
-3. Run `openfabriq connect relay` once (your relay looks for new Sentry issues every minute), then `openfabriq connect sentry`: it asks for an auth token with `project:read`, `event:read` and `event:write` (for the notes), tests it, gives it to the relay and keeps it in `~/.openfabriq/secrets.json`. This is the engine's token, not `MCP_SENTRY_TOKEN`.
+3. Run `openfabriq connect relay` once (your relay looks for new Sentry issues every minute), then `openfabriq connect sentry`: it asks for an auth token with `project:read`, `event:read` and `event:write` (for the notes), tests it, gives it to the relay and keeps it in `~/.openfabriq/secrets/engine_secrets.json`. This is the engine's token, not `MCP_SENTRY_TOKEN`.
 4. Create the read-only `MCP_SENTRY_TOKEN`; after `apply`, give it on the engine's machine with `openfabriq secret set MCP_SENTRY_TOKEN`.
 5. For proof in a browser, install agent-browser on the engine's machine: `openfabriq doctor` prints the command, from the skill's `compatibility` (the engine's Docker image has it), and say in `skills/browser-evidence/SKILL.md` how your app starts.
 6. Run `openfabriq plan`: it lists the MCP server, its two tools, the commands and the secret as security changes.

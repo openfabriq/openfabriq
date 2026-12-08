@@ -37,7 +37,7 @@ The relay keeps at most 10,000 events or 100 MB waiting. Past that, it answers n
 
 | Token | Kept in |
 | --- | --- |
-| Slack's bot token, Sentry's token | `~/.openfabriq/secrets.json` (mode `0600`), or `OPENFABRIQ_SLACK_BOT_TOKEN` and `OPENFABRIQ_SENTRY_TOKEN`: see [Environment variables](/reference/environment/#service-tokens) |
+| Slack's bot token, Sentry's token | `~/.openfabriq/secrets/engine_secrets.json` (mode `0600`), or `OPENFABRIQ_SLACK_BOT_TOKEN` and `OPENFABRIQ_SENTRY_TOKEN`: see [Environment variables](/reference/environment/#service-tokens) |
 | Linear's tokens | The relay, which refreshes them |
 
 Agents never see these tokens: their environment drops every `OPENFABRIQ_*`, `SLACK_*`, `LINEAR_*` and `SENTRY_*` variable, and any variable that looks like a secret.

@@ -41,7 +41,7 @@ openfabriq/
 
 1. Copy the `openfabriq/` folder to the root of your repository.
 2. In `factory.yaml`, replace `repository`, `maintainers`, the Slack `channel`, the Linear `team` key, the Sentry `organization` and `project` (add `url` for a self-hosted Sentry), the `setup` command and the `commands`. Adjust the Sentry `query`: it is Sentry's own search, `times_seen:>50` works too.
-3. Run `openfabriq connect relay`, then `openfabriq connect slack`, `openfabriq connect linear` and `openfabriq connect sentry`: they guide you, test the tokens, give the relay what it keeps and save the rest in `~/.openfabriq/secrets.json`. Installing openfabriq in Linear needs an admin of the workspace.
+3. Run `openfabriq connect relay`, then `openfabriq connect slack`, `openfabriq connect linear` and `openfabriq connect sentry`: they guide you, test the tokens, give the relay what it keeps and save the rest in `~/.openfabriq/secrets/engine_secrets.json`. Installing openfabriq in Linear needs an admin of the workspace.
 4. In Linear, Settings, Integrations, GitHub, add the repository: each issue then lists its pull request.
 5. Invite the bot to the channel: `/invite @openfabriq`.
 6. Run `openfabriq plan`, `openfabriq apply`, then `openfabriq start`.

@@ -103,12 +103,21 @@ it("refuses a model on the machine's loopback on Linux, where the sandbox cannot
 	expect(loopbackModelHost(["localhost"], "darwin")).toBeUndefined();
 });
 
-it("hides the other projects, every run's records, the chat's conversations and the other worktrees of the agent's own project", () => {
+it("hides all of the engine's projects but the agent's clone and its own worktree", () => {
 	const tree: Record<string, string[]> = {
 		"/p": ["acme", "other"],
 		"/p/acme": ["app", "site"],
 		"/p/other": ["lib"],
-		"/p/acme/app": ["repo", "factory", "runs", "worktrees", "chat-runtime"],
+		"/p/acme/app": [
+			"repo",
+			"factory",
+			"runs",
+			"worktrees",
+			"chat-runtime",
+			"chats",
+			"runs.jsonl",
+			"trash",
+		],
 		"/p/acme/app/worktrees": ["run-1", "run-2"],
 	};
 	const list = (dir: string) => {
@@ -117,9 +126,13 @@ it("hides the other projects, every run's records, the chat's conversations and 
 		return found;
 	};
 	expect(otherRuns("/p/acme/app/worktrees/run-1", "/p", list)).toEqual([
+		"/p/acme/app/factory",
 		"/p/acme/app/runs",
-		"/p/acme/app/chat-runtime",
 		"/p/acme/app/worktrees/run-2",
+		"/p/acme/app/chat-runtime",
+		"/p/acme/app/chats",
+		"/p/acme/app/runs.jsonl",
+		"/p/acme/app/trash",
 		"/p/acme/site",
 		"/p/other/lib",
 	]);

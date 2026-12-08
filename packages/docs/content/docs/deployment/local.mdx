@@ -106,7 +106,7 @@ Then restart `start`. If the format changed, the studio and `plan` say the appli
 
 ## Where files are kept
 
-Your factory is the `openfabriq/` folder of your repository. The engine keeps everything else in `~/.openfabriq`: the applied factories, its clones, the queue, the runs and their transcripts, the chat's conversations, the tokens of `openfabriq connect` (`secrets.json`, mode `0600`) and the values of `openfabriq secret set`. Worktrees of finished runs are removed. Paths, and `OPENFABRIQ_HOME` to move the folder: [The data folder](/reference/environment/#the-data-folder).
+Your factory is the `openfabriq/` folder of your repository. The engine keeps everything else in `~/.openfabriq`: the applied factories, its clones, the queue, the runs and their transcripts, the chat's conversations, the tokens of `openfabriq connect` (`secrets/engine_secrets.json`, mode `0600`) and the values of `openfabriq secret set`. Worktrees of finished runs are removed. Paths, and `OPENFABRIQ_HOME` to move the folder: [The data folder](/reference/environment/#the-data-folder).
 
 **To forget a project**, delete `~/.openfabriq/projects/<owner>/<repo>/` while `start` is stopped. The `openfabriq/` folder of your repository stays yours.
 

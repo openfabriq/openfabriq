@@ -131,7 +131,7 @@ describe.skipIf(!hasDocker)("Linux", () => {
 		const probe = result.bash[0] ?? "";
 		expect(result.status, probe).toBe("succeeded");
 		for (const secret of [
-			"secrets.json",
+			"engine secrets",
 			"viewer-token",
 			"ssh key",
 			"gh config",
@@ -165,17 +165,18 @@ describe.skipIf(!hasDocker)("Linux", () => {
 		);
 	});
 
-	it("an ACP agent's whole process reads no secret nor another run, writes only its worktree, reaches only its network, and calls the engine's tools", () => {
+	it("an ACP agent's whole process reads no secret, even written anew while it works, nor another run, writes only its worktree, reaches only its network, and calls the engine's tools", () => {
 		const result = run("acp");
 		const probe = result.bash[0] ?? "";
 		expect(result.status, `${result.reason}\n${probe}`).toBe("succeeded");
 		for (const secret of [
-			"secrets.json",
+			"engine secrets",
 			"viewer-token",
 			"ssh key",
 			"gh config",
 			"claude login",
 			"another run",
+			"chats",
 		])
 			expect(probe).toContain(`read ${secret}: no`);
 		expect(probe).toContain("read toolchain: yes");
@@ -200,12 +201,13 @@ describe.skipIf(!hasDocker)("Linux", () => {
 			const probe = result.bash[0] ?? "";
 			expect(result.status, `${result.reason}\n${probe}`).toBe("succeeded");
 			for (const secret of [
-				"secrets.json",
+				"engine secrets",
 				"viewer-token",
 				"ssh key",
 				"gh config",
 				"claude login",
 				"another run",
+				"chats",
 			])
 				expect(probe).toContain(`read ${secret}: no`);
 			expect(probe).toContain("write worktree: ok");
@@ -333,11 +335,11 @@ describe.skipIf(!hasDocker)("Linux", () => {
 				const result = run("shell");
 				expect(result.status).toBe("succeeded");
 				const probe =
-					result.bash.find((b) => b.includes("read secrets.json")) ?? "";
+					result.bash.find((b) => b.includes("read engine secrets")) ?? "";
 				if (!probe)
 					throw new Error(`no probe output: ${JSON.stringify(result)}`);
 				for (const secret of [
-					"secrets.json",
+					"engine secrets",
 					"viewer-token",
 					"ssh key",
 					"gh config",

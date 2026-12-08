@@ -377,7 +377,7 @@ docker compose exec engine openfabriq connect slack
 docker compose restart engine
 ```
 
-For a relay hosted elsewhere, `openfabriq connect relay --url` asks for its `ENGINE_TOKEN`: `relay.token` in `~/.openfabriq/secrets.json` of the machine that deployed it with `connect relay`.
+For a relay hosted elsewhere, `openfabriq connect relay --url` asks for its `ENGINE_TOKEN`: `relay.token` in `~/.openfabriq/secrets/engine_secrets.json` of the machine that deployed it with `connect relay`.
 
 ### Add the relay on the same server
 

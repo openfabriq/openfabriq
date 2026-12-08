@@ -1,6 +1,7 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { secretsPath, writeSecrets } from "@openfabriq/runner";
 import { beforeEach } from "vitest";
 
 // Shared by the tests of "openfabriq connect": a fresh home, and what each fake saw.
@@ -17,11 +18,7 @@ beforeEach(() => {
 	printed = [];
 });
 
-export const saved = () =>
-	JSON.parse(readFileSync(join(home, "secrets.json"), "utf8"));
+export const saved = () => JSON.parse(readFileSync(secretsPath(), "utf8"));
 
 export const withRelay = () =>
-	writeFileSync(
-		join(home, "secrets.json"),
-		JSON.stringify({ relay: { url: RELAY, token: "rt" } }),
-	);
+	writeSecrets("relay", { url: RELAY, token: "rt" });

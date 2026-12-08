@@ -1,11 +1,14 @@
-import { mkdirSync } from "node:fs";
+import { existsSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { errorText, readJsonIfExists, writeFileAtomic } from "../files.js";
-import { factorySecretsDir } from "./factory-secrets.js";
+import {
+	ensureFactorySecretsDir,
+	factorySecretsDir,
+} from "./factory-secrets.js";
 import { home, studioTokenPath } from "./projects.js";
 
-// Tokens for Slack and Sentry, and the relay's, stay on this machine: in ~/.openfabriq/secrets.json,
-// readable by the user only, or in environment variables that win over the file. Never in
+// Tokens for Slack and Sentry, and the relay's, stay on this machine: in
+// ~/.openfabriq/secrets/engine_secrets.json, readable by the user only, or in environment variables that win over the file. Never in
 // openfabriq/, never in an agent's environment (credentialFreeEnv strips them).
 
 export interface Secrets {
@@ -44,16 +47,32 @@ const ENV: [keyof Secrets, string, string][] = [
 	["sentry", "token", "OPENFABRIQ_SENTRY_TOKEN"],
 ];
 
-export const secretsPath = () => join(home(), "secrets.json");
+/**
+ * In the folder every sandbox denies whole. On Linux a file denied alone is a mount over it, which
+ * writing the file anew (a rename) removes for the sandboxes already running, and its temp file
+ * would sit beside it, where agents read. The underscore keeps it apart from the owners' folders.
+ */
+export const secretsPath = () =>
+	join(factorySecretsDir(), "engine_secrets.json");
+
+/** Where the tokens were before: moved to secretsPath on the first read. */
+const legacySecretsPath = () => join(home(), "secrets.json");
 
 /** What no command or agent shell of a run reads: the engine's tokens, the chat's, and every project's secret values. */
 export const engineSecretPaths = () => [
-	secretsPath(),
+	legacySecretsPath(),
 	studioTokenPath(),
 	factorySecretsDir(),
 ];
 
+function moveLegacy(): void {
+	if (!existsSync(legacySecretsPath()) || existsSync(secretsPath())) return;
+	ensureFactorySecretsDir();
+	renameSync(legacySecretsPath(), secretsPath());
+}
+
 function readFile(): Secrets {
+	moveLegacy();
 	try {
 		return readJsonIfExists<Secrets>(secretsPath()) ?? {};
 	} catch (error) {
@@ -115,7 +134,7 @@ export function writeSecrets<K extends keyof Secrets>(
 	values: Secrets[K],
 ): void {
 	const secrets = { ...readFile(), [service]: values };
-	mkdirSync(home(), { recursive: true, mode: 0o700 });
+	ensureFactorySecretsDir();
 	writeFileAtomic(
 		secretsPath(),
 		`${JSON.stringify(secrets, null, 2)}\n`,

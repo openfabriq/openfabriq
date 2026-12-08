@@ -13,9 +13,12 @@ export function freshHome(): string {
 }
 
 export function writeSecrets(home: string, secrets: unknown) {
-	writeFileSync(join(home, "secrets.json"), JSON.stringify(secrets), {
-		mode: 0o600,
-	});
+	mkdirSync(join(home, "secrets"), { recursive: true, mode: 0o700 });
+	writeFileSync(
+		join(home, "secrets", "engine_secrets.json"),
+		JSON.stringify(secrets),
+		{ mode: 0o600 },
+	);
 }
 
 const git = (cwd: string, ...args: string[]) =>

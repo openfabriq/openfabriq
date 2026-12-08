@@ -1,5 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { secretsPath } from "@openfabriq/runner";
 import { expect, it } from "vitest";
 import { connectCommand } from "../../../src/commands/connect/index.js";
 import type { ConnectDeps } from "../../../src/commands/connect/shared.js";
@@ -122,7 +123,7 @@ it("connects an OpenAI-compatible endpoint: the models it serves, under its name
 		code: 0,
 		output:
 			"Endpoint lab connected: agents with runtime: opencode can use lab/qwen-coder and lab/llama. Saved in " +
-			join(home, "secrets.json") +
+			secretsPath() +
 			'. Run "openfabriq connect endpoint lab --url https://llm.acme.dev/v1" again when it serves other models.',
 	});
 	expect(calls).toEqual(["GET https://llm.acme.dev/v1/models Bearer l-key"]);

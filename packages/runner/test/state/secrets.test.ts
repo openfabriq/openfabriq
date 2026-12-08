@@ -1,9 +1,19 @@
-import { mkdtempSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { beforeEach, expect, it } from "vitest";
 import { credentialFreeEnv } from "../../src/agent/env.js";
+import { factorySecretsDir } from "../../src/state/factory-secrets.js";
+import { home } from "../../src/state/projects.js";
 import {
+	engineSecretPaths,
 	providerKey,
 	providerKeyVariable,
 	readSecrets,
@@ -68,9 +78,20 @@ it("names a variable a shell can set for an id with a dot, which wins over the s
 
 it("names the file when it is not valid JSON, and leaves no temporary file", () => {
 	writeSecrets("sentry", { token: "sntryu-file" });
-	expect(readdirSync(dirname(secretsPath()))).toEqual(["secrets.json"]);
+	expect(readdirSync(dirname(secretsPath()))).toEqual(["engine_secrets.json"]);
 	writeFileSync(secretsPath(), '{"sentry": {"token": "sntryu-');
 	expect(() => readSecrets({})).toThrow(`${secretsPath()} is not valid JSON`);
+});
+
+it("keeps the tokens in the folder every sandbox denies whole, and moves them there from the old file", () => {
+	expect(dirname(secretsPath())).toBe(factorySecretsDir());
+	expect(engineSecretPaths()).toContain(factorySecretsDir());
+	mkdirSync(home(), { recursive: true });
+	const legacy = join(home(), "secrets.json");
+	writeFileSync(legacy, '{"sentry": {"token": "sntryu-old"}}');
+	expect(readSecrets({}).sentry).toEqual({ token: "sntryu-old" });
+	expect(existsSync(legacy)).toBe(false);
+	expect(statSync(factorySecretsDir()).mode & 0o777).toBe(0o700);
 });
 
 it("never gives an agent the engine's, Slack's, Linear's or Sentry's variables", () => {

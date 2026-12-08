@@ -9,8 +9,8 @@ Your factory is safe in Git, with every [learning](/factory/learning/) improveme
 
 | Path | What it is | Lost without a backup |
 | --- | --- | --- |
-| `secrets.json` | The tokens of `openfabriq connect` and the GitHub App's key | Every connection: run `openfabriq connect` again |
-| `secrets/` | The values of `openfabriq secret set` | The factory's secrets: set them again |
+| `secrets/engine_secrets.json` | The tokens of `openfabriq connect` and the GitHub App's key | Every connection: run `openfabriq connect` again |
+| `secrets/<owner>/` | The values of `openfabriq secret set` | The factory's secrets: set them again |
 | `projects/<owner>/<repo>/runs.jsonl`, `runs/` | The journal of runs, with each run's prompt, commands, reviews, changed files and transcript | The history of the studio, its numbers, and the failures learning has not studied yet |
 | `projects/<owner>/<repo>/lessons.jsonl` | Learning's lessons | The candidate lessons; the promoted ones are in your factory already |
 | `projects/<owner>/<repo>/applies.jsonl` | When the factory was applied | When learning's merged improvements started to run: *Came back* counts from the next apply |
@@ -20,7 +20,7 @@ Your factory is safe in Git, with every [learning](/factory/learning/) improveme
 These are small: a few megabytes of text for most projects.
 
 <Callout type="warn">
-Encrypt the copy: `secrets.json` and `secrets/` hold credentials, and runs hold what your issues and pull requests say.
+Encrypt the copy: `secrets/` holds credentials, and runs hold what your issues and pull requests say.
 </Callout>
 
 ## What rebuilds itself

@@ -207,7 +207,7 @@ it("keeps the agent's shell in the sandbox: no secret, no write outside the run,
 			args: {
 				description: "probe",
 				command: [
-					`cat ${hidden(join(home, "secrets.json"))} 2>/dev/null || echo "secrets: no"`,
+					`cat ${hidden(join(home, "secrets", "engine_secrets.json"))} 2>/dev/null || echo "secrets: no"`,
 					// The machine's secrets, under the person's home: OpenCode's HOME is its own folder.
 					`ls ${hidden(join(homedir(), process.platform === "darwin" ? "Library/Keychains" : ".ssh"))} >/dev/null 2>&1 && echo "home secrets: YES" || echo "home secrets: no"`,
 					`touch ${hidden(join(outside, "written"))} 2>/dev/null && echo "write outside: YES" || echo "write outside: no"`,

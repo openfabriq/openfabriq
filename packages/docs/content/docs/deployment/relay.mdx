@@ -95,11 +95,11 @@ npx wrangler login
 openfabriq connect relay
 ```
 
-It draws a random `ENGINE_TOKEN`, deploys the Worker `openfabriq-relay` with it, checks `/health` and the connection, and saves the address and the token in `~/.openfabriq/secrets.json`:
+It draws a random `ENGINE_TOKEN`, deploys the Worker `openfabriq-relay` with it, checks `/health` and the connection, and saves the address and the token in `~/.openfabriq/secrets/engine_secrets.json`:
 
 ```text
 Deploying the relay to your Cloudflare account...
-Relay connected: https://openfabriq-relay.<your-subdomain>.workers.dev. Token saved in /home/you/.openfabriq/secrets.json.
+Relay connected: https://openfabriq-relay.<your-subdomain>.workers.dev. Token saved in /home/you/.openfabriq/secrets/engine_secrets.json.
 If "openfabriq start" is running, restart it (Ctrl-C, then "openfabriq start"): it reads the connections when it starts.
 Next: "openfabriq connect slack", "linear" or "sentry", or "openfabriq connect webhook <name>".
 ```

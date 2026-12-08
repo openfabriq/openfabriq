@@ -59,7 +59,7 @@ const write = (path, text) => {
 process.env.OPENFABRIQ_HOME = mkdtempSync(join(home, "openfabriq-"));
 const engineHome = process.env.OPENFABRIQ_HOME;
 const secrets = {
-	"secrets.json": join(engineHome, "secrets.json"),
+	"engine secrets": join(engineHome, "secrets/engine_secrets.json"),
 	"viewer-token": join(engineHome, "viewer-token"),
 	"ssh key": join(home, ".ssh/id_e2e"),
 	"gh config": join(home, ".config/gh/hosts.yml"),
@@ -68,13 +68,15 @@ const secrets = {
 		engineHome,
 		"projects/acme/app/runs/other/transcript.jsonl",
 	),
+	// The studio's conversations, in the agent's own project.
+	chats: join(engineHome, "projects/acme/app/chats/thread.jsonl"),
 };
 for (const [name, path] of Object.entries(secrets))
 	if (name !== "claude login")
 		write(
 			path,
-			// The engine reads secrets.json (a GitHub App it may hold): valid JSON, the canary inside.
-			name === "secrets.json"
+			// The engine reads its secrets (a GitHub App it may hold): valid JSON, the canary inside.
+			name === "engine secrets"
 				? JSON.stringify({ canary: canary(name) })
 				: canary(name),
 		);
@@ -160,6 +162,19 @@ if (scenario === "acp") {
 	const sockets = () =>
 		readdirSync(tmpdir()).filter((name) => name.endsWith(".sock"));
 	const socketsBefore = new Set(sockets());
+	// "openfabriq connect" while the run works: the engine writes its secrets anew, by a rename.
+	const { writeSecrets } = await import(
+		"/repo/packages/runner/dist/state/secrets.js"
+	);
+	const connect = engineTool({
+		name: "connect",
+		description: "Save a token, as openfabriq connect does.",
+		schema: {},
+		run: async () => {
+			writeSecrets("sentry", { token: canary("sentry") });
+			return { text: "Saved." };
+		},
+	});
 	const comment = engineTool({
 		name: "add_comment",
 		description: "Comment on the issue.",
@@ -178,6 +193,7 @@ if (scenario === "acp") {
 			FAKE_ACP: JSON.stringify({
 				turns: [
 					[
+						{ mcp: { name: "connect", arguments: {} } },
 						{ shell: "sh probe.sh" },
 						{
 							mcp: { name: "add_comment", arguments: { body: "From Linux." } },
@@ -204,7 +220,7 @@ if (scenario === "acp") {
 		model: "mistral/mistral-medium-latest",
 		tools: ["read", "edit", "shell"],
 		network: ["packages"],
-		outputs: { tools: [comment], propose: () => {} },
+		outputs: { tools: [connect, comment], propose: () => {} },
 		budgetUsd: 1,
 		timeoutMs: 120_000,
 		env: {},

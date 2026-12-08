@@ -39,7 +39,7 @@ Slack sends each mention to **your relay**: a Cloudflare Worker in your account 
 
 1. Copy the `openfabriq/` folder to the root of your repository.
 2. In `factory.yaml`, replace `repository`, `maintainers` and the Slack `channel`.
-3. Run `openfabriq connect relay`, then `openfabriq connect slack`. It prints the Slack app manifest to paste, gives the signing secret to the relay, tests the bot token and keeps it in `~/.openfabriq/secrets.json`.
+3. Run `openfabriq connect relay`, then `openfabriq connect slack`. It prints the Slack app manifest to paste, gives the signing secret to the relay, tests the bot token and keeps it in `~/.openfabriq/secrets/engine_secrets.json`.
 4. Invite the bot to the channel: `/invite @openfabriq`.
 5. Run `openfabriq plan`, `openfabriq apply`, then `openfabriq start`.
 6. Ask in the channel: `@openfabriq where do we send the welcome email?`

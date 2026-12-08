@@ -233,7 +233,7 @@ The two examples show the two common shapes:
 
 ## Integrations: Slack, Linear, Sentry
 
-Each is one optional key under `integrations` in `factory.yaml`, saying where the factory listens. Every one of them comes through the user's relay: a Cloudflare Worker they deploy once with `openfabriq connect relay` (a free account is enough), or the same code on their own server. Say so when the user wants an integration: it is the one extra step. GitHub alone needs no relay. The secrets never go in `openfabriq/` (it is committed): the user runs `openfabriq connect relay`, then `openfabriq connect slack`, `openfabriq connect linear` or `openfabriq connect sentry`, which give the relay what it keeps and write the rest to `~/.openfabriq/secrets.json`. Events wait in the relay while the machine sleeps. `plan` reports adding or changing one of these keys as a security change.
+Each is one optional key under `integrations` in `factory.yaml`, saying where the factory listens. Every one of them comes through the user's relay: a Cloudflare Worker they deploy once with `openfabriq connect relay` (a free account is enough), or the same code on their own server. Say so when the user wants an integration: it is the one extra step. GitHub alone needs no relay. The secrets never go in `openfabriq/` (it is committed): the user runs `openfabriq connect relay`, then `openfabriq connect slack`, `openfabriq connect linear` or `openfabriq connect sentry`, which give the relay what it keeps and write the rest to `~/.openfabriq/secrets/engine_secrets.json`. Events wait in the relay while the machine sleeps. `plan` reports adding or changing one of these keys as a security change.
 
 ```yaml
 integrations:

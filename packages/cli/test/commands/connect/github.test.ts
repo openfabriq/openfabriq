@@ -1,5 +1,6 @@
 import { statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { secretsPath } from "@openfabriq/runner";
 import { describe, expect, it } from "vitest";
 import {
 	connectGithub,
@@ -132,7 +133,7 @@ describe("connectGithub", () => {
 			client_secret: "client-secret",
 			studio_url: "https://factory.example.com",
 		});
-		expect(statSync(join(home, "secrets.json")).mode & 0o777).toBe(0o600);
+		expect(statSync(secretsPath()).mode & 0o777).toBe(0o600);
 		// Saved: the key and the client secret stay out of the terminal, where they would remain.
 		expect(result.output).toContain("GITHUB_APP_ID=42");
 		expect(result.output).toContain(

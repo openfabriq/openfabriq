@@ -399,9 +399,13 @@ export function shellSandbox(
 }
 
 /**
- * What of the engine's projects an agent's whole process does not see: the other projects, the runs'
- * records (transcripts of other subjects), and the other worktrees of its own. Disjoint: on Linux the
- * sandbox mounts something on each, and one inside another would not mount.
+ * What of the engine's projects an agent's whole process does not see: all of it but its project's
+ * clone, which its worktree's git reads, and its worktree. The runs' records, the chat's
+ * conversations, the journals and the other worktrees are other subjects' work. Disjoint: on Linux
+ * the sandbox mounts something on each, and one inside another would not mount.
+ * shortcut: listed when the run starts, so a worktree made after it, of another run of the project,
+ * is not hidden, nor a file of the project the engine rewrites by a rename (its queue, its cursors);
+ * mount over the folder when that matters.
  */
 export function otherRuns(
 	cwd: string,
@@ -411,17 +415,17 @@ export function otherRuns(
 	const entries = entriesOf(list);
 	return entries(projects)
 		.flatMap(entries)
-		.flatMap((project) => {
-			if (!within(cwd, project)) return [project];
-			const own = entries(project);
-			return [
-				// The chat's state: its conversations, which a run never reads.
-				...own.filter(
-					(p) => p === join(project, "runs") || p === join(project, CHAT_STATE),
-				),
-				...entries(join(project, "worktrees")).filter((w) => !within(cwd, w)),
-			];
-		});
+		.flatMap((project) =>
+			!within(cwd, project)
+				? [project]
+				: entries(project).flatMap((p) =>
+						p === join(project, "repo")
+							? []
+							: p === join(project, "worktrees")
+								? entries(p).filter((w) => !within(cwd, w))
+								: [p],
+					),
+		);
 }
 
 /**

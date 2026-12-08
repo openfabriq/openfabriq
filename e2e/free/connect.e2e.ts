@@ -37,10 +37,9 @@ afterAll(async () => {
 });
 
 const secrets = () =>
-	JSON.parse(readFileSync(join(home, "secrets.json"), "utf8")) as Record<
-		string,
-		Record<string, string> | undefined
-	>;
+	JSON.parse(
+		readFileSync(join(home, "secrets", "engine_secrets.json"), "utf8"),
+	) as Record<string, Record<string, string> | undefined>;
 const connect = (service: string, terminal = true) =>
 	session(["connect", service], {
 		terminal,
