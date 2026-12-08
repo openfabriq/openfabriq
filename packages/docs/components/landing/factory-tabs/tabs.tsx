@@ -13,14 +13,14 @@ export const TABS: {
 		label: "Factory",
 		file: "factory.yaml",
 		title: "One file says where the factory works, and what it may spend.",
-		text: "The repository, the people whose actions start it, the checks that prove a change, the services it listens to, and the spending limits.",
+		text: "The repository, the people whose actions start it, the runtime and model the agents run on, the checks that prove a change, the services it listens to, and the spending limits.",
 	},
 	{
 		id: "agents",
 		label: "Agents",
 		file: "agents/implementer/agent.md",
 		title: "Agents are job descriptions.",
-		text: "A role, an input, an output and a procedure, in Markdown. The header sets the tools the agent may use on the machine. Anyone on the team can read it, and change it in a pull request.",
+		text: "A role, an input, an output and a procedure, in Markdown. The header sets the tools the agent may use on the machine, and its own model or runtime when it differs from the factory's. Anyone on the team can read it, and change it in a pull request.",
 	},
 	{
 		id: "automations",

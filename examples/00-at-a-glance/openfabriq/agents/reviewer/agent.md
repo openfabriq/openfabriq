@@ -1,5 +1,6 @@
 ---
 description: Reads the implementer's change before the pull request opens, against what the issue asks
+model: opus # another model than the one that wrote the change
 tools: [read, shell]
 ---
 # Review

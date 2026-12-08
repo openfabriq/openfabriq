@@ -45,11 +45,13 @@ const NOTES: Record<string, Record<string, string>> = {
 	"factory.yaml": {
 		repository: "where it works",
 		maintainers: "who can start it",
+		runtime: "what runs the agents",
 		checks: "must pass before any PR",
 		limits: "what it may spend",
 	},
 	"agent.md": {
 		description: "its job, in one line",
+		model: "its own model",
 		tools: "what it may use here",
 	},
 	"automation.md": {

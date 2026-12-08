@@ -2,6 +2,7 @@ name: Web app factory
 description: Agents that keep the web app moving, from issue to pull request. A person reviews and merges every change.
 repository: acme/web-app
 maintainers: [alice] # only their actions start the factory
+runtime: claude-code # the program that runs the agents; opencode runs them on the model of any provider
 model: sonnet # the default model of the agents
 
 setup: pnpm install --frozen-lockfile # prepare each run's checkout
