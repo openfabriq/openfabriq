@@ -6,10 +6,13 @@ All notable changes to openfabriq are listed here. The format follows [Keep a Ch
 
 - Learning: set `learning: true` in `factory.yaml` and the factory studies its failed work each week (Monday 08:00, or your own `schedule`). It proposes a rule by pull request, as a sentence in a skill, an `agent.md` or an `automation.md`. Once you merge it, the engine applies that rule on its own. `openfabriq run learning` runs a batch now, and the studio has a Learning page, a page per lesson and a "Run learning now" button.
 - The studio's factory settings page has an "Answer mentions" row. It says which agents answer a maintainer's `@openfabriq` on pull requests and issues, or that the answer is off, or that nobody answers.
+- Agents, the wiki, learning and the studio chat can run on OpenCode, with the model of any provider or of your own server, besides Claude Code. Set `runtime: opencode` and `model: provider/model` in `factory.yaml` or in an `agent.md`. `openfabriq connect provider` and `openfabriq connect endpoint` set up the model, and the studio shows each agent's runtime and model. Example 28 mixes three providers on two runtimes.
+- `openfabriq connect claude-gateway --url …` (or `OPENFABRIQ_CLAUDE_GATEWAY_URL`) sends a Claude Code factory's requests through a gateway you run, for audit or routing.
 
 ### Changed
 
 - The studio's "Human interventions" also counts what a person did on the factory's pull requests: a maintainer's comment that started a run (such as `@openfabriq fix the conflicts`), a maintainer's review asking for changes, and pull requests a person closed without a merge. Before, it counted only handoffs, failed runs and refused outputs, so it stayed at zero on a factory whose runs all succeeded. Autonomy follows: a run on a pull request a person stepped in on no longer counts as needing nobody.
+- The engine's saved tokens now live in `~/.openfabriq/secrets/engine_secrets.json`, a folder no agent sandbox can see. The old `secrets.json` is moved there the first time a newer version reads it, so restart `openfabriq start` after you update.
 - The studio shows relative times as `5m ago`, `3h ago` and `2d ago`.
 - A mistyped command, as in `openfabriq valdiate`, now starts with `unknown command "valdiate". Did you mean "validate"?` before the usage. The exit code is still 1.
 - `validate` suggests the closest name when `checks` lists a command that does not exist. Suggestions also catch two swapped letters, such as `tset` for `test`.
