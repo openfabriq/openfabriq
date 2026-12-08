@@ -1,7 +1,7 @@
 ---
 description: Reads the implementer's change before the pull request opens, with a model of another provider
-runtime: claude-code # this agent alone runs on Claude Code: a second model reads what the first wrote
-model: sonnet
+runtime: opencode # named, or it would run where the agent it reviews does, on Claude Code
+model: openai/gpt-5.3-codex # a second provider reads what the first wrote
 tools: [read, shell]
 ---
 # Review

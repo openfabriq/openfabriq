@@ -33,6 +33,7 @@ model: opus
 - An agent without `runtime` follows the factory. A reviewer without one follows the agent it reviews, so its `model` must fit there; `validate` says so otherwise.
 - The [native automations](/factory/native-automations/) (the wiki, learning, the answer to mentions) and the studio's [chat](/studio/chat/) run on the factory's runtime and model.
 - Adding, removing or changing a runtime, or moving agents to another provider, is a security change in [`plan`](/factory/plan-and-apply/): their prompts and the code they read go elsewhere.
+- Each agent can be on its own provider and runtime. The [Mixed models and runtimes template](/templates/mixed-models/) triages on Mistral through OpenCode, writes the change on Claude Code, and has an OpenAI model read it before the pull request opens.
 
 ## Install OpenCode
 

@@ -76,15 +76,15 @@ it("gives each schedule in words and its next run after now, in the factory's ti
 });
 
 it("gives each agent the runtime and model it runs on, written or followed", () => {
-	const mistral = readFactoryFolder(
+	const mixed = readFactoryFolder(
 		join(
 			import.meta.dirname,
-			"../../../../examples/28-opencode-mistral/openfabriq",
+			"../../../../examples/28-mixed-models/openfabriq",
 		),
 	);
-	const factory = loadFactory(mistral).factory;
+	const factory = loadFactory(mixed).factory;
 	if (!factory) throw new Error("the example does not load");
-	const view = agentsView("acme/app", mistral, factory, new Date());
+	const view = agentsView("acme/app", mixed, factory, new Date());
 	expect(view).toMatchObject({
 		runtime: "opencode",
 		model: "mistral/mistral-large-latest",
@@ -92,8 +92,9 @@ it("gives each agent the runtime and model it runs on, written or followed", () 
 	const where = Object.fromEntries(
 		view.agents.map((a) => [a.name, `${a.runtime} ${a.model}`]),
 	);
-	expect(where.reviewer).toBe("claude-code sonnet");
-	expect(Object.values(where)).toContain(
-		"opencode mistral/mistral-large-latest",
-	);
+	expect(where).toEqual({
+		triage: "opencode mistral/mistral-large-latest",
+		implementer: "claude-code sonnet",
+		reviewer: "opencode openai/gpt-5.3-codex",
+	});
 });

@@ -1,5 +1,7 @@
 ---
 description: Implements a scoped issue and delivers a reviewable pull request
+runtime: claude-code # this agent runs on Claude Code, with your Claude plan or key
+model: sonnet
 tools: [read, edit, shell]
 ---
 # Implementation

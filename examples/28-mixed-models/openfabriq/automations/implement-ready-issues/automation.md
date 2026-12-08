@@ -2,7 +2,7 @@
 when:
   issue.labeled: { labels: [ready-for-agent] }
 agent: implementer
-reviewed_by: reviewer # Claude reads the change before the PR opens
+reviewed_by: reviewer # an OpenAI model reads Claude's change before the PR opens
 can:
   - create_pull_request
   - add_comment

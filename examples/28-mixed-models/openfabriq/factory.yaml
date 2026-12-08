@@ -1,8 +1,8 @@
-name: Mistral factory
-description: An issue becomes a pull request, written by a Mistral model through OpenCode and read by Claude before it opens. A human merges.
+name: Mixed models factory
+description: Three providers on two runtimes. Mistral triages each new issue, Claude writes the change, an OpenAI model reads it before the pull request opens. A human merges.
 repository: acme/api-service
 maintainers: [alice] # only their actions start the factory
-runtime: opencode # the program that runs the agents; claude-code is the default
+runtime: opencode # the program that runs the agents, unless an agent names another; claude-code is the default
 model: mistral/mistral-large-latest # a provider, then its model, as OpenCode names them
 
 setup: npm ci # prepare each run's checkout: install the dependencies
@@ -11,7 +11,7 @@ commands: # your project's commands, by name
 checks: [test] # run by the engine before any pull request leaves the machine
 
 limits:
-  usd_per_run: 2 # OpenCode's estimate at the provider's list price
+  usd_per_run: 2 # on OpenCode, its estimate at the provider's list price
   usd_per_day: 10
   minutes_per_run: 30 # also bounds a run whose cost is told only when a turn ends
 answer_mentions: true # the agents that open pull requests answer a maintainer's @openfabriq in a comment on them; false turns it off
