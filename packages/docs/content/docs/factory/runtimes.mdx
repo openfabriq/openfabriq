@@ -5,11 +5,12 @@ description: Run agents with Claude Code, or with OpenCode on the model of any p
 
 The runtime is the program that runs an agent: it talks to the model, reads and edits the code, runs the shell.
 
-| | `claude-code` (default) | `opencode` |
+| Runtime | Models | Paid with |
 | --- | --- | --- |
-| Models | `sonnet`, `opus`, `haiku`, or a Claude model id | `provider/model`: OpenAI, Mistral, Google, DeepSeek, OpenRouter… or [your own server](#models-on-your-own-server) |
-| Who pays | Your Claude subscription, or an Anthropic API key | The provider, per token, with your key |
-| Set up once | [Install and log in](/getting-started/install/) | [Install](/getting-started/install/), then [connect a provider](#connect-a-provider) |
+| `claude-code` (default) | Claude: `sonnet`, `opus`, `haiku` | Your Claude subscription or Anthropic API key |
+| `opencode` | Any provider: `mistral/mistral-large-latest`, `openai/gpt-5.3-codex`… or [your own server](#models-on-your-own-server) | Your key at the provider, per token |
+
+Install the one you use: see [Install](/getting-started/install/). OpenCode then needs [a provider's key](#connect-a-provider).
 
 <Callout>
 The runtime changes the model, never the guarantees: agents hold no GitHub credential, only what `can` allows reaches GitHub, the shell reaches only the sites of [`network`](/factory/harness/#network), the checks run before code leaves the machine, and the [limits](/factory/factory-yaml/#limits) stop a run.
