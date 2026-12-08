@@ -3,7 +3,7 @@ title: Docker
 description: One container on an always-on server runs the factory for the whole team. Teammates install nothing.
 ---
 
-A team runs its factory with **one engine**, on an always-on server: a VPS (Hetzner, OVHcloud, DigitalOcean…) or a cloud instance (AWS EC2, Google Cloud, Azure). A small Linux instance is usually enough: the model runs at Anthropic, the server runs the agents' tools and your tests. Teammates install nothing: they label an issue, mention the factory in Slack or delegate a Linear issue.
+A team runs its factory with **one engine**, on an always-on server: a VPS (Hetzner, OVHcloud, DigitalOcean…) or a cloud instance (AWS EC2, Google Cloud, Azure). A small Linux instance is usually enough: the model runs at Anthropic or your provider, the server runs the agents' tools and your tests. Teammates install nothing: they label an issue, mention the factory in Slack or delegate a Linear issue.
 
 ## How it works
 
@@ -66,6 +66,8 @@ Pick one:
 | Limits | your Console limits and spend cap | the plan's 5-hour and weekly windows |
 
 If both are set, the key wins, as in Claude Code itself; `openfabriq start` says which one the runs use. With a key, `usd_per_run` and `usd_per_day` in [limits](/factory/factory-yaml/#limits) become real spend, estimated at Anthropic's list prices; the Console's spend limit on the factory's workspace is the hard cap.
+
+Agents on [OpenCode](/factory/runtimes/) use a provider's key instead: once the container runs, `docker compose exec engine openfabriq connect provider mistral` keeps it in the engine's volume, or add `OPENFABRIQ_PROVIDER_MISTRAL_API_KEY` to the engine's `environment` in `docker-compose.yml`. The container still asks for a Claude credential when it starts.
 
 ### The GitHub App
 

@@ -21,7 +21,7 @@ You install openfabriq once, **on the machine that runs the engine**: your compu
 			accent: true,
 			items: [
 				"What this page installs",
-				"Runs the agents with your Claude Code",
+				"Runs the agents with Claude Code or OpenCode",
 				"Talks to GitHub with your gh login",
 			],
 		},
@@ -64,6 +64,8 @@ Agents run with your [Claude Code](https://claude.com/claude-code), and the engi
 npm install -g @anthropic-ai/claude-code
 claude auth login && gh auth login
 ```
+
+To run agents on another model than Claude (OpenAI, Mistral, Google, a server of your own…), also install OpenCode and connect the provider: see [Agent runtimes](/factory/runtimes/). Claude Code still writes the factory with you (`openfabriq init`).
 
 Commits are made under your git identity: `git config user.name` and `git config user.email` must be set.
 

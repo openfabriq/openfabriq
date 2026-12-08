@@ -21,6 +21,7 @@ Both run the same engine on the same `openfabriq/` folder: start local, move to 
 | Where | your computer, or any machine you manage | a server with Docker: Hetzner, OVHcloud, DigitalOcean, AWS EC2, Google Cloud, Azure… |
 | When it works | while the machine is awake; a missed schedule is caught up once | all the time |
 | Claude | your login (`claude auth login`) | an Anthropic API key, billed per token; or a `claude setup-token` token, for a server only you use |
+| Other models ([OpenCode](/factory/runtimes/)) | a provider's key, `openfabriq connect provider` | the same, or `OPENFABRIQ_PROVIDER_<ID>_API_KEY` |
 | GitHub login | yours (`gh auth login`) | your team's GitHub App (`openfabriq connect github`), or a token of a bot account |
 | Factories to run | every repository where you ran `openfabriq apply` | the GitHub repositories listed in `OPENFABRIQ_REPOSITORIES`, as `owner/name` |
 | The studio | the address `start` prints, `http://127.0.0.1:4310/?token=…` | your domain and a password (`OPENFABRIQ_STUDIO_URL`, `OPENFABRIQ_STUDIO_PASSWORD`) or each person's GitHub account, or the printed address through an SSH tunnel |

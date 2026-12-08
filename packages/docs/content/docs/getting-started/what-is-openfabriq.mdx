@@ -5,7 +5,7 @@ description: A software factory described in readable files, run by an engine on
 
 openfabriq runs a **software factory**: a small team of AI agents that triage issues, implement them, review pull requests, investigate errors or keep documentation up to date. Each agent works at a moment you choose.
 
-You describe the factory in an `openfabriq/` folder of your repository, in files that a non-developer can read. The engine reads that folder, watches GitHub, starts the right agent with your Claude Code subscription or an Anthropic API key, and writes back to GitHub only what you allowed.
+You describe the factory in an `openfabriq/` folder of your repository, in files that a non-developer can read. The engine reads that folder, watches GitHub, starts the right agent with Claude Code (your subscription or an Anthropic API key) or with OpenCode and the model of your choice, and writes back to GitHub only what you allowed.
 
 The model is the one of Terraform. You describe the factory, `openfabriq plan` shows what will change, and `openfabriq apply` applies it.
 
@@ -34,7 +34,7 @@ Your repository holds the description of the factory, and one machine runs it.
 			accent: true,
 			items: [
 				"Started with openfabriq start",
-				"Runs the agents with your Claude Code",
+				"Runs the agents with Claude Code or OpenCode",
 				"Serves the studio, a local app to follow every run",
 			],
 		},
@@ -67,6 +67,6 @@ A maintainer adds the `ready-for-agent` label to an issue. Within a minute, the 
 - **What runs is what was applied.** The engine runs the copy made by `apply`, never your branch: a pull request cannot change the rules that judge it.
 - **Readable by anyone.** Triggers (`when`) and rights (`can`) are words from a closed list, checked by `openfabriq validate`.
 - **A run never waits for a person.** It ends. People act on GitHub with a label, a comment or a merge, and that starts the next run.
-- **Nothing is exposed.** The engine uses your Claude Code subscription (or an API key on a server) and your `gh` login, and opens no port to the Internet.
+- **Nothing is exposed.** The engine uses your Claude Code subscription (or an API key on a server), or a provider's key for agents on [OpenCode](/factory/runtimes/), and your `gh` login, and opens no port to the Internet.
 
 [Why openfabriq](/getting-started/why-openfabriq/) explains each choice, and [Concepts](/getting-started/concepts/) defines each term. To try it, [install openfabriq](/getting-started/install/), then follow the [Quickstart](/getting-started/quickstart/).

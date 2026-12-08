@@ -13,7 +13,7 @@ export const SITE_NAME = "openfabriq";
 export const HOME = {
 	title: "openfabriq: your AI software factory, as code",
 	description:
-		"AI agents on your GitHub repository, described in readable files, run with Claude Code on your machine or your team's server, writing only what you allowed.",
+		"AI agents on your GitHub repository, described in readable files, run with Claude Code or the model of your choice on your machine or your team's server, writing only what you allowed.",
 };
 
 /** A page's address, absolute, as the site serves it: with its trailing slash. */

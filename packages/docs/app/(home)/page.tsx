@@ -36,7 +36,7 @@ const STRUCTURED_DATA = {
 			description: HOME.description,
 			applicationCategory: "DeveloperApplication",
 			operatingSystem: "macOS, Linux",
-			softwareRequirements: "Node.js 24 or later, Claude Code",
+			softwareRequirements: "Node.js 24 or later, Claude Code or OpenCode",
 			license: "https://www.apache.org/licenses/LICENSE-2.0",
 			isAccessibleForFree: true,
 			offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },

@@ -66,11 +66,12 @@ These values go to `setup`, commands and checks, never to the agent. Names the e
 Every factory on the machine can name any variable of the engine's environment in its `secrets`. Keep that environment free of production keys, and give each project its values with `openfabriq secret set`.
 </Callout>
 
-## Claude and the studio, on any machine
+## Models and the studio, on any machine
 
 | Variable | Effect | Values |
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY` | Runs and the chat use this Anthropic API key, billed per token, instead of the Claude Code login. `openfabriq start` says which one it uses. The agents never see it | `sk-ant-api03-…` |
+| `OPENFABRIQ_PROVIDER_<ID>_API_KEY` | The key of a provider for agents on [OpenCode](/factory/runtimes/#connect-a-provider), instead of the one `openfabriq connect provider` saved; it wins over the file | `OPENFABRIQ_PROVIDER_MISTRAL_API_KEY=…` |
 | `OPENFABRIQ_STUDIO_PASSWORD` | The password of the studio's sign-in form, described under the Docker image below; `openfabriq start` reads it wherever it runs | 16 characters or more: the output of `openssl rand -base64 24` |
 | `OPENFABRIQ_STUDIO_URL` | With the password or GitHub: the studio's https address, which it then accepts; `openfabriq start` reads it wherever it runs | an `https://` address: `https://factory.example.com` |
 | `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET` | With the GitHub App and `OPENFABRIQ_STUDIO_URL`: who can write to a repository of the factory signs in to the studio with GitHub, described under the Docker image below | the app's client id, `Iv23…`, and a client secret |

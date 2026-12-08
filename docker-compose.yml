@@ -52,6 +52,8 @@ services:
       OPENFABRIQ_MAX_RUNS: ${OPENFABRIQ_MAX_RUNS:-}
       # Optional: how often GitHub is read, in seconds, 60 when empty; 10 or more. A GitHub App allows 5,000 calls an hour.
       OPENFABRIQ_INTERVAL: ${OPENFABRIQ_INTERVAL:-}
+      # Agents on OpenCode: a provider's key, OPENFABRIQ_PROVIDER_<ID>_API_KEY, goes here too, or is
+      # kept in the volume by `docker compose exec engine openfabriq connect provider <id>`.
       # The values of the factories' secrets, if any, go here too, or are kept in the volume by
       # `docker compose exec engine openfabriq secret set`; a variable wins.
     volumes:

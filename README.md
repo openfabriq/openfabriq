@@ -37,7 +37,7 @@ openfabriq runs a team of AI agents on your GitHub repository, with Claude Code 
 
 ## Quickstart
 
-You need macOS or Linux, with [Claude Code](https://claude.com/claude-code) and the [GitHub CLI](https://cli.github.com) logged in.
+You need macOS or Linux, with [Claude Code](https://claude.com/claude-code) and the [GitHub CLI](https://cli.github.com) logged in; [OpenCode](https://opencode.ai) too for agents on another model.
 
 Install with Homebrew:
 
@@ -211,7 +211,7 @@ A team runs its factory with one engine on an always-on server: a VPS or a cloud
 
 Teammates install nothing: they label an issue, mention the factory in Slack, or delegate a Linear issue. Pull requests appear under the `gh` account of that machine. The studio stays on `127.0.0.1`, reached through an SSH tunnel, or on your own https domain with a password or each person's GitHub account. Run one engine per factory: two engines would both answer the same event. See [Deployment](packages/docs/content/docs/deployment/overview.mdx).
 
-Agents run with Claude Code by default. With `runtime: opencode`, they run with [OpenCode](https://opencode.ai) and the model of any provider (OpenAI, Google, Mistral, DeepSeek, OpenRouter and more) or of a server of your own, behind the same sandbox and the same `can`: see [Agent runtimes](packages/docs/content/docs/factory/runtimes.mdx). Codex support is coming.
+Agents run with Claude Code by default. With `runtime: opencode`, they run with [OpenCode](https://opencode.ai) and the model of any provider (OpenAI, Google, Mistral, DeepSeek, OpenRouter and more) or of a server of your own, behind the same sandbox and the same `can`: see [Agent runtimes](packages/docs/content/docs/factory/runtimes.mdx).
 
 ## Templates
 
