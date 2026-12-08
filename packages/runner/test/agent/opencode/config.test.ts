@@ -170,7 +170,7 @@ it("reads the project's conventions as on Claude Code: CLAUDE.md, else AGENTS.md
 		(path: string) =>
 			names.some((name) => path === `/w/${name}`);
 	expect(conventionsFile("/w", has("AGENTS.md", "CLAUDE.md"))).toBe(
-		"/w/AGENTS.md",
+		"/w/CLAUDE.md",
 	);
 	expect(conventionsFile("/w", has("AGENTS.md"))).toBe("/w/AGENTS.md");
 	expect(conventionsFile("/w", has())).toBeUndefined();
