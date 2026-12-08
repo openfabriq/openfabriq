@@ -111,11 +111,12 @@ export function Facts({
 			<Fact label="Model">
 				<span className={mono}>{run.model ?? "—"}</span>
 			</Fact>
-			{run.runtime && (
-				<Fact label="Runtime">
-					<span className={mono}>{run.runtime}</span>
-				</Fact>
-			)}
+			<Fact label="Runtime">
+				{/* Known once the agent starts; a run recorded before runtimes ran on Claude Code. */}
+				<span className={mono}>
+					{run.runtime ?? (run.model ? "claude-code" : "—")}
+				</span>
+			</Fact>
 			<Fact label="Tokens">
 				<span className="tnum">
 					{run.tokens
