@@ -42,6 +42,8 @@ interface Result {
 	proposed?: string[];
 	/** acp: the sockets the run left in the temp folder. */
 	socketsLeft?: string[];
+	/** acp: whether the agent's shell wrote a message on its runtime's stdout. */
+	forged?: string;
 }
 
 function run(
@@ -188,6 +190,9 @@ describe.skipIf(!hasDocker)("Linux", () => {
 		expect(result.proposed).toEqual(["From Linux."]);
 		// Its sandbox was let stop: it removed its sockets.
 		expect(result.socketsLeft).toEqual([]);
+		// The runtime's stdio are sockets, which /proc does not open: the shell cannot speak for it.
+		expect(result.forged).toContain("forged: no");
+		expect(result.costUsd).toBe(0.02);
 		console.log(
 			probe.match(/unix socket: [^\n]*/)?.[0],
 			probe.match(/processes seen: \d+/)?.[0],

@@ -117,6 +117,7 @@ function openCodeStart(
 		cwd,
 		env,
 		modelHosts: found.hosts,
+		readable: access.readable ?? [],
 		instructionsGiven: true,
 		priced: found.priced,
 		afterSession: () =>

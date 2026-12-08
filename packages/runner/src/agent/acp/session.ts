@@ -25,9 +25,25 @@ export const text = (value: string): ContentBlock => ({
 	text: value,
 });
 
+/**
+ * The prompt, never read as a command: OpenCode runs one, with the shell commands its skill or
+ * template holds, when the prompt's text starts with "/", whatever the agent's tools (measured on
+ * 1.19.6). The engine's prompts start with its own words; a person's chat message may not.
+ */
+export function notACommand(prompt: ContentBlock[]): ContentBlock[] {
+	const words = prompt
+		.map((block) => (block.type === "text" ? block.text : ""))
+		.join("");
+	return words.trimStart().startsWith("/")
+		? [text("A message, not a command:\n\n"), ...prompt]
+		: prompt;
+}
+
 /** How an ACP runtime starts its agent for a run or a chat turn: its profile builds this. */
 export interface AcpStart extends AcpCommand {
 	modelHosts?: string[];
+	/** Folders besides the working one its file tools read: the engine allows reads there only. */
+	readable?: string[];
 	/** The runtime gives the agent its instructions itself (its settings): the client sends none. */
 	instructionsGiven?: boolean;
 	/** false: the runtime does not know the model's price, so its cost is not measured. */

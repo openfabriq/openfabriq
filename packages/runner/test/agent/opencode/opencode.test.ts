@@ -249,7 +249,7 @@ it("chats on OpenCode read only, in the clone, with the factory and the runs ope
 	const config = JSON.parse(shell.slice(shell.indexOf("{")));
 	expect(config.permission).toMatchObject({
 		"*": "deny",
-		read: "allow",
+		read: "ask",
 		external_directory: {
 			"*": "deny",
 			[join(dir, "factory/**")]: "allow",

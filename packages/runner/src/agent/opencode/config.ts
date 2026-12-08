@@ -142,7 +142,12 @@ export function repoSkillFolders(
 		.map((name) => join(folder, name));
 }
 
-/** OpenCode's permissions for each of the agent's tools: any other is denied, and absent from the model's list. */
+/**
+ * OpenCode's tools that follow a link out of the project, past external_directory (measured on
+ * 1.19.6: read, and grep given a linked folder): each call asks the engine, which answers by its paths.
+ */
+const ASKED = new Set(OPENCODE_TOOLS.read);
+
 /**
  * The model calls of one turn, past which OpenCode makes the model answer in text: the turn then
  * ends, its cost is known, and usd_per_run is checked. Claude Code stops at usd_per_run itself.
@@ -181,7 +186,9 @@ export function openCodeConfig(run: {
 		provider: run.provider,
 		permission: {
 			"*": "deny",
-			...Object.fromEntries(allowed.map((p) => [p, "allow"])),
+			...Object.fromEntries(
+				allowed.map((p) => [p, ASKED.has(p) ? "ask" : "allow"]),
+			),
 			skill: "allow",
 			// The engine's tools: the factory already chose which exist.
 			[`${BRIDGE_SERVER}_*`]: "allow",

@@ -143,6 +143,8 @@ it("runs a turn: the system prompt, the model, each tool call, the cost, and eve
 					say("Read "),
 					say("it."),
 					usage(0.42),
+					// Lower than the session's cost so far: forged, a session's cost only grows.
+					usage(0.1),
 					{
 						tokens: { inputTokens: 1200, outputTokens: 80, totalTokens: 1280 },
 					},
@@ -321,13 +323,33 @@ it("fails a turn that ends otherwise than by the agent finishing", async () => {
 		).toMatchObject({ status: "failed", reason, costUsd: 0.1 });
 });
 
-it("answers the agent's permission requests by the agent's tools", async () => {
+it("answers the agent's permission requests by the agent's tools, and a read by the file it names", async () => {
 	const { received } = await play({
 		turns: [
 			[
-				{ permission: { toolCallId: "a", kind: "read" } },
+				// What the agent announced of a call answers for it: OpenCode's request names no file.
+				{
+					update: {
+						sessionUpdate: "tool_call_update",
+						toolCallId: "a",
+						status: "in_progress",
+						rawInput: { filePath: "notes.md" },
+					},
+				},
+				{ permission: { toolCallId: "a", kind: "read", rawInput: {} } },
 				{ permission: { toolCallId: "b", kind: "execute" } },
 				{ permission: { toolCallId: "c", kind: "other" } },
+				// A read of no known file, and one outside the working folder.
+				{ permission: { toolCallId: "d", kind: "read" } },
+				{
+					update: {
+						sessionUpdate: "tool_call_update",
+						toolCallId: "e",
+						status: "in_progress",
+						rawInput: { filePath: "/etc/hosts" },
+					},
+				},
+				{ permission: { toolCallId: "e", kind: "read" } },
 				usage(0.1),
 			],
 		],
@@ -342,6 +364,8 @@ it("answers the agent's permission requests by the agent's tools", async () => {
 		["read", { outcome: "selected", optionId: "yes" }],
 		["execute", { outcome: "selected", optionId: "no" }],
 		["other", { outcome: "selected", optionId: "no" }],
+		["read", { outcome: "selected", optionId: "no" }],
+		["read", { outcome: "selected", optionId: "no" }],
 	]);
 });
 

@@ -11,6 +11,7 @@ import {
 	acpHold,
 	chooseModel,
 	GRACE_MS,
+	notACommand,
 	openSession,
 	text,
 } from "../agent/acp/session.js";
@@ -129,6 +130,7 @@ export function acpChat(
 			try {
 				const {
 					modelHosts = [],
+					readable = [],
 					instructionsGiven = false,
 					priced: known = true,
 					afterSession,
@@ -169,7 +171,8 @@ export function acpChat(
 						}
 					},
 					// Read only: the chat's runtime gets no write, no shell and no web.
-					onPermission: (request) => permissionAnswer(request, ["read"]),
+					onPermission: (request) =>
+						permissionAnswer(request, ["read"], [cwd, ...readable]),
 				});
 				const api = hold.agent.connection.agent;
 				const { caps, systemPrompt, params } = await openSession(api, {
@@ -219,7 +222,10 @@ export function acpChat(
 						? [text(session.message)]
 						: [text(session.instructions), text(session.message)];
 				const { stopReason } = yield* queue.drain(
-					api.request("session/prompt", { sessionId, prompt }),
+					api.request("session/prompt", {
+						sessionId,
+						prompt: notACommand(prompt),
+					}),
 				);
 				yield* end(stopReason);
 			} catch (error) {

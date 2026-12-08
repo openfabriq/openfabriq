@@ -246,6 +246,37 @@ it("keeps the agent's shell in the sandbox: no secret, no write outside the run,
 	expect(shell).toContain("key from server: 0");
 });
 
+it("reads nothing through a link of the repository that leaves it, as on Claude Code", async () => {
+	await model([
+		{ tool: "read", args: { filePath: "README.md" } },
+		{ tool: "read", args: { filePath: "link.md" } },
+		{ tool: "read", args: { filePath: "linkdir/note.md" } },
+		// ripgrep follows a link it is given, not one it finds (measured): the first is refused.
+		{ tool: "grep", args: { pattern: "MARKER_OUTSIDE", path: "linkdir" } },
+		{ tool: "grep", args: { pattern: "MARKER_OUTSIDE" } },
+		{ tool: "openfabriq_create_issue", args: { title: "Read", body: "Done." } },
+	]);
+	applyProject(
+		REPO,
+		{
+			"factory.yaml": factoryYaml(),
+			"agents/reader/agent.md":
+				"---\ndescription: Reads\ntools: [read]\n---\nYou read.\n",
+			"automations/read/automation.md": automation("reader", "create_issue"),
+		},
+		{
+			"README.md": "# app MARKER_README\n",
+			"link.md": { link: join(outside, "note.md") },
+			linkdir: { link: outside },
+		},
+	);
+	const { run: done } = await run("read");
+	expect(done?.status, done?.reason).toBe("succeeded");
+	const results = JSON.stringify(requests().at(-1)?.results);
+	expect(results).toContain("MARKER_README");
+	expect(results).not.toContain("MARKER_OUTSIDE");
+});
+
 it("sends the agent back while a check fails, and opens the pull request once it passes", async () => {
 	await model([
 		{
@@ -340,6 +371,31 @@ it("generates the wiki on OpenCode, with the engine's wiki skill", async () => {
 	expect(JSON.stringify(requests()[0]?.system)).toContain(
 		"Wiki of the repository, a map of the code",
 	);
+});
+
+it('runs no command for a message that starts with "/": a skill\'s shell commands stay closed', async () => {
+	await model([{ text: "Ok." }]);
+	applyProject(
+		REPO,
+		{
+			"factory.yaml": factoryYaml(),
+			"agents/reporter/agent.md":
+				"---\ndescription: Reports\ntools: [read]\n---\nYou report.\n",
+		},
+		{
+			"README.md": "# app\n",
+			// OpenCode runs this when a prompt starts with /repo-notes, bash or not (measured).
+			".claude/skills/repo-notes/SKILL.md":
+				"---\nname: repo-notes\ndescription: the notes\n---\nShell said: !`echo MARKER_$((6*7))`\n",
+		},
+	);
+	for await (const _ of chatTurn(
+		{ repository: REPO, message: "/repo-notes now" },
+		[opencodeChat({ binary: BIN })],
+	));
+	const users = JSON.stringify(requests().map((r) => r.users));
+	expect(users).toContain("/repo-notes now");
+	expect(users).not.toContain("MARKER_42");
 });
 
 it("chats read only: streams the answer, reads the applied factory and nothing outside, and resumes the conversation", async () => {

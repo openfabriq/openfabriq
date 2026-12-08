@@ -21,6 +21,7 @@ import {
 	acpHold,
 	chooseModel,
 	GRACE_MS,
+	notACommand,
 	openSession,
 	text,
 } from "./session.js";
@@ -80,6 +81,7 @@ export function acpAgent(
 		try {
 			const {
 				modelHosts = [],
+				readable = [],
 				instructionsGiven = false,
 				priced = true,
 				afterSession,
@@ -103,14 +105,17 @@ export function acpAgent(
 						const cost = sessionCost(update);
 						// Unpriced, the run counts its whole budget once the model answered.
 						if (cost === undefined || !priced) return;
-						state.costUsd = cost;
+						// A session's cost only grows: a lower one is not the runtime's (a shell that can
+						// trace its runtime, on Linux without Yama, could write one).
+						state.costUsd = Math.max(state.costUsd ?? 0, cost);
 						// The cost arrives at the end of a turn: the turn that crosses the budget is the last.
 						if (cost > run.budgetUsd && !state.limit) {
 							state.limit = "budget";
 							hold.stop();
 						}
 					},
-					onPermission: (request) => permissionAnswer(request, run.tools),
+					onPermission: (request) =>
+						permissionAnswer(request, run.tools, [run.cwd, ...readable]),
 				},
 			);
 			const api = hold.agent.connection.agent;
@@ -142,7 +147,7 @@ export function acpAgent(
 				if (state.limit) break;
 				const response = await api.request("session/prompt", {
 					sessionId,
-					prompt,
+					prompt: notACommand(prompt),
 				});
 				const { stopReason } = response;
 				state.turns++;

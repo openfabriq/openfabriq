@@ -8,6 +8,7 @@ import {
 	type RequestPermissionResponse,
 	type SessionNotification,
 } from "@agentclientprotocol/sdk";
+import { announcedCalls } from "./permissions.js";
 
 // An ACP agent in its own process, spoken to over stdio. What the process writes on stderr, often
 // a crash's message, goes to `log` when there is one.
@@ -64,10 +65,14 @@ export function startAcp(
 		Writable.toWeb(child.stdin) as WritableStream<Uint8Array>,
 		Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>,
 	);
+	const calls = announcedCalls();
 	const connection = client({ name: "openfabriq" })
-		.onNotification("session/update", ({ params }) => handlers.onUpdate(params))
+		.onNotification("session/update", ({ params }) => {
+			calls.note(params.update);
+			handlers.onUpdate(params);
+		})
 		.onRequest("session/request_permission", ({ params }) =>
-			handlers.onPermission(params),
+			handlers.onPermission(calls.complete(params)),
 		)
 		.connect(stream);
 	// A process that ends closes the connection: requests still waiting fail at once.

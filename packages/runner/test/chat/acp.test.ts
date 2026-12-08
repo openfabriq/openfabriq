@@ -218,7 +218,14 @@ it("reads only: a write or a command is refused, a read allowed", async () => {
 			[
 				{ permission: { toolCallId: "a", title: "edit", kind: "edit" } },
 				{ permission: { toolCallId: "b", title: "bash", kind: "execute" } },
-				{ permission: { toolCallId: "c", title: "read", kind: "read" } },
+				{
+					permission: {
+						toolCallId: "c",
+						title: "read",
+						kind: "read",
+						rawInput: { filePath: "README.md" },
+					},
+				},
 			],
 		],
 	});
