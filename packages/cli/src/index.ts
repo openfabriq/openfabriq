@@ -17,6 +17,7 @@ import {
 	checkPrerequisites,
 	commandNeedsClaude,
 	ghLogin,
+	runsOnClaudeCode,
 } from "./commands/prerequisites.js";
 import { runCommand } from "./commands/run.js";
 import { secretCommand } from "./commands/secret.js";
@@ -24,7 +25,7 @@ import { skillCommand } from "./commands/skill.js";
 import { startCommand } from "./commands/start/index.js";
 import { statusCommand } from "./commands/status.js";
 import { updateCommand } from "./commands/update.js";
-import { validateCommand } from "./commands/validate.js";
+import { checkFactoryFolder, validateCommand } from "./commands/validate.js";
 import { nodeTooOld } from "./node-version.js";
 import { PACKAGE_JSON } from "./paths.js";
 import { copyToClipboard, terminalAsk, terminalConfirm } from "./prompts.js";
@@ -186,6 +187,10 @@ async function main(line: CommandLine): Promise<CommandResult> {
 						// "deploy coolify" takes no folder: the repository is the current one.
 						await exec("git", ["remote", "get-url", "origin"]),
 					),
+				claudeNeeded: () => {
+					const checked = checkFactoryFolder(dir);
+					return checked.ok && runsOnClaudeCode(checked.factory);
+				},
 			});
 		case "skill":
 			// The current folder's factory, like deploy: the positionals are the skill's.

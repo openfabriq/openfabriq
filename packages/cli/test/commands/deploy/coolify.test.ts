@@ -2,6 +2,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import {
+	claudeAnswerProblem,
 	claudeCredential,
 	type DeployDeps,
 	deployCommand,
@@ -531,4 +532,10 @@ it("names the application it created when a later step fails", async () => {
 	expect(result.output).toContain(
 		"The application openfabriq (app1) was created: fix it in Coolify, or delete it there before running this command again.",
 	);
+});
+
+it("refuses no Claude credential only when the folder's factory runs agents on Claude Code", () => {
+	expect(claudeAnswerProblem("", true)).toContain("runs agents on Claude Code");
+	expect(claudeAnswerProblem("", false)).toBeUndefined();
+	expect(claudeAnswerProblem("sk-ant-oat01-x", true)).toBeUndefined();
 });

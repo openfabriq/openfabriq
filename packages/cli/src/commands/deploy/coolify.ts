@@ -25,6 +25,8 @@ export interface DeployDeps extends ConnectDeps {
 	lookup?: (host: string) => Promise<string>;
 	/** This CLI's version: the server runs the engine of the same release. */
 	version?: string;
+	/** Whether the current folder's factory runs an agent on Claude Code: the engine then needs a credential. */
+	claudeNeeded?: () => boolean;
 }
 
 /** The engine's sources: Coolify builds its docker-compose.yml from them. */
@@ -88,6 +90,12 @@ export function githubRepository(remote: string): string | undefined {
 }
 
 /** A token from `claude setup-token` uses the subscription; anything else is an API key. */
+/** Why a Claude credential is refused: none, while the folder's factory runs agents on Claude Code. */
+export const claudeAnswerProblem = (answer: string, needed: boolean) =>
+	answer || !needed
+		? undefined
+		: 'This folder\'s factory runs agents on Claude Code: give a token from "claude setup-token" or an Anthropic API key.';
+
 export const claudeCredential = (value: string): Claude => ({
 	name: value.startsWith("sk-ant-oat")
 		? "CLAUDE_CODE_OAUTH_TOKEN"
@@ -320,7 +328,7 @@ export async function deployCoolify(deps: DeployDeps): Promise<CommandResult> {
 			deps,
 			'Claude for the engine: a token from "claude setup-token" (your subscription) or an Anthropic API key, or Enter if your agents all run on OpenCode: ',
 			{ secret: true },
-			() => undefined,
+			(answer) => claudeAnswerProblem(answer, deps.claudeNeeded?.() ?? false),
 		));
 	const claude = credential ? claudeCredential(credential) : undefined;
 	const secrets = [
