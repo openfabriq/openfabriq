@@ -423,6 +423,15 @@ it("covers every run for 'all', and adds the chat's cost", () => {
 	expect(computeMetrics([], "all", NOW).byDay).toEqual([]);
 });
 
+it("counts a chat message's estimated cost in the estimate", () => {
+	const m = computeMetrics([], "all", NOW, {}, [
+		{ at: at(10, 9), costUsd: 0.25 },
+		{ at: at(10, 10), costUsd: 1, costBasis: "budget" },
+	]);
+	expect(m.cost.chatUsd).toBe(1.25);
+	expect(m.cost.estimatedUsd).toBe(1);
+});
+
 it("counts a failed run the engine handed over once, and the engine's handoff as no output of the agent", () => {
 	const failed = run({
 		queuedAt: at(10),

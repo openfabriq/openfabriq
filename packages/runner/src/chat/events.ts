@@ -13,8 +13,11 @@ export type ChatEvent =
 			type: "done";
 			costUsd: number;
 			durationMs: number;
-			/** The runtime did not say the turn's cost, or cannot price its model: costUsd is 0. */
-			unmeasured?: true;
+			/**
+			 * How the cost is known, as for a run: the runtime's estimate at the list price, or its whole
+			 * usd_per_run when the runtime did not say it or cannot price its model. Absent: measured.
+			 */
+			costBasis?: "estimate" | "budget";
 	  }
 	/** The person's likely next message, after `done`. */
 	| { type: "suggestion"; text: string }

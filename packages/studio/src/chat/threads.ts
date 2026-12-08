@@ -6,6 +6,7 @@ import {
 	readJsonIfExists,
 	writeFileAtomic,
 } from "@openfabriq/runner";
+import type { Runtime } from "@openfabriq/core";
 import { z } from "zod";
 
 /** Where a project's conversations are kept. */
@@ -18,9 +19,13 @@ export interface ChatThread {
 	title: string;
 	createdAt: string;
 	updatedAt: string;
-	/** The Agent SDK session, to resume the conversation. */
+	/** The runtime's session, to resume the conversation. */
 	sessionId?: string;
+	/** The runtime of that session: absent, claude-code. */
+	sessionRuntime?: Runtime;
 	costUsd: number;
+	/** Some of the cost is the runtime's estimate, or a turn's whole budget. */
+	estimated?: true;
 	turns: { at: string; message: string; events: ChatEvent[] }[];
 }
 
@@ -30,6 +35,7 @@ export interface ChatThreadSummary {
 	createdAt: string;
 	updatedAt: string;
 	costUsd: number;
+	estimated?: true;
 	turns: number;
 }
 
@@ -76,8 +82,15 @@ export function addEvent(thread: ChatThread, event: ChatEvent): void {
 	)
 		last.delta += event.delta;
 	else events?.push({ ...event });
-	if (event.type === "session") thread.sessionId = event.sessionId;
-	if (event.type === "done") thread.costUsd += event.costUsd;
+	if (event.type === "session") {
+		thread.sessionId = event.sessionId;
+		const runtime = events?.find((e) => e.type === "runtime");
+		if (runtime?.type === "runtime") thread.sessionRuntime = runtime.runtime;
+	}
+	if (event.type === "done") {
+		thread.costUsd += event.costUsd;
+		if (event.costBasis) thread.estimated = true;
+	}
 }
 
 const file = (dir: string, id: string) => join(dir, `${id}.json`);
@@ -116,6 +129,7 @@ export function listThreads(dir: string): ChatThreadSummary[] {
 								createdAt: t.createdAt,
 								updatedAt: t.updatedAt,
 								costUsd: t.costUsd,
+								...(t.estimated ? { estimated: t.estimated } : {}),
 								turns: t.turns.length,
 							},
 						]

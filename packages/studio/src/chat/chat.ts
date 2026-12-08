@@ -62,7 +62,7 @@ export function chatHandler(deps: {
 		res: ServerResponse,
 		signal: AbortSignal,
 	) => {
-		const { sessionId } = thread;
+		const { sessionId, sessionRuntime } = thread;
 		const send = (event: ChatEvent) => {
 			addEvent(thread, event);
 			res.write(`data: ${JSON.stringify(event)}\n\n`);
@@ -75,6 +75,7 @@ export function chatHandler(deps: {
 				message: body.message,
 				signal,
 				...(sessionId ? { sessionId } : {}),
+				...(sessionRuntime ? { sessionRuntime } : {}),
 			})) {
 				if (signal.aborted) break;
 				send(event);

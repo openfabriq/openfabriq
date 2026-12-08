@@ -11,6 +11,7 @@ export type Period = (typeof PERIODS)[number];
 export interface ChatCost {
 	at: string;
 	costUsd: number;
+	costBasis?: "estimate" | "budget";
 }
 
 export interface Metrics {
@@ -472,10 +473,12 @@ export function computeMetrics(
 		cost: {
 			totalUsd: shown.reduce((sum, r) => sum + (r.costUsd ?? 0), 0) + chatUsd,
 			chatUsd,
-			estimatedUsd: shown.reduce(
-				(sum, r) => sum + (r.costBasis ? (r.costUsd ?? 0) : 0),
-				0,
-			),
+			estimatedUsd:
+				shown.reduce(
+					(sum, r) => sum + (r.costBasis ? (r.costUsd ?? 0) : 0),
+					0,
+				) +
+				shownChats.reduce((sum, c) => sum + (c.costBasis ? c.costUsd : 0), 0),
 			byAgent: costByAgent(shown),
 			byOutcome: costByOutcome(shown, states),
 		},

@@ -44,6 +44,7 @@ function ThreadRow({
 						)}
 						<span>·</span>
 						{money(summary.costUsd)}
+						{summary.estimated && " est."}
 					</span>
 				)}
 			</ThreadListItemPrimitive.Trigger>

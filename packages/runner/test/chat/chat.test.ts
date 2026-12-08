@@ -417,6 +417,22 @@ it("runs a turn read-only, then resumes it and notes each turn's own cost", asyn
 	expect(readChats(REPO)).toHaveLength(2);
 });
 
+it("starts a new session when the conversation's was made on another runtime: the factory changed runtime", async () => {
+	const seen: Options[] = [];
+	await collect(
+		chatTurn(
+			{
+				repository: REPO,
+				sessionId: "ses_opencode",
+				sessionRuntime: "opencode",
+				message: "And now?",
+			},
+			fakeQuery([init, result("success", 0.1)], seen),
+		),
+	);
+	expect(seen[0]?.resume).toBeUndefined();
+});
+
 it("neutralizes the clone's .claude/settings.json env, and refuses a turn when it sets a credential helper (VULN-005)", async () => {
 	const settings = join(projectDir(REPO), "repo", ".claude");
 	mkdirSync(settings, { recursive: true });

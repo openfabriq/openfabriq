@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { SessionConfigOption } from "@agentclientprotocol/sdk";
 import type { Runtime } from "@openfabriq/core";
 import { startAcp } from "../agent/acp/client.js";
-import { sessionCost, stopFailure } from "../agent/acp/events.js";
+import { fromModel, sessionCost, stopFailure } from "../agent/acp/events.js";
 import { permissionAnswer } from "../agent/acp/permissions.js";
 import { inSandbox } from "../agent/acp/sandbox.js";
 import {
@@ -86,8 +86,40 @@ export function acpChat(
 			let costUsd: number | undefined;
 			let overBudget = false;
 			let overTime = false;
+			let reachedModel = false;
 			/** Replayed history of session/load is not this turn's. */
 			let live = false;
+			/** How the turn ended, with its cost: also when a limit had to kill the agent. */
+			const end = (stopReason?: Parameters<typeof stopFailure>[0]) => {
+				const failure = overBudget
+					? "stopped at the cost limit of the factory (usd_per_run)"
+					: overTime
+						? `stopped after ${session.factory.limits.minutes_per_run} minutes (minutes_per_run)`
+						: session.abort.signal.aborted || stopReason === undefined
+							? undefined
+							: stopFailure(stopReason);
+				const measured = priced && costUsd !== undefined;
+				const events: ChatEvent[] = failure
+					? [{ type: "error", message: failure }]
+					: [];
+				events.push({
+					type: "done",
+					// Unpriced, the turn counts its whole budget once the model answered, as a run does.
+					costUsd:
+						measured && costUsd !== undefined
+							? Math.max(0, costUsd - session.costBefore)
+							: reachedModel
+								? budget
+								: 0,
+					durationMs: Date.now() - started,
+					...(measured
+						? { costBasis: "estimate" as const }
+						: reachedModel
+							? { costBasis: "budget" as const }
+							: {}),
+				});
+				return events;
+			};
 			session.abort.signal.addEventListener("abort", stop);
 			// A turn whose cost is not measured is still bounded, as a run is.
 			hold.after(session.factory.limits.minutes_per_run * 60_000, () => {
@@ -125,6 +157,7 @@ export function acpChat(
 				hold.agent = startAcp(sandboxed, undefined, {
 					onUpdate: ({ update }) => {
 						if (!live) return;
+						if (fromModel(update)) reachedModel = true;
 						queue.push(...acpChatEvents(update));
 						const cost = sessionCost(update);
 						if (cost === undefined || !priced) return;
@@ -188,25 +221,11 @@ export function acpChat(
 				const { stopReason } = yield* queue.drain(
 					api.request("session/prompt", { sessionId, prompt }),
 				);
-				const failure = overBudget
-					? "stopped at the cost limit of the factory (usd_per_run)"
-					: overTime
-						? `stopped after ${session.factory.limits.minutes_per_run} minutes (minutes_per_run)`
-						: session.abort.signal.aborted
-							? undefined
-							: stopFailure(stopReason);
-				if (failure) yield { type: "error", message: failure };
-				yield {
-					type: "done",
-					costUsd:
-						costUsd === undefined
-							? 0
-							: Math.max(0, costUsd - session.costBefore),
-					durationMs: Date.now() - started,
-					...(priced && costUsd !== undefined ? {} : { unmeasured: true }),
-				};
+				yield* end(stopReason);
 			} catch (error) {
-				if (!session.abort.signal.aborted)
+				// A limit that had to stop the agent ends the turn as the limit, with its cost.
+				if (overBudget || overTime) yield* end();
+				else if (!session.abort.signal.aborted)
 					yield { type: "error", message: errorText(error) };
 			} finally {
 				session.abort.signal.removeEventListener("abort", stop);

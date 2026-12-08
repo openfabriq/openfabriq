@@ -9,6 +9,8 @@ export interface ChatRecord {
 	sessionId: string;
 	costUsd: number;
 	durationMs: number;
+	/** As the turn's `done` says: estimated, or the whole budget. */
+	costBasis?: "estimate" | "budget";
 }
 
 const chats = (repository: string) =>
@@ -19,14 +21,17 @@ export function readChats(repository: string): ChatRecord[] {
 	return jsonLines<ChatRecord>(readFileSync(chats(repository), "utf8"));
 }
 
-/** What the session had cost before this turn: a resumed session's result carries the running total. */
+/**
+ * What the session had cost before this turn: a resumed session's result carries the running total.
+ * A turn counted at its whole budget is not in the runtime's total.
+ */
 export const sessionCost = (
 	repository: string,
 	sessionId: string | undefined,
 ) =>
 	sessionId
 		? readChats(repository)
-				.filter((c) => c.sessionId === sessionId)
+				.filter((c) => c.sessionId === sessionId && c.costBasis !== "budget")
 				.reduce((sum, c) => sum + c.costUsd, 0)
 		: 0;
 

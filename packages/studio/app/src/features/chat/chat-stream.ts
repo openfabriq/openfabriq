@@ -109,7 +109,7 @@ export function applyEvent(turn: ChatTurn, event: ChatEvent): ChatTurn {
 				...turn,
 				done: true,
 				// A cost the runtime did not measure is not shown.
-				...(event.costUsd !== undefined && !event.unmeasured
+				...(event.costUsd !== undefined && event.costBasis !== "budget"
 					? { costUsd: event.costUsd }
 					: {}),
 				...(event.durationMs !== undefined

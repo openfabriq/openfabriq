@@ -57,6 +57,28 @@ it("starts a conversation, then adds turns and their events", () => {
 	expect(next.turns.map((t) => t.events.length)).toEqual([3, 1]);
 });
 
+it("keeps the runtime of the conversation's session, and marks a cost that is not measured", () => {
+	const thread = startTurn(undefined, ID, "Hi", "t");
+	addEvent(thread, {
+		type: "runtime",
+		runtime: "opencode",
+		model: "lab/model-a",
+	});
+	addEvent(thread, { type: "session", sessionId: OTHER });
+	addEvent(thread, {
+		type: "done",
+		costUsd: 2,
+		durationMs: 5,
+		costBasis: "budget",
+	});
+	expect(thread).toMatchObject({
+		sessionId: OTHER,
+		sessionRuntime: "opencode",
+		costUsd: 2,
+		estimated: true,
+	});
+});
+
 it("keeps a run of deltas as one event, so a long answer stays a small file", () => {
 	const thread = startTurn(undefined, ID, "Hi", "t");
 	const sent = { type: "text", delta: "Tw" } as const;

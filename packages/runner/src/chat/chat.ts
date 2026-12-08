@@ -13,6 +13,8 @@ export interface ChatTurnInput {
 	repository: string;
 	/** Continues this conversation (an earlier `session` event). */
 	sessionId?: string;
+	/** The runtime of that session: claude-code when not said, the chat's only one before OpenCode. */
+	sessionRuntime?: Runtime;
 	message: string;
 	signal?: AbortSignal;
 	/** Overrides the factory's model. */
@@ -86,22 +88,27 @@ export async function* chatTurn(
 	}
 	const model = input.model ?? factory.model;
 	yield { type: "runtime", runtime: wanted, model };
+	// A session of another runtime cannot continue here: the factory changed runtime, a new one starts.
+	const resumed =
+		(input.sessionRuntime ?? "claude-code") === wanted
+			? input.sessionId
+			: undefined;
 	const dir = projectDir(input.repository);
 	const abort = new AbortController();
 	const stop = () => abort.abort();
 	input.signal?.addEventListener("abort", stop);
-	let sessionId = input.sessionId;
+	let sessionId = resumed;
 	try {
 		const events = runtime.turn({
 			repository: input.repository,
 			factory,
 			dir,
 			message: input.message,
-			...(input.sessionId ? { sessionId: input.sessionId } : {}),
+			...(resumed ? { sessionId: resumed } : {}),
 			model,
 			instructions: instructions(input.repository, dir),
 			tools: chatTools(input.repository, factory, extra),
-			costBefore: sessionCost(input.repository, input.sessionId),
+			costBefore: sessionCost(input.repository, resumed),
 			abort,
 		});
 		for await (const event of events) {
@@ -112,6 +119,7 @@ export async function* chatTurn(
 					sessionId,
 					costUsd: event.costUsd,
 					durationMs: event.durationMs,
+					...(event.costBasis ? { costBasis: event.costBasis } : {}),
 				});
 			yield event;
 		}

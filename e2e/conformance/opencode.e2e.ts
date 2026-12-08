@@ -374,7 +374,7 @@ it("chats read only: streams the answer, reads the applied factory and nothing o
 	const session = first.find((e) => e.type === "session");
 	expect(session).toBeDefined();
 	expect(first.some((e) => e.type === "text")).toBe(true);
-	expect(first.at(-1)).toMatchObject({ type: "done", unmeasured: true });
+	expect(first.at(-1)).toMatchObject({ type: "done", costBasis: "budget" });
 	const second = await turn(
 		"And now?",
 		(session as { sessionId: string }).sessionId,

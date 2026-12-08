@@ -196,7 +196,8 @@ it("chats on OpenCode read only, in the clone, with the factory and the runs ope
 			}),
 			{ dir },
 		);
-		expect(events.at(-1)).toMatchObject({ type: "done", unmeasured: true });
+		// Unpriced, and the model said nothing: the turn spent nothing.
+		expect(events.at(-1)).toMatchObject({ type: "done", costUsd: 0 });
 	} finally {
 		delete process.env.FAKE_ACP;
 		delete process.env.FAKE_ACP_LOG;

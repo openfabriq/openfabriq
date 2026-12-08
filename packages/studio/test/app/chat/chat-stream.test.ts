@@ -143,7 +143,7 @@ it("keeps what answered, and a cost the runtime did not measure as such", () => 
 				model: "mistral/mistral-large-latest",
 			},
 			{ type: "text", delta: "Done." },
-			{ type: "done", costUsd: 0, durationMs: 900, unmeasured: true },
+			{ type: "done", costUsd: 5, durationMs: 900, costBasis: "budget" },
 		),
 	).events.reduce(applyEvent, { parts: [], done: false } as ChatTurn);
 	expect(turn).toMatchObject({

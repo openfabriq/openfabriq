@@ -163,7 +163,7 @@ openfabriq connect claude-gateway --url https://llm.example.com
 | | Claude Code | OpenCode |
 | --- | --- | --- |
 | Subscription | Yes, your Claude plan | No: a key, billed per token |
-| Cost of a run | Measured | Estimated at the provider's list price. A model without a price (your own server, or one OpenCode lists with no price) counts each run as its whole `usd_per_run` |
+| Cost of a run | Measured | Estimated at the provider's list price. A model without a price (your own server, or one OpenCode lists with no price) counts each run, and each chat message, as its whole `usd_per_run` |
 | `usd_per_run` | Claude Code stops the run at it | Checked at the end of each turn: the last turn can go past it. A turn stops at 200 model calls, and `minutes_per_run` still bounds the run |
 | The chat | Suggests a next message | Shows its reasoning, suggests no next message |
 

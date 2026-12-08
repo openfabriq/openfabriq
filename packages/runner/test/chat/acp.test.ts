@@ -164,7 +164,8 @@ it("loads a conversation when the runtime cannot resume one, without replaying i
 	expect(method(received, "session/load")).toMatchObject({ sessionId: "s1" });
 	expect(events).toEqual([
 		{ type: "text", delta: "Yes." },
-		expect.objectContaining({ type: "done", costUsd: 0, unmeasured: true }),
+		// No cost said: the turn counts its whole budget (usd_per_run: 1), as a run does.
+		expect.objectContaining({ type: "done", costUsd: 1, costBasis: "budget" }),
 	]);
 });
 
@@ -190,6 +191,24 @@ it("stops the turn that crosses the factory's cost limit", async () => {
 			message: "stopped at the cost limit of the factory (usd_per_run)",
 		},
 		expect.objectContaining({ type: "done", costUsd: 1.5 }),
+	]);
+});
+
+it("ends a turn stopped at the cost limit with the limit and its cost, even when the agent must be killed", async () => {
+	const { events } = await turn({
+		deaf: true,
+		turns: [[usage(1.5), { sleep: 5000 }]],
+	});
+	expect(events.slice(-2)).toEqual([
+		{
+			type: "error",
+			message: "stopped at the cost limit of the factory (usd_per_run)",
+		},
+		expect.objectContaining({
+			type: "done",
+			costUsd: 1.5,
+			costBasis: "estimate",
+		}),
 	]);
 });
 
