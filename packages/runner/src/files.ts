@@ -7,7 +7,7 @@ import {
 	renameSync,
 	writeFileSync,
 } from "node:fs";
-import { dirname, join, relative, sep } from "node:path";
+import { delimiter, dirname, join, relative, sep } from "node:path";
 import type { FactoryFiles } from "@openfabriq/core";
 
 /** The `openfabriq/` folder of a repository, or the folder itself when it holds factory.yaml. */
@@ -70,3 +70,11 @@ export function jsonLines<T>(text: string): T[] {
 
 export const errorText = (error: unknown) =>
 	error instanceof Error ? error.message : String(error);
+
+/** The first `name` on the PATH, or undefined. */
+export const findOnPath = (name: string, path = process.env.PATH ?? "") =>
+	path
+		.split(delimiter)
+		.filter(Boolean)
+		.map((dir) => join(dir, name))
+		.find((file) => existsSync(file));

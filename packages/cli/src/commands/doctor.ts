@@ -3,8 +3,8 @@ import {
 	type Factory,
 	IMPORTED_SKILLS,
 	machineNeeds,
+	modelsOn,
 	readImportedSkills,
-	runtimePlaces,
 	sentenceList,
 	skillPlace,
 	unlistedSites,
@@ -228,12 +228,8 @@ async function openCodeLines(
 	run: typeof exec,
 	found: (program: string) => Promise<boolean>,
 ): Promise<string[]> {
-	const models = new Set(
-		runtimePlaces(factory).flatMap(({ runtime, model }) =>
-			runtime === "opencode" && model ? [model] : [],
-		),
-	);
-	if (!models.size) return [];
+	const models = modelsOn(factory, "opencode");
+	if (!models.length) return [];
 	const install = `npm install -g opencode-ai@${OPENCODE_VERSION}`;
 	const version = await run("opencode", ["--version"]).then(
 		(out) => out.trim(),
@@ -251,7 +247,7 @@ async function openCodeLines(
 			"! ripgrep (rg) is not installed: OpenCode's grep, glob and skill tools need it",
 		);
 	const connections = readSecrets();
-	for (const model of [...models].sort()) {
+	for (const model of models.sort()) {
 		const provider = modelProvider(model, connections);
 		lines.push(
 			"problem" in provider

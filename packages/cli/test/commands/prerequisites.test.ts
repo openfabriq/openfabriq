@@ -103,7 +103,12 @@ it("asks no Claude login when the operator's gateway has a key: Claude Code need
 	const loggedOut = machine({ "claude auth status": "exit 1" });
 	expect(await missingPrerequisites(loggedOut, false, true, true)).toEqual([]);
 	expect(
-		await missingPrerequisites(machine({ claude: "ENOENT" }), false, true, true),
+		await missingPrerequisites(
+			machine({ claude: "ENOENT" }),
+			false,
+			true,
+			true,
+		),
 	).toEqual([expect.stringContaining("Claude Code is not installed")]);
 });
 
@@ -115,7 +120,7 @@ it("leaves Claude Code alone when no work runs on it, and checks it again the ne
 		await checkPrerequisites({
 			...quiet,
 			run: machine({ claude: "ENOENT" }),
-			claude: false,
+			claude: () => false,
 		}),
 	).toBe(undefined);
 	expect(

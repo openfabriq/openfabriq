@@ -2,6 +2,7 @@ import type {
 	SessionConfigOption,
 	SessionUpdate,
 	StopReason,
+	ToolCallContent,
 } from "@agentclientprotocol/sdk";
 import {
 	describeTool,
@@ -10,7 +11,12 @@ import {
 } from "@openfabriq/core";
 import { errorText } from "../../files.js";
 import { BRIDGE_SERVER } from "../mcp-bridge/server.js";
-import type { AgentResult, AgentRun } from "../port.js";
+import {
+	type AgentResult,
+	type AgentRun,
+	costLimitReason,
+	timeLimitReason,
+} from "../port.js";
 
 // What an ACP agent says during a run, read by pure functions: its tool calls, its cost, how a turn
 // ended, and the run's result.
@@ -32,6 +38,23 @@ export function toolName(
 	if (!name) return undefined;
 	const bridged = unbridged(name);
 	return bridged === undefined ? name : OUTPUT_TOOL_PREFIX + bridged;
+}
+
+/** A tool call's output as text: its text blocks and the files it edited, else its raw output. */
+export function resultText(
+	content: ToolCallContent[] | null | undefined,
+	raw: unknown,
+): string {
+	const texts = (content ?? []).flatMap((c) =>
+		c.type === "content" && c.content.type === "text"
+			? [c.content.text]
+			: c.type === "diff"
+				? [`edited ${c.path}`]
+				: [],
+	);
+	if (texts.length) return texts.join("\n");
+	if (raw === undefined || raw === null) return "";
+	return typeof raw === "string" ? raw : JSON.stringify(raw);
 }
 
 /** A tool call the agent starts, named for onStep. */
@@ -138,15 +161,21 @@ export function acpResult(
 ): AgentResult {
 	const reason =
 		state.limit === "time"
-			? `stopped after ${Math.round(run.timeoutMs / 60000)} minutes (minutes_per_run)`
+			? timeLimitReason(run.timeoutMs)
 			: state.limit === "budget"
-				? `stopped at the cost limit of ${run.budgetUsd} USD (usd_per_run)`
+				? costLimitReason(run.budgetUsd)
 				: (state.failure ??
 					(state.error === undefined ? undefined : errorText(state.error)));
 	return {
 		status: reason === undefined ? "succeeded" : "failed",
 		...(reason === undefined ? {} : { reason }),
 		costUsd: state.costUsd ?? (state.reachedModel ? run.budgetUsd : 0),
+		// An ACP agent prices its own turns; one that never did counted its whole budget.
+		...(state.costUsd !== undefined
+			? { costBasis: "estimate" as const }
+			: state.reachedModel
+				? { costBasis: "budget" as const }
+				: {}),
 		turns: state.turns,
 		tokens: state.tokens,
 		...(state.model ? { model: state.model } : {}),

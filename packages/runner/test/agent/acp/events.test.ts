@@ -82,6 +82,18 @@ it("counts only a cost in USD, and says why a turn the runtime cancelled failed"
 	});
 });
 
+it("says how a run's cost is known: the agent's estimate, or its whole budget when it never priced a turn", () => {
+	const run = { budgetUsd: 5, timeoutMs: 60_000 };
+	const state = { turns: 1, tokens: { input: 1, output: 1 } };
+	expect(
+		acpResult(run, { ...state, reachedModel: true, costUsd: 0.3 }),
+	).toMatchObject({ costUsd: 0.3, costBasis: "estimate" });
+	expect(acpResult(run, { ...state, reachedModel: true })).toMatchObject({
+		costUsd: 5,
+		costBasis: "budget",
+	});
+});
+
 it("names the bridge's tools as the engine's, whatever prefix the runtime gives a server's tools", () => {
 	const call = (title: string) =>
 		toolStep({

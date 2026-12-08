@@ -97,8 +97,8 @@ interface PrerequisiteDeps {
 	interactive: boolean;
 	confirm: (question: string) => Promise<boolean>;
 	ghLogin: () => Promise<void>;
-	/** Whether the command's work runs on Claude Code: true unless the factories say otherwise. */
-	claude?: boolean;
+	/** Whether the command's work runs on Claude Code: true unless the factories say otherwise. Asked only when the check runs. */
+	claude?: () => boolean;
 }
 
 /**
@@ -110,7 +110,7 @@ export async function checkPrerequisites(
 ): Promise<CommandResult | undefined> {
 	const checked = join(home(), "prerequisites-checked");
 	if (existsSync(checked)) return undefined;
-	const claude = deps.claude ?? true;
+	const claude = deps.claude?.() ?? true;
 	const missingNow = () => missingPrerequisites(deps.run, undefined, claude);
 	let missing = await missingNow();
 	if (

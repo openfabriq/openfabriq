@@ -11,9 +11,17 @@ import {
 } from "../../lib/format.js";
 import type { RunRecord } from "../../lib/types.js";
 
-/** Why OpenCode's cost is marked: it prices the tokens from its catalog, not from the bill. */
-const OPENCODE_COST =
-	"OpenCode's estimate at the list price, not your provider's bill";
+/** Why a cost is marked: the runtime's own estimate, or no known price at all. */
+const COST_BASIS = {
+	estimate: {
+		mark: "est.",
+		title: "The runtime's estimate at the list price, not your provider's bill",
+	},
+	budget: {
+		mark: "budget",
+		title: "The model has no known price: the run counts its whole usd_per_run",
+	},
+};
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
 	return (
@@ -170,8 +178,8 @@ export function Figures({ run }: { run: RunRecord }) {
 					className={`${value} text-fg`}
 					{...(run.costUsd === undefined
 						? { title: "Known when the run ends" }
-						: run.runtime === "opencode"
-							? { title: OPENCODE_COST }
+						: run.costBasis
+							? { title: COST_BASIS[run.costBasis].title }
 							: {})}
 				>
 					{run.costUsd === undefined ? (
@@ -179,8 +187,10 @@ export function Figures({ run }: { run: RunRecord }) {
 					) : (
 						<>
 							{money(run.costUsd)}
-							{run.runtime === "opencode" && (
-								<span className="ml-1 text-xs font-normal text-fg-3">est.</span>
+							{run.costBasis && (
+								<span className="ml-1 text-xs font-normal text-fg-3">
+									{COST_BASIS[run.costBasis].mark}
+								</span>
 							)}
 						</>
 					)}

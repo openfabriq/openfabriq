@@ -1,5 +1,6 @@
 import { sentenceList } from "@openfabriq/core";
 import {
+	carriesCredential,
 	errorText,
 	PROVIDERS,
 	readSecrets,
@@ -42,7 +43,7 @@ export async function connectEndpoint(
 		return { code: 1, output: USAGE };
 	// The URL goes in OpenCode's settings, which the agent's shell reads: only the key is kept apart.
 	const parsed = new URL(options.url);
-	if (parsed.username || parsed.password || parsed.search || parsed.hash)
+	if (carriesCredential(parsed))
 		return {
 			code: 1,
 			output:

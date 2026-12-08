@@ -1,4 +1,9 @@
-import { type Factory, runtimePlaces, sentenceList } from "@openfabriq/core";
+import {
+	type Factory,
+	modelsOn,
+	providerOf,
+	sentenceList,
+} from "@openfabriq/core";
 import { PROVIDERS, type WikiView } from "@openfabriq/runner";
 import type { StudioAccess } from "@openfabriq/studio";
 import { brand, dim } from "../../ui.js";
@@ -49,13 +54,9 @@ export function runtimeFacts(
 	const providers = new Set<string>();
 	const onOpenCode: string[] = [];
 	for (const { repository, factory } of projects) {
-		const models = factory
-			? runtimePlaces(factory).flatMap(({ runtime, model }) =>
-					runtime === "opencode" && model ? [model] : [],
-				)
-			: [];
+		const models = factory ? modelsOn(factory, "opencode") : [];
 		if (models.length) onOpenCode.push(repository);
-		for (const model of models) providers.add(model.split("/")[0] ?? model);
+		for (const model of models) providers.add(providerOf(model));
 	}
 	const names = [...providers]
 		.sort()
@@ -64,7 +65,7 @@ export function runtimeFacts(
 		...(onClaude.length ? { claude: `${claude}${only(onClaude)}` } : {}),
 		...(onOpenCode.length
 			? {
-					opencode: `OpenCode: on ${sentenceList(names)}${only(onOpenCode)}`,
+					opencode: `on ${sentenceList(names)}${only(onOpenCode)}`,
 				}
 			: {}),
 	};
@@ -111,12 +112,7 @@ export function startBlock(facts: StartFacts, width = 80): string[] {
 		...(facts.claude
 			? row("Claude", wrapWords(facts.claude.replace(/^Claude: /, ""), room))
 			: []),
-		...(facts.opencode
-			? row(
-					"OpenCode",
-					wrapWords(facts.opencode.replace(/^OpenCode: /, ""), room),
-				)
-			: []),
+		...(facts.opencode ? row("OpenCode", wrapWords(facts.opencode, room)) : []),
 	];
 }
 
@@ -145,7 +141,7 @@ export function plainStartLines(facts: StartFacts): string[] {
 	return [
 		`watching ${facts.watching.join(", ")} every ${facts.everySeconds} s`,
 		...(facts.claude ? [facts.claude] : []),
-		...(facts.opencode ? [facts.opencode] : []),
+		...(facts.opencode ? [`OpenCode: ${facts.opencode}`] : []),
 		`studio on ${facts.address}`,
 		...(facts.signIn ? [`studio: sign in at ${facts.signIn}`] : []),
 	];

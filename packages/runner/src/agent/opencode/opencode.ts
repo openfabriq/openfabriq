@@ -6,9 +6,10 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { acpChat } from "../../chat/acp.js";
 import type { ChatRuntime } from "../../chat/chat.js";
+import { findOnPath } from "../../files.js";
 import { readSecrets } from "../../state/secrets.js";
 import { acpAgent } from "../acp/run.js";
 import type { AcpStart } from "../acp/session.js";
@@ -26,13 +27,6 @@ import {
 
 /** The OpenCode the profile was measured on: doctor says when another one is installed. */
 export const OPENCODE_VERSION = "1.19.6";
-
-/** The first `name` on the PATH, or undefined. */
-const onPath = (name: string, path = process.env.PATH ?? "") =>
-	path
-		.split(delimiter)
-		.map((dir) => join(dir, name))
-		.find((file) => existsSync(file));
 
 /**
  * The ripgrep OpenCode downloaded when it ran outside the engine: in its cache, or in its data
@@ -61,7 +55,7 @@ function openCodeHome(env: Record<string, string>) {
 		mkdirSync(env[key] as string, { recursive: true });
 	// Its skill, grep and glob tools need ripgrep, which it would download from GitHub: the machine's.
 	// A copy, not a link: OpenCode's data folder, where an old version put it, is hidden from the run.
-	const rg = onPath("rg", env.PATH) ?? openCodeRipgrep();
+	const rg = findOnPath("rg", env.PATH) ?? openCodeRipgrep();
 	const bin = join(env.XDG_CACHE_HOME as string, "opencode", "bin");
 	if (rg && !existsSync(join(bin, "rg"))) {
 		mkdirSync(bin, { recursive: true });

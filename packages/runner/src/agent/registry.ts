@@ -1,4 +1,4 @@
-import type { AgentLauncher, AgentRuntime } from "./port.js";
+import { type AgentLauncher, type AgentRuntime, refusedRun } from "./port.js";
 
 /** One launcher for the engine: each run goes to the adapter of its runtime. */
 export function launcher(runtimes: AgentRuntime[]): AgentLauncher {
@@ -7,12 +7,8 @@ export function launcher(runtimes: AgentRuntime[]): AgentLauncher {
 		const runtime = byId.get(run.runtime);
 		if (runtime)
 			return { ...(await runtime.launch(run)), runtime: run.runtime };
-		return {
-			status: "failed",
-			reason: `runtime ${run.runtime} is not available on this engine: it runs ${[...byId.keys()].join(", ")}`,
-			costUsd: 0,
-			turns: 0,
-			tokens: { input: 0, output: 0 },
-		};
+		return refusedRun(
+			`runtime ${run.runtime} is not available on this engine: it runs ${[...byId.keys()].join(", ")}`,
+		);
 	};
 }

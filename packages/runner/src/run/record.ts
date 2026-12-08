@@ -97,7 +97,13 @@ export function agentCost(
 	result: AgentResult,
 ): Pick<
 	RunRecord,
-	"costUsd" | "turns" | "tokens" | "model" | "runtime" | "mcpUnavailable"
+	| "costUsd"
+	| "costBasis"
+	| "turns"
+	| "tokens"
+	| "model"
+	| "runtime"
+	| "mcpUnavailable"
 > {
 	return {
 		costUsd: result.costUsd,
@@ -105,6 +111,7 @@ export function agentCost(
 		tokens: result.tokens,
 		...(result.model ? { model: result.model } : {}),
 		...(result.runtime ? { runtime: result.runtime } : {}),
+		...(result.costBasis ? { costBasis: result.costBasis } : {}),
 		...(result.mcpUnavailable ? { mcpUnavailable: result.mcpUnavailable } : {}),
 	};
 }

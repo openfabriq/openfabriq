@@ -119,7 +119,10 @@ it("refuses a gateway whose URL the agents would read a secret in, or whose key 
 
 it("reads the gateway from the engine's variables, which win over the file", () => {
 	vi.stubEnv("OPENFABRIQ_HOME", mkdtempSync(join(tmpdir(), "openfabriq-")));
-	writeSecrets("claude_gateway", { url: "https://file.example.com", api_key: "f" });
+	writeSecrets("claude_gateway", {
+		url: "https://file.example.com",
+		api_key: "f",
+	});
 	expect(readSecrets({}).claude_gateway).toEqual({
 		url: "https://file.example.com",
 		api_key: "f",

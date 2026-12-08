@@ -2,6 +2,7 @@ import {
 	errorText,
 	MORE_THAN_A_KEY,
 	PROVIDERS,
+	providerKeyVariable,
 	readSecrets,
 	secretsPath,
 	writeSecrets,
@@ -38,7 +39,7 @@ export async function connectProvider(
 	if (options.remove) {
 		const { [id]: _, ...kept } = providers;
 		writeSecrets("providers", kept);
-		const variable = `OPENFABRIQ_PROVIDER_${id.toUpperCase().replaceAll("-", "_")}_API_KEY`;
+		const variable = providerKeyVariable(id);
 		return {
 			code: 0,
 			output: process.env[variable]

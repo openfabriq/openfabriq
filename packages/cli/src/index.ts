@@ -128,7 +128,7 @@ async function main(line: CommandLine): Promise<CommandResult> {
 			interactive: canAsk,
 			confirm: terminalConfirm,
 			ghLogin,
-			claude: commandNeedsClaude(command ?? "", dir, values.runtime),
+			claude: () => commandNeedsClaude(command ?? "", dir, values.runtime),
 		});
 		if (missing) return missing;
 	}

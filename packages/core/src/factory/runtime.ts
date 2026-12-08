@@ -71,6 +71,21 @@ export function runtimePlaces(
 	];
 }
 
+/** The models the factory's work runs on with `runtime`, each once. */
+export const modelsOn = (
+	factory: Parameters<typeof runtimePlaces>[0],
+	runtime: Runtime,
+): string[] => [
+	...new Set(
+		runtimePlaces(factory).flatMap((p) =>
+			p.runtime === runtime && p.model ? [p.model] : [],
+		),
+	),
+];
+
+/** The provider an OpenCode model names, before its slash: mistral of mistral/mistral-large-latest. */
+export const providerOf = (model: string) => model.split("/", 1)[0] ?? model;
+
 /** A model of each runtime without a default, for the messages. */
 const EXAMPLE_MODEL = "mistral/mistral-large-latest";
 

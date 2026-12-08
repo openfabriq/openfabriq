@@ -1,6 +1,6 @@
-import type { SessionUpdate, ToolCallContent } from "@agentclientprotocol/sdk";
+import type { SessionUpdate } from "@agentclientprotocol/sdk";
 import type { AgentResult } from "../port.js";
-import { toolName } from "./events.js";
+import { resultText, toolName } from "./events.js";
 
 // A run's transcript on ACP, in the lines a Claude Code run writes: what the studio's run page,
 // read_run and learning read, whatever the runtime. Text and thinking, streamed in chunks, become
@@ -10,22 +10,6 @@ interface Call {
 	name: string;
 	input: unknown;
 	at: string;
-}
-
-function resultText(
-	content: ToolCallContent[] | null | undefined,
-	raw: unknown,
-) {
-	const texts = (content ?? []).flatMap((c) =>
-		c.type === "content" && c.content.type === "text"
-			? [c.content.text]
-			: c.type === "diff"
-				? [`edited ${c.path}`]
-				: [],
-	);
-	if (texts.length) return texts.join("\n");
-	if (raw === undefined || raw === null) return "";
-	return typeof raw === "string" ? raw : JSON.stringify(raw);
 }
 
 /** Writes the run's lines through `write`, as the agent's updates arrive. */

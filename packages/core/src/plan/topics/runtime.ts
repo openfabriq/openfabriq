@@ -3,6 +3,7 @@ import {
 	agentRuntime,
 	factoryRuntime,
 	followingReviewers,
+	providerOf,
 } from "../../factory/runtime.js";
 import type { Agent, Factory } from "../../factory/types.js";
 import type { Runtime } from "../../vocabulary.js";
@@ -18,7 +19,7 @@ interface Place {
 
 /** Who receives the agent's work: Anthropic through Claude Code, else the provider its model names. */
 const receiver = (p: Place) =>
-	p.runtime === "claude-code" ? "Anthropic" : (p.model?.split("/")[0] ?? "");
+	p.runtime === "claude-code" ? "Anthropic" : providerOf(p.model ?? "");
 
 const text = (p: Place) => `${p.runtime}, model ${p.model ?? "none"}`;
 

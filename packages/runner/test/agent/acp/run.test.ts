@@ -154,6 +154,7 @@ it("runs a turn: the system prompt, the model, each tool call, the cost, and eve
 	expect(result).toEqual({
 		status: "succeeded",
 		costUsd: 0.42,
+		costBasis: "estimate",
 		turns: 1,
 		tokens: { input: 1200, output: 80 },
 		model: "mistral/mistral-large-latest",

@@ -15,7 +15,7 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { AgentMcp, McpServer } from "../mcp.js";
-import type { EngineTool } from "../port.js";
+import { type EngineTool, toolResult } from "../port.js";
 import { BRIDGE_CODE, BRIDGE_TOKEN_VARIABLE } from "./bridge.js";
 
 // The engine's MCP server for an agent in another process: on a Unix socket of its own, behind a
@@ -122,11 +122,7 @@ function bridgeServer(
 			const parsed = z.object(engine.schema).safeParse(args);
 			if (!parsed.success)
 				return failed(`Invalid arguments for ${name}: ${parsed.error.message}`);
-			const answer = await engine.run(parsed.data);
-			return {
-				content: [{ type: "text", text: answer.text }],
-				...(answer.isError ? { isError: true } : {}),
-			};
+			return toolResult(await engine.run(parsed.data));
 		}
 		const relay = proxied.get(name);
 		if (!relay) return failed(`No tool ${name} for this agent.`);

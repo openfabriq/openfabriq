@@ -9,7 +9,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { delimiter, join } from "node:path";
-import { exec } from "@openfabriq/runner";
+import { exec, findOnPath } from "@openfabriq/runner";
 import { PATHS } from "../paths.js";
 import type { CommandResult } from "../result.js";
 import { canAsk } from "../ui.js";
@@ -28,8 +28,7 @@ type InitChoice =
 	| { mode: "unavailable"; output: string };
 
 /** Whether `name` is a command on the PATH. */
-const commandOnPath = (name: string, path = process.env.PATH ?? "") =>
-	path.split(delimiter).some((dir) => dir && existsSync(join(dir, name)));
+const commandOnPath = (name: string) => findOnPath(name) !== undefined;
 
 /**
  * Which agent holds init's conversation: the one --runtime names, else Claude Code when it is

@@ -63,6 +63,10 @@ function readFile(): Secrets {
 	}
 }
 
+/** The variable of a provider's key: OPENFABRIQ_PROVIDER_<ID>_API_KEY, its id in capitals and _ for -. */
+export const providerKeyVariable = (id: string) =>
+	`OPENFABRIQ_PROVIDER_${id.toUpperCase().replaceAll("-", "_")}_API_KEY`;
+
 export function readSecrets(env: NodeJS.ProcessEnv = process.env): Secrets {
 	const secrets = readFile();
 	for (const [service, key, name] of ENV) {
@@ -73,7 +77,6 @@ export function readSecrets(env: NodeJS.ProcessEnv = process.env): Secrets {
 				[key]: value,
 			};
 	}
-	// OPENFABRIQ_PROVIDER_<ID>_API_KEY: a provider's key, its id in capitals and _ for -.
 	for (const [name, value] of Object.entries(env)) {
 		const id = /^OPENFABRIQ_PROVIDER_(.+)_API_KEY$/.exec(name)?.[1];
 		if (!id || !value) continue;

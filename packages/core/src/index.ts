@@ -61,7 +61,8 @@ export {
 	agentRuntime,
 	factoryModel,
 	factoryRuntime,
-	followingReviewers,
+	modelsOn,
+	providerOf,
 	runtimePlaces,
 } from "./factory/runtime.js";
 export { isScript, scriptOf } from "./factory/scripts.js";

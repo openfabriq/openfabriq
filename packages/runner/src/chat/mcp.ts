@@ -3,7 +3,7 @@ import type { Readable, Writable } from "node:stream";
 import { createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk";
 import type { Factory } from "@openfabriq/core";
 import { z } from "zod";
-import type { EngineTool, ToolAnswer } from "../agent/port.js";
+import { type EngineTool, type ToolAnswer, toolResult } from "../agent/port.js";
 import { listProjects, loadApplied, notLoadedText } from "../state/projects.js";
 import { chatTools } from "./tools.js";
 
@@ -74,13 +74,7 @@ export function factoryMcpServer(
 			listing.name,
 			listing.description,
 			{ project: PROJECT, ...listing.schema },
-			async (args) => {
-				const { text, isError } = await answer(args, listing.name);
-				return {
-					content: [{ type: "text" as const, text }],
-					...(isError ? { isError: true } : {}),
-				};
-			},
+			async (args) => toolResult(await answer(args, listing.name)),
 			{ annotations: { readOnlyHint: true } },
 		),
 	);

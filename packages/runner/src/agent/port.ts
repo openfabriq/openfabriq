@@ -14,6 +14,27 @@ export interface ToolAnswer {
 	isError?: boolean;
 }
 
+/** A run that never reached its runtime, for `reason`. */
+export const refusedRun = (reason: string): AgentResult => ({
+	status: "failed",
+	reason,
+	costUsd: 0,
+	turns: 0,
+	tokens: { input: 0, output: 0 },
+});
+
+/** Why a run stopped at a limit: the studio's advice reads the key in brackets. */
+export const timeLimitReason = (timeoutMs: number) =>
+	`stopped after ${Math.round(timeoutMs / 60000)} minutes (minutes_per_run)`;
+export const costLimitReason = (budgetUsd: number) =>
+	`stopped at the cost limit of ${budgetUsd} USD (usd_per_run)`;
+
+/** An engine tool's answer as an MCP tool's result. */
+export const toolResult = ({ text, isError }: ToolAnswer) => ({
+	content: [{ type: "text" as const, text }],
+	...(isError ? { isError: true } : {}),
+});
+
 /** One of the engine's tools for a run: an output, run_command, commit, or the reviewer's verdict. */
 export interface EngineTool<Shape extends z.ZodRawShape = z.ZodRawShape> {
 	name: string;
@@ -94,6 +115,8 @@ export interface AgentResult {
 	model?: string;
 	/** The runtime that ran it: the launcher says it. */
 	runtime?: Runtime;
+	/** How the cost is known: absent, measured; "estimate", the runtime's own at the list price; "budget", unknown, counted as the whole usd_per_run. */
+	costBasis?: "estimate" | "budget";
 	/** Listed MCP tools and servers the agent engine could not offer: the run went on without them. */
 	mcpUnavailable?: string[];
 }

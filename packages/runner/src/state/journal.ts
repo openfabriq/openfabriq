@@ -48,8 +48,10 @@ export interface RunRecord {
 	tokens?: { input: number; output: number };
 	turns?: number;
 	model?: string;
-	/** The runtime of its agent, which says its cost: OpenCode's is an estimate at the list price. */
+	/** The runtime of its agent. */
 	runtime?: Runtime;
+	/** How the cost is known: absent, measured; "estimate", the runtime's own at the list price; "budget", unknown, counted as the whole usd_per_run. */
+	costBasis?: "estimate" | "budget";
 	outputs: Outcome[];
 	/** Names of the variables its setup and commands got, and the secrets missing on the machine; never a value. */
 	variables?: { env: string[]; secrets: string[]; missing: string[] };

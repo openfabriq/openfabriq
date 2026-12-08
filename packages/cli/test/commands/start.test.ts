@@ -561,11 +561,11 @@ it("says what each runtime runs on, naming the factories when only some use it",
 		),
 	).toEqual({
 		claude: `${login}, for acme/api`,
-		opencode: "OpenCode: on Anthropic and Mistral, for acme/web",
+		opencode: "on Anthropic and Mistral, for acme/web",
 	});
 	expect(
 		runtimeFacts([{ repository: "acme/web", factory: onOpenCode }], login),
-	).toEqual({ opencode: "OpenCode: on Anthropic and Mistral" });
+	).toEqual({ opencode: "on Anthropic and Mistral" });
 	// A factory not read yet counts as running on Claude Code.
 	expect(
 		runtimeFacts([{ repository: "acme/web", factory: undefined }], login),
@@ -575,7 +575,7 @@ it("says what each runtime runs on, naming the factories when only some use it",
 			address: "http://127.0.0.1:4310/?token=abc",
 			watching: ["acme/web"],
 			everySeconds: 60,
-			opencode: "OpenCode: on Anthropic",
+			opencode: "on Anthropic",
 		}).at(-1),
 	).toBe("  OpenCode  on Anthropic");
 });

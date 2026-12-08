@@ -217,7 +217,7 @@ export function withoutKeys<T extends { provider?: Record<string, unknown> }>(
 }
 
 /** Where OpenCode keeps its settings, in the run's temp folder. */
-export const openCodeFolder = (temp: string) => join(temp, "opencode");
+const openCodeFolder = (temp: string) => join(temp, "opencode");
 
 /**
  * The agent's environment for OpenCode: every folder it reads or writes in the run's temp folder,

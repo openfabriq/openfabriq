@@ -1,22 +1,9 @@
-import type { SessionUpdate, ToolCallContent } from "@agentclientprotocol/sdk";
-import { toolEnded, unbridged } from "../agent/acp/events.js";
+import type { SessionUpdate } from "@agentclientprotocol/sdk";
+import { resultText, toolEnded, unbridged } from "../agent/acp/events.js";
 import type { ChatEvent } from "./events.js";
 
 // What an ACP agent says during a chat turn, as the chat's events: pure. The turn's end and its
 // cost are the runtime's (acp.ts): ACP says them in the answer to session/prompt and usage_update.
-
-/** A tool call's output as text: its text blocks, else its raw output. */
-function resultText(
-	content: ToolCallContent[] | null | undefined,
-	raw: unknown,
-): string {
-	const texts = (content ?? []).flatMap((c) =>
-		c.type === "content" && c.content.type === "text" ? [c.content.text] : [],
-	);
-	if (texts.length) return texts.join("\n");
-	if (raw === undefined || raw === null) return "";
-	return typeof raw === "string" ? raw : JSON.stringify(raw);
-}
 
 /** One session update → the chat's events: text, reasoning, a tool's call and its result. */
 export function acpChatEvents(update: SessionUpdate): ChatEvent[] {

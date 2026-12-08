@@ -25,13 +25,17 @@ import { prepareClaudeAuth } from "./env.js";
 import { insideOnly, realPath, webInNetwork } from "./guard.js";
 import { lockedDownOptions } from "./locked-down.js";
 import { claudeMcpTools, unavailableMcp } from "./mcp.js";
-import type {
-	AgentLauncher,
-	AgentResult,
-	AgentRun,
-	AgentRuntime,
-	EngineTool,
-	Stop,
+import {
+	type AgentLauncher,
+	type AgentResult,
+	type AgentRun,
+	type AgentRuntime,
+	costLimitReason,
+	type EngineTool,
+	refusedRun,
+	type Stop,
+	timeLimitReason,
+	toolResult,
 } from "./port.js";
 import { repoSettings } from "./repo-settings.js";
 import { runTemp, settingsFolder, shellSandbox } from "./sandbox.js";
@@ -43,13 +47,9 @@ export function claudeTools(tools: EngineTool[]) {
 		server: createSdkMcpServer({
 			name: "openfabriq",
 			tools: tools.map((t) =>
-				tool(t.name, t.description, t.schema, async (args) => {
-					const answer = await t.run(args);
-					return {
-						content: [{ type: "text" as const, text: answer.text }],
-						...(answer.isError ? { isError: true } : {}),
-					};
-				}),
+				tool(t.name, t.description, t.schema, async (args) =>
+					toolResult(await t.run(args)),
+				),
 			),
 		}),
 		names: tools.map((t) => `${OUTPUT_TOOL_PREFIX}${t.name}`),
@@ -112,7 +112,7 @@ const PRE_APPROVED = new Set([
  * directory, `sed -i`, an argument holding `..` (a JavaScript spread too), and a path through a
  * variable (`$TMPDIR/x`, even for an exempt folder) are refused.
  */
-export const SHELL_NOTICE =
+const SHELL_NOTICE =
 	"Your commands run in the working directory, and nobody can answer a permission question during this run: a command Claude Code would ask about is refused. It refuses any `cd`, `sed -i`, and an argument that holds `..` (a JavaScript spread `[...x]` included). Name files from the working directory (`grep x dist/a.html`), change a file with your edit tool, and write `Array.from(x)` instead of `[...x]`. Write a path as it is, never through a variable such as `$TMPDIR` or `$HOME`: Claude Code cannot tell where it leads, and refuses the command even for a folder you may use; `echo $TMPDIR` once gives your temporary folder's real path. A refused command is refused alone, so rewrite it: your shell still works.";
 
 let claudePath: string | undefined;
@@ -123,21 +123,12 @@ export const claudeExecutable = () => {
 	return claudePath;
 };
 
-/** A run that never reached Claude Code. */
-const refused = (reason: string) => ({
-	status: "failed" as const,
-	reason,
-	costUsd: 0,
-	turns: 0,
-	tokens: { input: 0, output: 0 },
-});
-
 export const claudeAgent: AgentLauncher = async (run) => {
 	let auth: ReturnType<typeof prepareClaudeAuth>;
 	try {
 		auth = prepareClaudeAuth(run.env);
 	} catch (error) {
-		return refused(errorText(error));
+		return refusedRun(errorText(error));
 	}
 	// The repo's env gets the gateway back: an empty ANTHROPIC_BASE_URL would go around it.
 	const gateway = auth.env.ANTHROPIC_BASE_URL;
@@ -146,7 +137,7 @@ export const claudeAgent: AgentLauncher = async (run) => {
 		gateway ? { ...run.env, ANTHROPIC_BASE_URL: gateway } : run.env,
 		run.tools.includes("web") && run.network !== "any",
 	);
-	if (repo.refused) return refused(repo.refused);
+	if (repo.refused) return refusedRun(repo.refused);
 	const abort = new AbortController();
 	const timer = setTimeout(() => abort.abort(), run.timeoutMs);
 	let temp: string | undefined;
@@ -347,7 +338,7 @@ export function agentResult(
 	const { init, result, caught } = ended;
 	let reason = caught
 		? caught.aborted
-			? `stopped after ${Math.round(run.timeoutMs / 60000)} minutes (minutes_per_run)`
+			? timeLimitReason(run.timeoutMs)
 			: errorText(caught.error)
 		: undefined;
 	const usage = Object.values(result?.modelUsage ?? {});
@@ -357,7 +348,7 @@ export function agentResult(
 	if (!reason && result && result.subtype !== "success")
 		reason =
 			result.subtype === "error_max_budget_usd"
-				? `stopped at the cost limit of ${run.budgetUsd} USD (usd_per_run)`
+				? costLimitReason(run.budgetUsd)
 				: `${result.subtype}${result.errors.length ? `: ${result.errors.join("; ")}` : ""}`;
 	return {
 		status: failed ? "failed" : "succeeded",

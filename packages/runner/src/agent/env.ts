@@ -14,6 +14,7 @@ import {
 	secretValues,
 } from "../state/factory-secrets.js";
 import { readSecrets, type Secrets } from "../state/secrets.js";
+import { carriesCredential, isSafeUrl } from "../urls.js";
 
 /**
  * PATH and HOME stay (Claude Code needs them for its own login); every GitHub, git, SSH and
@@ -74,13 +75,9 @@ export function gatewayProblem(gateway: {
 	const url = URL.canParse(gateway.url) ? new URL(gateway.url) : undefined;
 	if (!url || !["https:", "http:"].includes(url.protocol))
 		return `the Claude gateway ${gateway.url} is not an http or https URL`;
-	if (url.username || url.password || url.search || url.hash)
+	if (carriesCredential(url))
 		return "the Claude gateway's URL carries a credential, which the agents would read: give the address alone, and its key apart";
-	if (
-		gateway.api_key &&
-		url.protocol === "http:" &&
-		!["localhost", "127.0.0.1"].includes(url.hostname)
-	)
+	if (gateway.api_key && !isSafeUrl(gateway.url))
 		return "the Claude gateway's key would travel in clear over http: use https";
 	return undefined;
 }
@@ -131,7 +128,8 @@ export function claudeLogin(
 	gateway: Gateway = readSecrets(engine).claude_gateway,
 ): string {
 	const through = gateway ? `, through the gateway ${gateway.url}` : "";
-	if (gateway?.api_key) return `Claude: the gateway ${gateway.url}, with its key`;
+	if (gateway?.api_key)
+		return `Claude: the gateway ${gateway.url}, with its key`;
 	if (engine.ANTHROPIC_API_KEY)
 		return engine.CLAUDE_CODE_OAUTH_TOKEN
 			? `Claude: the API key of ANTHROPIC_API_KEY, billed per token${through}; CLAUDE_CODE_OAUTH_TOKEN is not used`
