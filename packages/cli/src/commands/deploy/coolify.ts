@@ -94,7 +94,8 @@ export const claudeCredential = (value: string): Claude => ({
 export function engineVariables(input: {
 	repositories: string[];
 	github: { app_id: string; private_key: string };
-	claude: Claude;
+	/** None when the agents all run on OpenCode, with a provider's key kept in the engine's volume. */
+	claude?: Claude | undefined;
 	studio?: Studio | undefined;
 }) {
 	const variable = (key: string, value: string, secret = false) => ({
@@ -113,7 +114,9 @@ export function engineVariables(input: {
 			Buffer.from(input.github.private_key).toString("base64"),
 			true,
 		),
-		variable(input.claude.name, input.claude.value, true),
+		...(input.claude
+			? [variable(input.claude.name, input.claude.value, true)]
+			: []),
 		...(input.studio
 			? [variable("OPENFABRIQ_STUDIO_URL", input.studio.url)]
 			: []),
@@ -310,22 +313,14 @@ export async function deployCoolify(deps: DeployDeps): Promise<CommandResult> {
 		(env.CLAUDE_CODE_OAUTH_TOKEN ?? env.ANTHROPIC_API_KEY)?.trim() ||
 		(await askValid(
 			deps,
-			'Claude for the engine: a token from "claude setup-token" (your subscription) or an Anthropic API key: ',
+			'Claude for the engine: a token from "claude setup-token" (your subscription) or an Anthropic API key, or Enter if your agents all run on OpenCode: ',
 			{ secret: true },
-			(a) =>
-				a
-					? undefined
-					: 'Paste a token from "claude setup-token" (sk-ant-oat…) or an Anthropic API key (sk-ant-api…).',
+			() => undefined,
 		));
-	if (!credential)
-		return {
-			code: 1,
-			output: "The engine needs a Claude credential. Nothing was created.",
-		};
-	const claude = claudeCredential(credential);
+	const claude = credential ? claudeCredential(credential) : undefined;
 	const secrets = [
 		token,
-		claude.value,
+		...(claude ? [claude.value] : []),
 		github.private_key,
 		Buffer.from(github.private_key).toString("base64"),
 	];
@@ -430,7 +425,7 @@ export async function deployCoolify(deps: DeployDeps): Promise<CommandResult> {
 		}
 
 		deps.print(
-			`The engine will run ${repositories.join(", ")} as the GitHub App ${github.slug ?? github.app_id}, with ${claude.name === "CLAUDE_CODE_OAUTH_TOKEN" ? "your Claude subscription" : "an Anthropic API key"}: the application ${name}, built from ${ENGINE} (${tag}), on ${server.name}, in ${project.name} › ${environment.name}${studio ? `, its studio at ${studio.url}` : ""}.`,
+			`The engine will run ${repositories.join(", ")} as the GitHub App ${github.slug ?? github.app_id}, ${claude ? `with ${claude.name === "CLAUDE_CODE_OAUTH_TOKEN" ? "your Claude subscription" : "an Anthropic API key"}` : "without a Claude credential, its agents on OpenCode"}: the application ${name}, built from ${ENGINE} (${tag}), on ${server.name}, in ${project.name} › ${environment.name}${studio ? `, its studio at ${studio.url}` : ""}.`,
 		);
 		if (!(await deps.confirm("Create it and deploy?")))
 			return { code: 1, output: "Nothing was created." };
@@ -523,6 +518,11 @@ export async function deployCoolify(deps: DeployDeps): Promise<CommandResult> {
 							]
 						: [
 								"The studio has no address: run this command again with one, or see the documentation's Docker page.",
+							]),
+					...(claude
+						? []
+						: [
+								"Your agents' model provider: openfabriq connect provider <id>, in the application's terminal in Coolify. The key stays in the engine's volume.",
 							]),
 					"Left for you, in the documentation's Docker page: the relay for Slack and Linear. A factory's own secrets: openfabriq secret set <NAME> --project <owner/repo>, in the application's terminal in Coolify.",
 					"If you made the Coolify token only for this, delete it in Coolify (Keys & Tokens).",

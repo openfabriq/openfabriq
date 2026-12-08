@@ -46,7 +46,7 @@ At each start, it clones the default branch of each repository, runs `openfabriq
 | You need | Why |
 | --- | --- |
 | A Linux server with Docker and Docker Compose | it runs the container |
-| An Anthropic API key, or a Claude subscription for a server only you use | every run of the team uses it: see [which one](#claude-api-key-or-subscription) |
+| An Anthropic API key, or a Claude subscription for a server only you use | every run on Claude Code uses it: see [which one](#claude-api-key-or-subscription); agents on OpenCode use a provider's key instead |
 | Your team's [GitHub App](#the-github-app) | pull requests and comments appear under its name |
 | An `openfabriq/` folder on each repository's default branch | the container applies what is merged |
 
@@ -67,7 +67,7 @@ Pick one:
 
 If both are set, the key wins, as in Claude Code itself; `openfabriq start` says which one the runs use. With a key, `usd_per_run` and `usd_per_day` in [limits](/factory/factory-yaml/#limits) become real spend, estimated at Anthropic's list prices; the Console's spend limit on the factory's workspace is the hard cap.
 
-Agents on [OpenCode](/factory/runtimes/) use a provider's key instead: once the container runs, `docker compose exec engine openfabriq connect provider mistral` keeps it in the engine's volume, or add `OPENFABRIQ_PROVIDER_MISTRAL_API_KEY` to the engine's `environment` in `docker-compose.yml`. The container still asks for a Claude credential when it starts.
+Agents on [OpenCode](/factory/runtimes/) use a provider's key instead: once the container runs, `docker compose exec engine openfabriq connect provider mistral` keeps it in the engine's volume, or add `OPENFABRIQ_PROVIDER_MISTRAL_API_KEY` to the engine's `environment` in `docker-compose.yml`. A factory whose agents all run on OpenCode needs no Claude credential: leave both variables empty.
 
 ### The GitHub App
 

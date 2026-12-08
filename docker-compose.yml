@@ -1,6 +1,7 @@
 # The openfabriq engine on a server, in Docker. Next to this file, write a .env file:
 #   ANTHROPIC_API_KEY=...         a Claude Console API key, billed per token; or
 #   CLAUDE_CODE_OAUTH_TOKEN=...   from `claude setup-token`, for a server only you use; the key wins
+#                                 neither when the agents all run on OpenCode (see engine's environment)
 #   GITHUB_APP_ID=...             your team's GitHub App, from `openfabriq connect github`;
 #   GITHUB_APP_PRIVATE_KEY=...    its key on one line (base64 or \n escapes). It commits as the
 #                                 app's bot, unless GIT_USER_NAME and GIT_USER_EMAIL name another
@@ -32,7 +33,7 @@ services:
     init: true
     stop_signal: SIGINT
     environment:
-      # One of the two; the entrypoint stops without either.
+      # One of the two for agents on Claude Code; both empty when they all run on OpenCode.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
       # A token, or the GitHub App's two variables; the entrypoint stops without either.

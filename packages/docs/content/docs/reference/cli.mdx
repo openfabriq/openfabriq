@@ -45,7 +45,7 @@ description: "Every openfabriq command: write, check and apply a factory, run it
 | `openfabriq connect webhook <name> [--remove]` | Lets the relay receive a webhook of `factory.yaml`, or stops it |
 | `openfabriq connect provider <id> [--remove]` | Keeps a model provider's key for the agents on [OpenCode](/factory/runtimes/#connect-a-provider), after testing it where the provider lists its models; `--remove` forgets it |
 | `openfabriq connect endpoint <name> --url <base URL> [--remove]` | Connects a server with an OpenAI-compatible API ([your own models](/factory/runtimes/#models-on-your-own-server)): the models it lists become `<name>/<model>` for the agents on OpenCode |
-| `openfabriq deploy coolify` | Runs the engine on your [Coolify](/deployment/coolify/), through its API: asks for Coolify's address and API token and a Claude credential, masked, uses the GitHub App of `connect github`, creates the application, sets its variables, gives the studio a domain if you want, with sign-in with GitHub, a password, or both, deploys, and reports what the engine's checks say. Never prints a secret |
+| `openfabriq deploy coolify` | Runs the engine on your [Coolify](/deployment/coolify/), through its API: asks for Coolify's address and API token and a Claude credential, masked (none when the agents all run on OpenCode), uses the GitHub App of `connect github`, creates the application, sets its variables, gives the studio a domain if you want, with sign-in with GitHub, a password, or both, deploys, and reports what the engine's checks say. Never prints a secret |
 | `openfabriq secret set <NAME> [--project owner/repo]` | Asks for the value of a secret the factory declares, and stores it on this machine only |
 
 ## Environment

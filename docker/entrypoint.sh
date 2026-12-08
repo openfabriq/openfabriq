@@ -4,8 +4,8 @@
 set -eu
 
 missing=""
-# Claude: an API key or a subscription token from `claude setup-token`.
-[ -n "${ANTHROPIC_API_KEY:-}${CLAUDE_CODE_OAUTH_TOKEN:-}" ] || missing=" ANTHROPIC_API_KEY (or CLAUDE_CODE_OAUTH_TOKEN)"
+# No Claude credential is checked here: a factory whose agents all run on OpenCode needs none, and
+# `openfabriq apply` and `start` say what is missing for one that runs on Claude Code.
 # GitHub: the team's GitHub App (it commits as its bot), or a token and the identity of its commits.
 app=""
 [ -n "${GITHUB_APP_ID:-}" ] && [ -n "${GITHUB_APP_PRIVATE_KEY:-}" ] && app=yes

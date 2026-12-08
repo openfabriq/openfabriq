@@ -69,8 +69,8 @@ Commands:
                            an OpenAI-compatible server (vLLM, Ollama) for runtime: opencode:
                            its models are <name>/<model>; --remove to stop
   deploy coolify           run the engine on your Coolify, through its API: asks for Coolify's
-                           address and token and a Claude credential; uses the GitHub App
-                           of "connect github"
+                           address and token and a Claude credential, none for agents all
+                           on OpenCode; uses the GitHub App of "connect github"
   skill add <owner/repo> [--skill name] [--agent name | --area name]
                            copy a public skill into openfabriq/, declare it in factory.yaml's
                            skills and pin its commit in imported-skills.json
