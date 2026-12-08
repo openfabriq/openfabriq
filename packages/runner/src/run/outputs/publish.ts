@@ -1,4 +1,4 @@
-import type { Automation, Factory } from "@openfabriq/core";
+import { type Automation, agentModel, type Factory } from "@openfabriq/core";
 import type { Proposal } from "../../agent/proposals.js";
 import type { QueuedRun } from "../../engine/queue.js";
 import { credit } from "../../github/markers.js";
@@ -32,12 +32,15 @@ export function creditFor(
 	const builtIn =
 		automation &&
 		(automation.builtIn || factory.agents[automation.agent]?.builtIn);
+	const author = agent ? factory.agents[agent] : undefined;
+	const model = author && agentModel(author, factory);
 	return credit({
 		repository: factory.repository,
 		defaultBranch,
 		automation: run.automation,
 		...(automation?.area ? { area: automation.area } : {}),
 		...(agent ? { agent } : {}),
+		...(model ? { model } : {}),
 		...(builtIn ? { builtIn: true } : {}),
 		runId: run.id,
 	});

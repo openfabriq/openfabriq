@@ -44,8 +44,8 @@ export const isFromUntrustedRun = (body?: string | null) =>
 const PROJECT = "https://github.com/openfabriq/openfabriq";
 
 /**
- * The line people read under what the engine writes: openfabriq wrote it, with the agent,
- * the automation's file in the repository and the run. Not a link to the run: the studio is local.
+ * The line people read under what the engine writes: openfabriq wrote it, with the agent and its
+ * model, the automation's file in the repository and the run. Not a link to the run: the studio is local.
  */
 export function credit(by: {
 	repository: string;
@@ -55,6 +55,8 @@ export function credit(by: {
 	area?: string;
 	/** Absent for the engine's own words, like a hand-off. */
 	agent?: string;
+	/** The agent's model, which names its runtime too: sonnet on Claude Code, mistral/… on OpenCode. */
+	model?: string;
 	/** The engine's own automation, like the wiki: it has no file. */
 	builtIn?: boolean;
 	runId: string;
@@ -67,7 +69,9 @@ export function credit(by: {
 	const file = `https://github.com/${by.repository}/blob/${encodeURI(by.defaultBranch)}/openfabriq/${folder}/automation.md`;
 	return `---\n<sub>${[
 		`🤖 Written by [openfabriq](${PROJECT})`,
-		...(by.agent ? [`agent \`${by.agent}\``] : []),
+		...(by.agent
+			? [`agent \`${by.agent}\`${by.model ? ` on \`${by.model}\`` : ""}`]
+			: []),
 		by.builtIn
 			? `automation \`${by.automation}\``
 			: `automation [${by.automation}](${file})`,

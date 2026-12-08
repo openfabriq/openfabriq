@@ -656,7 +656,7 @@ it("says on GitHub what wrote it: openfabriq, the agent, the automation and the 
 		"automation [implement-ready-issues](https://github.com/acme/task-app/blob/main/openfabriq/automations/implement-ready-issues/automation.md) · run `run-implement-ready-issues`";
 	await opened("failed");
 	expect(lastPullBody).toBe(
-		`Closes #4\n\n---\n<sub>${by} agent \`implementer\` · ${automation}</sub>\n\n<!-- openfabriq run=run-implement-ready-issues -->`,
+		`Closes #4\n\n---\n<sub>${by} agent \`implementer\` on \`opus\` · ${automation}</sub>\n\n<!-- openfabriq run=run-implement-ready-issues -->`,
 	);
 	// The hand-off is the engine's own words: no agent wrote them.
 	expect(lastComment).toContain(`\n\n---\n<sub>${by} ${automation}</sub>`);

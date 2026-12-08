@@ -37,17 +37,18 @@ it("colors the kinds of work so they stand out, and keeps the other labels quiet
 	expect(labelColor("ready-for-agent")).toBe("c5def5");
 });
 
-it("credits the run in a line people read: openfabriq, the agent, the automation's file and the run", () => {
+it("credits the run in a line people read: openfabriq, the agent and its model, the automation's file and the run", () => {
 	expect(
 		credit({
 			repository: "acme/app",
 			defaultBranch: "release/2",
 			automation: "implement-ready-issues",
 			agent: "implementer",
+			model: "mistral/mistral-large-latest",
 			runId: "k3x9",
 		}),
 	).toBe(
-		"---\n<sub>🤖 Written by [openfabriq](https://github.com/openfabriq/openfabriq) · agent `implementer` · automation [implement-ready-issues](https://github.com/acme/app/blob/release/2/openfabriq/automations/implement-ready-issues/automation.md) · run `k3x9`</sub>",
+		"---\n<sub>🤖 Written by [openfabriq](https://github.com/openfabriq/openfabriq) · agent `implementer` on `mistral/mistral-large-latest` · automation [implement-ready-issues](https://github.com/acme/app/blob/release/2/openfabriq/automations/implement-ready-issues/automation.md) · run `k3x9`</sub>",
 	);
 	// In an area, the link goes to the folder the file is in.
 	expect(

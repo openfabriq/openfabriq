@@ -138,11 +138,11 @@ An agent's outputs reach GitHub when its run ends. Meanwhile, `openfabriq:workin
 
 ### The signature line
 
-Every comment, review, issue and pull request the engine writes ends with a line that says who wrote it:
+Every comment, review, issue and pull request the engine writes ends with a line that says who wrote it, and with which model:
 
 ```md
 ---
-<sub>🤖 Written by [openfabriq](https://github.com/openfabriq/openfabriq) · agent `implementer` · automation [implement-ready-issues](…/openfabriq/automations/implement-ready-issues/automation.md) · run `k3x9p2`</sub>
+<sub>🤖 Written by [openfabriq](https://github.com/openfabriq/openfabriq) · agent `implementer` on `sonnet` · automation [implement-ready-issues](…/openfabriq/automations/implement-ready-issues/automation.md) · run `k3x9p2`</sub>
 ```
 
 `signature: false` in [factory.yaml](/factory/factory-yaml/) turns the line off. Slack and Linear show the openfabriq app as the author already, so messages there carry no such line.
