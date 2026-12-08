@@ -113,6 +113,8 @@ it("generates the only settings OpenCode reads: the agent's tools, the engine's,
 		},
 		instructions: ["/t/instructions.md"],
 		skills: { paths: ["/s/skills"] },
+		// A turn's spending, bounded before OpenCode tells its cost.
+		agent: { build: { steps: 200 } },
 		lsp: false,
 		formatter: false,
 	});

@@ -164,7 +164,7 @@ openfabriq connect claude-gateway --url https://llm.example.com
 | --- | --- | --- |
 | Subscription | Yes, your Claude plan | No: a key, billed per token |
 | Cost of a run | Measured | Estimated at the provider's list price. A model without a price (your own server, or one OpenCode lists with no price) counts each run as its whole `usd_per_run` |
-| `usd_per_run` | Claude Code stops the run at it | Checked at the end of each turn: the last turn can go past it. `minutes_per_run` still bounds the run |
+| `usd_per_run` | Claude Code stops the run at it | Checked at the end of each turn: the last turn can go past it. A turn stops at 200 model calls, and `minutes_per_run` still bounds the run |
 | The chat | Suggests a next message | Shows its reasoning, suggests no next message |
 
 **Try the model first.** An agent loops for minutes: it reads, edits, runs the checks, starts again. Small and open-weight models often lose the thread. Try yours on one automation with low limits before you move the factory.

@@ -122,6 +122,12 @@ export function repoSkillsFolder(
 }
 
 /** OpenCode's permissions for each of the agent's tools: any other is denied, and absent from the model's list. */
+/**
+ * The model calls of one turn, past which OpenCode makes the model answer in text: the turn then
+ * ends, its cost is known, and usd_per_run is checked. Claude Code stops at usd_per_run itself.
+ */
+export const STEPS_PER_TURN = 200;
+
 const PERMISSIONS: Record<Tool, string[]> = {
 	read: ["read", "glob", "grep", "list"],
 	edit: ["edit"],
@@ -190,6 +196,8 @@ export function openCodeConfig(run: {
 					},
 				}
 			: {}),
+		// OpenCode tells a turn's cost only when it ends: this bounds what one turn can spend.
+		agent: { build: { steps: STEPS_PER_TURN } },
 		lsp: false,
 		formatter: false,
 	};
