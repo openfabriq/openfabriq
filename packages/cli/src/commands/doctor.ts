@@ -16,6 +16,7 @@ import {
 	githubApp,
 	modelProvider,
 	OPENCODE_VERSION,
+	openCodeRipgrep,
 	PROVIDERS,
 	readSecrets,
 	recentRefusals,
@@ -220,7 +221,7 @@ async function importedSkillLines(
 
 /**
  * For the agents that run on opencode: OpenCode at the version the engine was tried on, ripgrep for
- * its grep and skill tools, and each of their models' provider connected on this machine.
+ * its grep, glob and skill tools (or the one it downloaded), and each of their models' provider connected on this machine.
  */
 async function openCodeLines(
 	factory: Factory,
@@ -245,9 +246,9 @@ async function openCodeLines(
 				? `✓ OpenCode ${version}, the version the engine was tried on`
 				: `! OpenCode ${version}: the engine was tried on ${OPENCODE_VERSION}, which ${install} installs`,
 	];
-	if (!(await found("rg")))
+	if (!(await found("rg")) && !openCodeRipgrep())
 		lines.push(
-			"! ripgrep (rg) is not installed: OpenCode's grep and skill tools need it",
+			"! ripgrep (rg) is not installed: OpenCode's grep, glob and skill tools need it",
 		);
 	const connections = readSecrets();
 	for (const model of [...models].sort()) {

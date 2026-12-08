@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { acpChat } from "../../chat/acp.js";
 import type { ChatRuntime } from "../../chat/chat.js";
@@ -27,6 +28,17 @@ const onPath = (name: string, path = process.env.PATH ?? "") =>
 		.map((dir) => join(dir, name))
 		.find((file) => existsSync(file));
 
+/**
+ * The ripgrep OpenCode downloaded to the machine's cache when it ran outside the engine. A run
+ * cannot download it: its cache is the run's, and the sandbox keeps GitHub off its network.
+ */
+export function openCodeRipgrep(
+	cache = process.env.XDG_CACHE_HOME || join(homedir(), ".cache"),
+) {
+	const rg = join(cache, "opencode", "bin", "rg");
+	return existsSync(rg) ? rg : undefined;
+}
+
 /** Makes the folders of OpenCode's environment, and gives it the machine's ripgrep. */
 function openCodeHome(env: Record<string, string>) {
 	for (const key of [
@@ -39,7 +51,7 @@ function openCodeHome(env: Record<string, string>) {
 	])
 		mkdirSync(env[key] as string, { recursive: true });
 	// Its skill, grep and glob tools need ripgrep, which it would download from GitHub: the machine's.
-	const rg = onPath("rg", env.PATH);
+	const rg = onPath("rg", env.PATH) ?? openCodeRipgrep();
 	const bin = join(env.XDG_CACHE_HOME as string, "opencode", "bin");
 	if (rg && !existsSync(join(bin, "rg"))) {
 		mkdirSync(bin, { recursive: true });
