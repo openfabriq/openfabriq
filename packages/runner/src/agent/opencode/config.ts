@@ -112,6 +112,15 @@ export function conventionsFile(
 		.find((path) => exists(path));
 }
 
+/** The repository's own skills, where Claude Code finds them for an agent: .claude/skills. */
+export function repoSkillsFolder(
+	cwd: string,
+	exists: (path: string) => boolean = existsSync,
+): string | undefined {
+	const folder = join(cwd, ".claude", "skills");
+	return exists(folder) ? folder : undefined;
+}
+
 /** OpenCode's permissions for each of the agent's tools: any other is denied, and absent from the model's list. */
 const PERMISSIONS: Record<Tool, string[]> = {
 	read: ["read", "glob", "grep", "list"],
@@ -135,6 +144,8 @@ export function openCodeConfig(run: {
 	conventions?: string | undefined;
 	/** The folder of the agent's skills, skills/<name>/SKILL.md. */
 	skills?: string;
+	/** The repository's own skills folder, as an agent on Claude Code has them. */
+	repoSkills?: string | undefined;
 	/** Folders besides the working one its file tools read: the chat's applied factory and runs. */
 	readable?: string[];
 }) {
@@ -169,7 +180,16 @@ export function openCodeConfig(run: {
 			...(run.conventions ? [run.conventions] : []),
 			run.instructions,
 		],
-		...(run.skills ? { skills: { paths: [join(run.skills, "skills")] } } : {}),
+		...(run.skills || run.repoSkills
+			? {
+					skills: {
+						paths: [
+							...(run.repoSkills ? [run.repoSkills] : []),
+							...(run.skills ? [join(run.skills, "skills")] : []),
+						],
+					},
+				}
+			: {}),
 		lsp: false,
 		formatter: false,
 	};

@@ -4,6 +4,7 @@ import {
 	modelProvider,
 	openCodeConfig,
 	openCodeEnv,
+	repoSkillsFolder,
 	withoutKeys,
 } from "../../../src/agent/opencode/config.js";
 
@@ -184,4 +185,29 @@ it("reads the project's conventions as on Claude Code: CLAUDE.md, else AGENTS.md
 		conventions: "/w/CLAUDE.md",
 	});
 	expect(config.instructions).toEqual(["/w/CLAUDE.md", "/t/instructions.md"]);
+});
+
+it("gives the repository's own skills, .claude/skills, as Claude Code does, beside the agent's", () => {
+	expect(repoSkillsFolder("/w", (p) => p === "/w/.claude/skills")).toBe(
+		"/w/.claude/skills",
+	);
+	expect(repoSkillsFolder("/w", () => false)).toBeUndefined();
+	const paths = (skills?: string, repoSkills?: string) =>
+		openCodeConfig({
+			model: "m/m",
+			provider: {},
+			providerId: "m",
+			tools: ["read"],
+			network: [],
+			instructions: "/i",
+			...(skills ? { skills } : {}),
+			repoSkills,
+		}).skills;
+	expect(paths("/s", "/w/.claude/skills")).toEqual({
+		paths: ["/w/.claude/skills", "/s/skills"],
+	});
+	expect(paths(undefined, "/w/.claude/skills")).toEqual({
+		paths: ["/w/.claude/skills"],
+	});
+	expect(paths()).toBeUndefined();
 });

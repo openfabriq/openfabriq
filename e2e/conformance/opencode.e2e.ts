@@ -136,7 +136,7 @@ it("is the version the engine is tried on", () => {
 	);
 });
 
-it("runs an agent: the engine's tools through the bridge, its own tools and skills only, the project's conventions but never the repository's settings, and no price for an endpoint", async () => {
+it("runs an agent: the engine's tools through the bridge, its own tools and skills, the project's conventions and skills but never the repository's settings, and no price for an endpoint", async () => {
 	await model([
 		{
 			tool: "openfabriq_create_issue",
@@ -159,6 +159,10 @@ it("runs an agent: the engine's tools through the bridge, its own tools and skil
 		{
 			"README.md": "# app\n",
 			"AGENTS.md": "MARKER_REPO_AGENTS\n",
+			".claude/skills/repo-notes/SKILL.md":
+				"---\nname: repo-notes\ndescription: MARKER_REPO_SKILL the project's own notes\n---\nKeep them.\n",
+			".claude/skills/release-notes/SKILL.md":
+				"---\nname: release-notes\ndescription: MARKER_REPO_DUP the project's release notes\n---\nLong.\n",
 			"opencode.json": JSON.stringify({
 				instructions: ["AGENTS.md"],
 				permission: { "*": "allow" },
@@ -177,6 +181,9 @@ it("runs an agent: the engine's tools through the bridge, its own tools and skil
 	const system = JSON.stringify(first?.system);
 	// The agent's skills, listed for OpenCode's skill tool.
 	expect(system).toContain("MARKER_SKILL");
+	// The repository's own skills, as on Claude Code; the factory's wins a name they share.
+	expect(system).toContain("MARKER_REPO_SKILL");
+	expect(system).not.toContain("MARKER_REPO_DUP");
 	expect(system).toContain("You are the reporter.");
 	// The project's conventions, as on Claude Code; its opencode.json opened no tool (bash, above).
 	expect(system).toContain("MARKER_REPO_AGENTS");

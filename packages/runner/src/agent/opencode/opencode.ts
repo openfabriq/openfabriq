@@ -13,6 +13,7 @@ import {
 	modelProvider,
 	openCodeConfig,
 	openCodeEnv,
+	repoSkillsFolder,
 	withoutKeys,
 } from "./config.js";
 
@@ -89,6 +90,7 @@ function openCodeStart(
 		providerId: found.id,
 		instructions,
 		conventions: conventionsFile(cwd),
+		repoSkills: repoSkillsFolder(cwd),
 		...access,
 	});
 	const file = env.OPENCODE_CONFIG as string;
