@@ -128,6 +128,14 @@ it("leaves Claude Code alone when no work runs on it, and checks it again the ne
 			join(process.env.OPENFABRIQ_HOME ?? "", "prerequisites-checked"),
 		),
 	).toBe(false);
+	// Not checked again for work off Claude Code, but checked for work on it.
+	const offline = machine({ gh: "ENOENT", claude: "ENOENT" });
+	expect(
+		await checkPrerequisites({ ...quiet, run: offline, claude: () => false }),
+	).toBe(undefined);
+	expect(
+		(await checkPrerequisites({ ...quiet, run: offline }))?.output,
+	).toContain("Claude Code is not installed");
 });
 
 it("offers gh auth login in a terminal, then checks again", async () => {

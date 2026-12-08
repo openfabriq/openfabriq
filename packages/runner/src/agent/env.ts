@@ -65,8 +65,8 @@ type Gateway = Secrets["claude_gateway"];
 
 /**
  * Why Claude Code cannot go through this gateway, or undefined. Its URL reaches the agent's shell
- * with Claude Code's environment: it carries no credential, and its key travels only over https
- * or to this machine.
+ * with Claude Code's environment: it carries no credential. Claude Code sends it a key or a login
+ * token, with or without a key of its own: only over https, or http to this machine.
  */
 export function gatewayProblem(gateway: {
 	url: string;
@@ -77,8 +77,8 @@ export function gatewayProblem(gateway: {
 		return `the Claude gateway ${gateway.url} is not an http or https URL`;
 	if (carriesCredential(url))
 		return "the Claude gateway's URL carries a credential, which the agents would read: give the address alone, and its key apart";
-	if (gateway.api_key && !isSafeUrl(gateway.url))
-		return "the Claude gateway's key would travel in clear over http: use https";
+	if (!isSafeUrl(gateway.url))
+		return "Claude Code's credential would travel in clear over http to the gateway: use https";
 	return undefined;
 }
 
@@ -105,7 +105,7 @@ export function prepareClaudeAuth(
 	const env = gateway ? { ...agent, ANTHROPIC_BASE_URL: gateway.url } : agent;
 	const key = gateway?.api_key ?? engine.ANTHROPIC_API_KEY;
 	if (key) {
-		const path = claudeKeyPath();
+		const path = claudeKeyPath(Boolean(gateway?.api_key));
 		ensureFactorySecretsDir();
 		writeFileAtomic(path, key, 0o600);
 		return {

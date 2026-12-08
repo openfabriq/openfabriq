@@ -28,8 +28,8 @@ export async function Hero() {
 				repository.{" "}
 				<span className="font-semibold text-fd-foreground">openfabriq</span>{" "}
 				runs them on your machine or your team's server, with Claude Code
-				(subscription or API key) or OpenCode and the model of your choice,
-				and writes to GitHub only what you allowed.
+				(subscription or API key) or OpenCode and the model of your choice, and
+				writes to GitHub only what you allowed.
 			</p>
 			{/* The way in: one action, its command beside it, then the film; the prompt as the alternative right under. */}
 			{/* Rhythm: the pitch (20), a step to the actions (32), a step to their two notes (20), the notes held together (8), then air before the files (40, 48). */}

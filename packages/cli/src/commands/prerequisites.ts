@@ -102,8 +102,8 @@ interface PrerequisiteDeps {
 }
 
 /**
- * On first use, says what is missing and offers gh auth login; once all is there, Claude Code
- * included, it is not checked again.
+ * On first use, says what is missing and offers gh auth login; once all is there, it is not checked
+ * again. Passed without Claude Code, its mark lets a later command on Claude Code check again.
  */
 export async function checkPrerequisites(
 	deps: PrerequisiteDeps,
@@ -111,6 +111,8 @@ export async function checkPrerequisites(
 	const checked = join(home(), "prerequisites-checked");
 	if (existsSync(checked)) return undefined;
 	const claude = deps.claude?.() ?? true;
+	const withoutClaude = `${checked}-without-claude`;
+	if (!claude && existsSync(withoutClaude)) return undefined;
 	const missingNow = () => missingPrerequisites(deps.run, undefined, claude);
 	let missing = await missingNow();
 	if (
@@ -130,10 +132,11 @@ export async function checkPrerequisites(
 				"Then run the same command again.",
 			].join("\n"),
 		};
-	// Without Claude Code checked, a later factory on it must still be told.
-	if (!claude) return undefined;
 	mkdirSync(home(), { recursive: true });
-	writeFileSync(checked, `${new Date().toISOString()}\n`);
+	writeFileSync(
+		claude ? checked : withoutClaude,
+		`${new Date().toISOString()}\n`,
+	);
 	return undefined;
 }
 

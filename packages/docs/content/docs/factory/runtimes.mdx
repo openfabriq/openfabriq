@@ -148,6 +148,7 @@ openfabriq connect claude-gateway --url https://llm.example.com
 - It applies to every agent on Claude Code, the chat and the native automations.
 - Only the operator sets it: never `factory.yaml`, never the repository. `openfabriq start` says it.
 - On a server: `OPENFABRIQ_CLAUDE_GATEWAY_URL` and `OPENFABRIQ_CLAUDE_GATEWAY_KEY`, which win over the saved ones.
+- The URL is `https`, or `http` to this machine: Claude Code always sends it a credential.
 - The gateway must serve Anthropic's Messages API (`/v1/messages`). It keeps Claude models: for other models, use OpenCode.
 
 ## What changes with OpenCode
@@ -155,7 +156,7 @@ openfabriq connect claude-gateway --url https://llm.example.com
 | | Claude Code | OpenCode |
 | --- | --- | --- |
 | Subscription | Yes, your Claude plan | No: a key, billed per token |
-| Cost of a run | Measured | Estimated at the provider's list price. A model without a price (your own server) counts each run as its whole `usd_per_run` |
+| Cost of a run | Measured | Estimated at the provider's list price. A model without a price (your own server, or one OpenCode lists with no price) counts each run as its whole `usd_per_run` |
 | `usd_per_run` | Claude Code stops the run at it | Checked at the end of each turn: the last turn can go past it. `minutes_per_run` still bounds the run |
 | The chat | Suggests a next message | Shows its reasoning, suggests no next message |
 

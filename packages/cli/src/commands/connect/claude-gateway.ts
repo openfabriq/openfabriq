@@ -24,8 +24,9 @@ export async function connectClaudeGateway(
 		writeSecrets("claude_gateway", undefined);
 		return {
 			code: 0,
-			output:
-				"Claude gateway removed: agents on claude-code call Anthropic again.",
+			output: process.env.OPENFABRIQ_CLAUDE_GATEWAY_URL
+				? `Claude gateway removed from ${secretsPath()}. OPENFABRIQ_CLAUDE_GATEWAY_URL still sets one: unset it too.`
+				: "Claude gateway removed: agents on claude-code call Anthropic again.",
 		};
 	}
 	if (!options.url) return { code: 1, output: USAGE };

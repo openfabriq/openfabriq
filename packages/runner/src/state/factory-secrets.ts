@@ -16,12 +16,16 @@ import { home } from "./projects.js";
 export const factorySecretsDir = () => join(home(), "secrets");
 
 /**
- * The engine's Anthropic API key, written from its environment for Claude Code's helper.
+ * The engine's Anthropic API key, or its Claude gateway's key, written for Claude Code's helper: one
+ * file each, so a run that reads its helper again never gets the other one's key.
  * In the folder every sandbox denies, even for a file written after it started; the underscore keeps
  * it apart from the owners' folders, as GitHub names have none.
  */
-export const claudeKeyPath = () =>
-	join(factorySecretsDir(), "anthropic_api_key");
+export const claudeKeyPath = (gateway = false) =>
+	join(
+		factorySecretsDir(),
+		gateway ? "claude_gateway_key" : "anthropic_api_key",
+	);
 
 /** The file of one project's secret values: ~/.openfabriq/secrets/<owner>/<repo>.env. */
 export function factorySecretsPath(repository: string): string {

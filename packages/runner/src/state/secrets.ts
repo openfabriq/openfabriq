@@ -85,16 +85,14 @@ export function readSecrets(env: NodeJS.ProcessEnv = process.env): Secrets {
 			[id.toLowerCase().replaceAll("_", "-")]: { api_key: value },
 		};
 	}
-	const gateway = {
-		...secrets.claude_gateway,
-		...(env.OPENFABRIQ_CLAUDE_GATEWAY_URL
-			? { url: env.OPENFABRIQ_CLAUDE_GATEWAY_URL }
-			: {}),
-		...(env.OPENFABRIQ_CLAUDE_GATEWAY_KEY
-			? { api_key: env.OPENFABRIQ_CLAUDE_GATEWAY_KEY }
-			: {}),
-	};
-	if (gateway.url) secrets.claude_gateway = { ...gateway, url: gateway.url };
+	// The environment's gateway comes whole: the saved key belongs to the saved gateway.
+	if (env.OPENFABRIQ_CLAUDE_GATEWAY_URL)
+		secrets.claude_gateway = {
+			url: env.OPENFABRIQ_CLAUDE_GATEWAY_URL,
+			...(env.OPENFABRIQ_CLAUDE_GATEWAY_KEY
+				? { api_key: env.OPENFABRIQ_CLAUDE_GATEWAY_KEY }
+				: {}),
+		};
 	return secrets;
 }
 

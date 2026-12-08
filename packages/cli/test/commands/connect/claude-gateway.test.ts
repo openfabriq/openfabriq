@@ -34,16 +34,17 @@ it("keeps the gateway and its key once it answers, whatever it answers", async (
 
 it("keeps a gateway without a key: the Claude login goes through it", async () => {
 	await connectCommand("claude-gateway", deps([""]), {
-		url: "http://10.0.0.5:4000",
+		url: "http://localhost:4000",
 	});
-	expect(saved().claude_gateway).toEqual({ url: "http://10.0.0.5:4000" });
+	expect(saved().claude_gateway).toEqual({ url: "http://localhost:4000" });
 });
 
-it("saves nothing for a URL the agents would read a secret in, a key in clear, or a gateway that does not answer", async () => {
+it("saves nothing for a URL the agents would read a secret in, a credential in clear, or a gateway that does not answer", async () => {
 	for (const [url, answers, reachable] of [
 		["https://user:pw@llm.example.com", ["k"], true],
 		["https://llm.example.com/?key=k", [""], true],
 		["http://10.0.0.5:4000", ["k"], true],
+		["http://10.0.0.5:4000", [""], true],
 		["https://llm.example.com", ["k"], false],
 	] as const) {
 		const result = await connectCommand(

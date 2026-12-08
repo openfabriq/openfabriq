@@ -130,11 +130,10 @@ export const claudeAgent: AgentLauncher = async (run) => {
 	} catch (error) {
 		return refusedRun(errorText(error));
 	}
-	// The repo's env gets the gateway back: an empty ANTHROPIC_BASE_URL would go around it.
-	const gateway = auth.env.ANTHROPIC_BASE_URL;
+	// What Claude Code gets, credential and gateway included: the repo's env cannot blank them.
 	const repo = repoSettings(
 		run.cwd,
-		gateway ? { ...run.env, ANTHROPIC_BASE_URL: gateway } : run.env,
+		auth.env,
 		run.tools.includes("web") && run.network !== "any",
 	);
 	if (repo.refused) return refusedRun(repo.refused);

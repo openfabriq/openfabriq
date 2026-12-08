@@ -120,8 +120,10 @@ async function start(options: {
 		...engineOptions,
 	});
 	if (!styled) for (const line of plainStartLines(facts)) log(line);
-	// The key's file lives only as long as the engine has a key.
+	// A key's file lives only as long as the engine has that key.
 	if (!process.env.ANTHROPIC_API_KEY) rmSync(claudeKeyPath(), { force: true });
+	if (!readSecrets().claude_gateway?.api_key)
+		rmSync(claudeKeyPath(true), { force: true });
 	engine.start();
 	for (const { repository } of projects)
 		void readWiki(repository)

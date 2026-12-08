@@ -48,7 +48,7 @@ export async function connectProvider(
 		};
 	}
 	deps.print(
-		`${provider.name}: the agents with runtime: opencode and a model ${id}/<model> call it with this key. It stays on this machine, where no agent reads it.\n`,
+		`${provider.name}: the agents with runtime: opencode and a model ${id}/<model> call it with this key. It stays on this machine, but an agent on OpenCode can reach it: give the factory a key of its own, with a spending limit.\n`,
 	);
 	const key = (await deps.ask("API key: ", { secret: true })).trim();
 	if (!key) return { code: 1, output: "A key is needed. Nothing was saved." };
