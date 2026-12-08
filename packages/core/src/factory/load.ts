@@ -21,7 +21,12 @@ import {
 } from "./files.js";
 import { importedSkillsProblems } from "./imported.js";
 import { readLearning } from "./learning.js";
-import { agentRuntime, reviewerProblem, runtimeProblems } from "./runtime.js";
+import {
+	agentRuntime,
+	reviewerProblem,
+	runtimeProblems,
+	startedProblem,
+} from "./runtime.js";
 import {
 	AgentShape,
 	AutomationShape,
@@ -152,6 +157,12 @@ export function loadFactory(files: FactoryFiles): {
 			...(a.reviewedBy ? [a.reviewedBy] : []),
 		]),
 	);
+	const started = new Set(Object.values(automations).map((a) => a.agent));
+	for (const [name, path] of agentFiles) {
+		const agent = agents[name];
+		const unfit = agent && started.has(name) && startedProblem(agent, fields);
+		if (unfit) errors.push({ file: path, message: unfit });
+	}
 	for (const [name, path] of agentFiles)
 		if (!used.has(name))
 			warnings.push({ file: path, message: "no automation uses this agent" });

@@ -154,6 +154,30 @@ describe("runtime", () => {
 		]);
 	});
 
+	it("refuses a provider's model on an agent that names no runtime, where the factory runs on Claude Code", () => {
+		expect(messages(files("", "model: mistral/m\n"))).toEqual([
+			'agents/worker/agent.md: model "mistral/m" is not a model of claude-code, which runs Claude models like sonnet: add runtime: opencode to run it there',
+		]);
+	});
+
+	it("checks a reviewer that names no runtime where it runs, not on the factory's runtime", () => {
+		const reviewing = {
+			"agents/critic/agent.md":
+				"---\ndescription: Reviews\ntools: [read]\nmodel: sonnet\n---\nReview.\n",
+			"automations/run/automation.md":
+				"---\nwhen: issue.opened\nagent: worker\nreviewed_by: critic\ncan: [create_pull_request]\n---\nGo.\n",
+		};
+		expect(
+			messages(
+				files(
+					"runtime: opencode\nmodel: mistral/m\n",
+					"runtime: claude-code\n",
+					reviewing,
+				),
+			),
+		).toEqual([]);
+	});
+
 	it("says each wrong runtime and model of a factory", () => {
 		expect(
 			messages(readFolder(join(ROOT, "fixtures/invalid/runtimes/openfabriq"))),

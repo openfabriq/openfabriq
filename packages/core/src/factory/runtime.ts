@@ -133,17 +133,24 @@ export function runtimeProblems(
 ): string[] {
 	if (settings.runtime !== undefined && !known(settings.runtime))
 		return [unknownWord("runtime", settings.runtime, RUNTIMES)];
-	const runtime = agentRuntime(settings, factory);
-	// An agent that names no runtime may only review, on the reviewed agent's runtime, where
-	// reviewerProblem checks its model.
-	if (
-		runtime === "claude-code" &&
-		settings !== factory &&
-		settings.runtime === undefined
-	)
-		return [];
-	const problem = modelProblem(runtime, agentModel(settings, factory));
+	// An agent that names no runtime runs where what starts it says: checked once the automations
+	// are read (startedProblem, reviewerProblem).
+	if (settings !== factory && settings.runtime === undefined) return [];
+	const problem = modelProblem(
+		agentRuntime(settings, factory),
+		agentModel(settings, factory),
+	);
 	return problem ? [problem] : [];
+}
+
+/** An agent an automation starts, without its own runtime, runs on the factory's: its model must fit there. */
+export function startedProblem(
+	agent: Settings,
+	factory: Settings,
+): string | undefined {
+	// Writing neither, it follows the factory, whose own problems are said once.
+	if (agent.runtime || agent.model === undefined) return undefined;
+	return modelProblem(factoryRuntime(factory), agent.model);
 }
 
 /** A reviewer without its own runtime runs on the reviewed agent's: its model must fit there. */
