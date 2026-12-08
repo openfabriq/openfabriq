@@ -42,28 +42,25 @@ model: openai/gpt-5.3-codex
 </Tab>
 <Tab value="Mixed">
 
-The [Mixed models and runtimes template](/templates/mixed-models/):
+`factory.yaml` sets OpenCode and Mistral; two agents name their own. From the [Mixed models and runtimes template](/templates/mixed-models/):
 
-| Agent | `runtime` | `model` |
+| Agent | Its `agent.md` says | So it runs on |
 | --- | --- | --- |
-| triage | (the factory's) `opencode` | (the factory's) `mistral/mistral-large-latest` |
-| implementer | `claude-code` | `sonnet` |
-| reviewer | `opencode` | `openai/gpt-5.3-codex` |
+| triage | nothing | `opencode`, `mistral/mistral-large-latest`: the factory's |
+| implementer | `runtime: claude-code`, `model: sonnet` | `claude-code`, `sonnet` |
+| reviewer | `runtime: opencode`, `model: openai/gpt-5.3-codex` | `opencode`, `openai/gpt-5.3-codex` |
 
 </Tab>
 </Tabs>
 
-What an agent runs on, when it does not say:
+When an agent leaves `runtime` or `model` out:
 
-| | Runtime | Model |
-| --- | --- | --- |
-| An agent | its `runtime`, else the factory's | its `model`, else the factory's (when on the factory's runtime), else `sonnet` on Claude Code |
-| A reviewer (`reviewed_by`) | its `runtime`, else **the reviewed agent's** | the same rule |
-| The [native automations](/factory/native-automations/) and the [chat](/studio/chat/) | the factory's | the factory's |
+- **Both left out**: it uses the factory's runtime and model.
+- **Its own `runtime`, no `model`**: the factory's model is for the factory's runtime, so the agent does not take it. On Claude Code it gets `sonnet`; on OpenCode, name one.
+- **A reviewer** (`reviewed_by`) **without a `runtime`**: it runs on the runtime of the agent it reviews. A review of OpenCode work stays on OpenCode.
+- **The [native automations](/factory/native-automations/) and the [chat](/studio/chat/)**: always the factory's runtime and model.
 
-- On `opencode`, `model` is required: there is no default.
-- `validate` refuses a model that does not fit its runtime (`sonnet` on OpenCode, `mistral/…` on Claude Code), and says which agent.
-- [`plan`](/factory/plan-and-apply/) lists a change of runtime or provider as a security change: the prompts and the code go elsewhere.
+`validate` refuses a model that does not fit its runtime (`sonnet` on OpenCode, `mistral/…` on Claude Code), and says which agent. [`plan`](/factory/plan-and-apply/) lists a change of runtime or provider as a security change: the prompts and the code go elsewhere.
 
 ## Connect a provider
 
