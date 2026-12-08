@@ -1,10 +1,15 @@
 import { lookup as dnsLookup } from "node:dns/promises";
 import { readFileSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
-import { errorText, readSecrets, type Secrets } from "@openfabriq/runner";
+import {
+	errorText,
+	isSafeUrl,
+	readSecrets,
+	type Secrets,
+} from "@openfabriq/runner";
 import { PACKAGE_JSON } from "../../paths.js";
 import type { CommandResult } from "../../result.js";
-import { type ConnectDeps, isSafeUrl } from "../connect/shared.js";
+import type { ConnectDeps } from "../connect/shared.js";
 
 // openfabriq deploy coolify: the engine on your Coolify, through Coolify's API, from what this
 // machine already holds: the GitHub App saved by "openfabriq connect github". It asks only for

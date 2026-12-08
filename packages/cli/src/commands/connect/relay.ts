@@ -3,10 +3,16 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
-import { errorText, exec, secretsPath, writeSecrets } from "@openfabriq/runner";
+import {
+	errorText,
+	exec,
+	isSafeUrl,
+	secretsPath,
+	writeSecrets,
+} from "@openfabriq/runner";
 import { RELAY_DIR } from "../../paths.js";
 import type { CommandResult } from "../../result.js";
-import { isSafeUrl, RESTART_START, type RelayDeps } from "./shared.js";
+import { RESTART_START, type RelayDeps } from "./shared.js";
 
 // openfabriq connect relay: deploys the relay with wrangler, or checks one already
 // deployed. Every service comes through it.

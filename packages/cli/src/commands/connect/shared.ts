@@ -30,8 +30,6 @@ export interface RelayDeps extends ConnectDeps {
 	signals?: Pick<NodeJS.Process, "once" | "off" | "exit">;
 }
 
-export { isSafeUrl } from "@openfabriq/runner";
-
 /** The relay this machine is connected to, when it has both its address and its token. */
 export function connectedRelay(): { url: string; token: string } | undefined {
 	const relay = readSecrets().relay;

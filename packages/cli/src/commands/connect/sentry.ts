@@ -1,5 +1,6 @@
 import {
 	errorText,
+	isSafeUrl,
 	SENTRY_URL,
 	secretsPath,
 	writeSecrets,
@@ -8,7 +9,6 @@ import type { CommandResult } from "../../result.js";
 import {
 	type ConnectDeps,
 	connectedRelay,
-	isSafeUrl,
 	NO_RELAY,
 	RESTART_START,
 	relayCall,

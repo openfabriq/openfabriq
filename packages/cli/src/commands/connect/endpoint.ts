@@ -2,13 +2,14 @@ import { sentenceList } from "@openfabriq/core";
 import {
 	carriesCredential,
 	errorText,
+	isSafeUrl,
 	PROVIDERS,
 	readSecrets,
 	secretsPath,
 	writeSecrets,
 } from "@openfabriq/runner";
 import type { CommandResult } from "../../result.js";
-import { type ConnectDeps, isSafeUrl } from "./shared.js";
+import type { ConnectDeps } from "./shared.js";
 
 // openfabriq connect endpoint <name> --url <base URL>: an OpenAI-compatible server (vLLM, Ollama,
 // a gateway) for the agents that run on opencode. The models it lists are named <name>/<model>.
