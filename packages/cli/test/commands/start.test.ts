@@ -19,6 +19,7 @@ import type { ApplyDeps } from "../../src/commands/apply/index.js";
 import {
 	announce,
 	plainStartLines,
+	runtimeFacts,
 	signInAddress,
 	startBlock,
 	wikiHint,
@@ -541,4 +542,40 @@ it("reads how many runs go at once from OPENFABRIQ_MAX_RUNS, and refuses a wrong
 		expect(() => maxRuns({ OPENFABRIQ_MAX_RUNS: wrong })).toThrow(
 			"OPENFABRIQ_MAX_RUNS takes a number of runs, from 1 to 32.",
 		);
+});
+
+it("says what each runtime runs on, naming the factories when only some use it", () => {
+	const factory = (runtime: string, model: string, agents = {}) =>
+		({ runtime, model, agents, automations: {} }) as unknown as Factory;
+	const login = "Claude: this machine's Claude Code login";
+	const onOpenCode = factory("opencode", "anthropic/claude-sonnet-5-5", {
+		reviewer: { name: "reviewer", model: "mistral/mistral-large-latest" },
+	});
+	expect(
+		runtimeFacts(
+			[
+				{ repository: "acme/web", factory: onOpenCode },
+				{ repository: "acme/api", factory: factory("claude-code", "sonnet") },
+			],
+			login,
+		),
+	).toEqual({
+		claude: `${login}, for acme/api`,
+		opencode: "OpenCode: on Anthropic and Mistral, for acme/web",
+	});
+	expect(
+		runtimeFacts([{ repository: "acme/web", factory: onOpenCode }], login),
+	).toEqual({ opencode: "OpenCode: on Anthropic and Mistral" });
+	// A factory not read yet counts as running on Claude Code.
+	expect(
+		runtimeFacts([{ repository: "acme/web", factory: undefined }], login),
+	).toEqual({ claude: login });
+	expect(
+		startBlock({
+			address: "http://127.0.0.1:4310/?token=abc",
+			watching: ["acme/web"],
+			everySeconds: 60,
+			opencode: "OpenCode: on Anthropic",
+		}).at(-1),
+	).toBe("  OpenCode  on Anthropic");
 });

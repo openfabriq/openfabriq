@@ -22,11 +22,11 @@ import type { CommandResult } from "../../result.js";
 import { secretWarnings } from "../../secret-warnings.js";
 import { dim, paint, styled } from "../../ui.js";
 import { type ApplyDeps, applyBeforeStart } from "../apply/index.js";
-import { runsOnClaudeCode } from "../prerequisites.js";
 import { updateNotice } from "../update.js";
 import {
 	announce,
 	plainStartLines,
+	runtimeFacts,
 	type StartFacts,
 	signInAddress,
 	wikiHint,
@@ -97,9 +97,13 @@ async function start(options: {
 		address: `http://127.0.0.1:${port}/?token=${readFileSync(studioTokenPath(), "utf8")}`,
 		watching: projects.map((p) => p.repository),
 		everySeconds: Math.round((options.intervalMs ?? 60_000) / 1000),
-		...(projects.some((p) => runsOnClaudeCode(readAppliedFactory(p.repository)))
-			? { claude: claudeLogin() }
-			: {}),
+		...runtimeFacts(
+			projects.map((p) => ({
+				repository: p.repository,
+				factory: readAppliedFactory(p.repository),
+			})),
+			claudeLogin(),
+		),
 		...(signIn ? { signIn } : {}),
 	};
 	// In a terminal, the studio's address leads, apart from the log; a pipe or Docker keeps the lines.
