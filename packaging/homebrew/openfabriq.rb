@@ -3,7 +3,7 @@
 # Formula for the openfabriq/homebrew-tap repository: brew install openfabriq/tap/openfabriq.
 # The tap's workflow keeps url and sha256 on npm's latest version, every hour; change the rest here, then copy it to the tap.
 class Openfabriq < Formula
-  desc "Run a software factory described in your repository, with your Claude Code"
+  desc "Run a software factory described in your repository, on Claude Code or OpenCode"
   homepage "https://openfabriq.dev"
   url "https://registry.npmjs.org/openfabriq/-/openfabriq-0.1.1.tgz"
   sha256 "b0e38a32d48fbab3c09d79979e9f8da2cad9e6dc63a3f8b48ac294356795e1b4"

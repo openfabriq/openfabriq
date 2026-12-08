@@ -71,10 +71,11 @@ writeFileSync(
 			name: "openfabriq",
 			version: manifest("cli").version,
 			description:
-				"Run a software factory described in an openfabriq/ folder of your repository, on your machine, with your Claude Code.",
+				"Run a software factory described in an openfabriq/ folder of your repository, on your machine or a server, with Claude Code or OpenCode.",
 			keywords: [
 				"claude-code",
 				"claude",
+				"opencode",
 				"ai-agents",
 				"coding-agents",
 				"software-factory",
