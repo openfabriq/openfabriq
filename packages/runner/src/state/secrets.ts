@@ -63,9 +63,18 @@ function readFile(): Secrets {
 	}
 }
 
-/** The variable of a provider's key: OPENFABRIQ_PROVIDER_<ID>_API_KEY, its id in capitals and _ for -. */
+/** The variable of a provider's key: OPENFABRIQ_PROVIDER_<ID>_API_KEY, its id in capitals and _ for - and . */
 export const providerKeyVariable = (id: string) =>
-	`OPENFABRIQ_PROVIDER_${id.toUpperCase().replaceAll("-", "_")}_API_KEY`;
+	`OPENFABRIQ_PROVIDER_${id.toUpperCase().replaceAll(/[-.]/g, "_")}_API_KEY`;
+
+/** A provider's key, saved under its id or, from the environment, under the id its variable names. */
+export const providerKey = (secrets: Secrets, id: string): string | undefined =>
+	(
+		secrets.providers?.[id] ??
+		Object.entries(secrets.providers ?? {}).find(
+			([saved]) => providerKeyVariable(saved) === providerKeyVariable(id),
+		)?.[1]
+	)?.api_key;
 
 export function readSecrets(env: NodeJS.ProcessEnv = process.env): Secrets {
 	const secrets = readFile();
@@ -80,9 +89,13 @@ export function readSecrets(env: NodeJS.ProcessEnv = process.env): Secrets {
 	for (const [name, value] of Object.entries(env)) {
 		const id = /^OPENFABRIQ_PROVIDER_(.+)_API_KEY$/.exec(name)?.[1];
 		if (!id || !value) continue;
+		// The environment wins over the saved key it names, whatever that id's - or . became.
+		const saved = Object.keys(secrets.providers ?? {}).find(
+			(key) => providerKeyVariable(key) === name,
+		);
 		secrets.providers = {
 			...secrets.providers,
-			[id.toLowerCase().replaceAll("_", "-")]: { api_key: value },
+			[saved ?? id.toLowerCase().replaceAll("_", "-")]: { api_key: value },
 		};
 	}
 	// The environment's gateway comes whole: the saved key belongs to the saved gateway.

@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { type Network, networkSites, type Tool } from "@openfabriq/core";
-import type { Secrets } from "../../state/secrets.js";
+import { providerKey, type Secrets } from "../../state/secrets.js";
 import { BRIDGE_SERVER } from "../mcp-bridge/server.js";
 import { OPENCODE_TOOLS } from "../tool-names.js";
 import { MORE_THAN_A_KEY, PROVIDERS } from "./providers.js";
@@ -78,7 +78,7 @@ export function modelProvider(
 	}
 	const known = PROVIDERS[id];
 	if (known) {
-		const key = connections.providers?.[id]?.api_key;
+		const key = providerKey(connections, id);
 		if (!key)
 			return {
 				problem: `model ${model} needs ${known.name}, not connected on this engine: run "openfabriq connect provider ${id}"`,
