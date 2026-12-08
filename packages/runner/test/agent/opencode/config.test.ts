@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, it } from "vitest";
 import {
 	conventionsFile,
@@ -204,6 +207,17 @@ it("gives the repository's own skills, .claude/skills, as Claude Code does, besi
 		"/w/.claude/skills/notes",
 	]);
 	expect(repoSkillFolders("/x", "/s", list)).toEqual([]);
+	// A link to a folder out of the repository is not one of its skills: OpenCode would read it.
+	const repo = realpathSync(mkdtempSync(join(tmpdir(), "openfabriq-skills-")));
+	const skills = join(repo, "w", ".claude", "skills");
+	mkdirSync(join(skills, "notes"), { recursive: true });
+	mkdirSync(join(repo, "outside"));
+	symlinkSync(join(repo, "outside"), join(skills, "away"));
+	symlinkSync(join(skills, "notes"), join(skills, "alias"));
+	expect(repoSkillFolders(join(repo, "w")).sort()).toEqual([
+		join(skills, "alias"),
+		join(skills, "notes"),
+	]);
 	const paths = (skills?: string, repoSkills?: string[]) =>
 		openCodeConfig({
 			model: "m/m",

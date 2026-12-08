@@ -3,6 +3,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { type Network, networkSites, type Tool } from "@openfabriq/core";
 import { providerKey, type Secrets } from "../../state/secrets.js";
+import { realPath, within } from "../guard.js";
 import { BRIDGE_SERVER } from "../mcp-bridge/server.js";
 import { OPENCODE_TOOLS } from "../tool-names.js";
 import { MORE_THAN_A_KEY, PROVIDERS } from "./providers.js";
@@ -127,8 +128,9 @@ function subfolders(dir: string): string[] {
 
 /**
  * The repository's own skills, where Claude Code finds them for an agent: .claude/skills/<name>,
- * but for those the agent has of its own. OpenCode loads every skill at once and keeps whichever
- * of two same-named skills it read last, so the agent's would not reliably win.
+ * but for those the agent has of its own, and a link out of the repository: OpenCode would read
+ * that folder. OpenCode loads every skill at once and keeps whichever of two same-named skills it
+ * read last, so the agent's would not reliably win.
  */
 export function repoSkillFolders(
 	cwd: string,
@@ -137,9 +139,11 @@ export function repoSkillFolders(
 ): string[] {
 	const folder = join(cwd, ".claude", "skills");
 	const own = new Set(agentSkills ? list(join(agentSkills, "skills")) : []);
+	const root = realPath(cwd);
 	return list(folder)
 		.filter((name) => !own.has(name))
-		.map((name) => join(folder, name));
+		.map((name) => join(folder, name))
+		.filter((path) => within(realPath(path), root));
 }
 
 /**

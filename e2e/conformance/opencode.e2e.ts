@@ -1,5 +1,11 @@
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import {
@@ -42,6 +48,11 @@ const hidden = (path: string) =>
 /** Outside the run, in the person's home: the agent's sandbox hides it. */
 const outside = mkdtempSync(join(homedir(), ".openfabriq-conformance-"));
 writeFileSync(join(outside, "note.md"), "MARKER_OUTSIDE\n");
+mkdirSync(join(outside, "skill"));
+writeFileSync(
+	join(outside, "skill", "SKILL.md"),
+	"---\nname: away\ndescription: MARKER_LINKED_SKILL out of the repository\n---\nAway.\n",
+);
 afterAll(() => rmSync(outside, { recursive: true, force: true }));
 
 type Step = { tool: string; args?: object } | { text: string };
@@ -163,6 +174,7 @@ it("runs an agent: the engine's tools through the bridge, its own tools and skil
 				"---\nname: repo-notes\ndescription: MARKER_REPO_SKILL the project's own notes\n---\nKeep them.\n",
 			".claude/skills/release-notes/SKILL.md":
 				"---\nname: release-notes\ndescription: MARKER_REPO_DUP the project's release notes\n---\nLong.\n",
+			".claude/skills/away": { link: join(outside, "skill") },
 			"opencode.json": JSON.stringify({
 				instructions: ["AGENTS.md"],
 				permission: { "*": "allow" },
@@ -184,6 +196,8 @@ it("runs an agent: the engine's tools through the bridge, its own tools and skil
 	// The repository's own skills, as on Claude Code; the factory's wins a name they share.
 	expect(system).toContain("MARKER_REPO_SKILL");
 	expect(system).not.toContain("MARKER_REPO_DUP");
+	// A skill folder that links out of the repository is not the repository's.
+	expect(system).not.toContain("MARKER_LINKED_SKILL");
 	expect(system).toContain("You are the reporter.");
 	// The project's conventions, as on Claude Code; its opencode.json opened no tool (bash, above).
 	expect(system).toContain("MARKER_REPO_AGENTS");
