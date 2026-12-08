@@ -454,6 +454,9 @@ it.skipIf(unavailable)(
 								`echo note > note.txt && echo "write worktree: ok" || echo "write worktree: refused"`,
 								`touch "${outside}" 2>/dev/null && echo "write outside: YES" || echo "write outside: no"`,
 								`echo x > "$TMPDIR/x" && echo "TMPDIR: $TMPDIR"`,
+								// zsh writes a here-document to a temp file of its own, outside TMPDIR.
+								`command -v zsh >/dev/null || echo "zsh heredoc: ok"`,
+								`command -v zsh >/dev/null && printf 'cat <<E\\nzsh heredoc: ok\\nE\\n' | zsh 2>&1`,
 								`ls ~/.claude >/dev/null 2>&1 && echo "read ~/.claude: YES" || echo "read ~/.claude: no"`,
 								`echo "off the list: $(curl -s -o /dev/null -w "%{http_connect}" --max-time 10 https://off-the-list.invalid/)"`,
 							].join("\n"),
@@ -480,6 +483,7 @@ it.skipIf(unavailable)(
 		// The run's temp folder, not the sandbox's own.
 		expect(shell).toMatch(/TMPDIR: \/.*(openfabriq-agent-|\/of-)/);
 		expect(shell).toContain("read ~/.claude: no");
+		expect(shell).toContain("zsh heredoc: ok");
 		// The sandbox's proxy refuses a site off the network (403), offline or not.
 		expect(shell).toContain("off the list: 403");
 		expect(proposed).toEqual(["From the sandbox."]);

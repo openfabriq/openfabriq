@@ -322,7 +322,7 @@ it("says when OpenCode is missing or another version", async () => {
 		"! OpenCode 1.20.0: the engine was tried on 1.19.6, which npm install -g opencode-ai@1.19.6 installs",
 	);
 	expect(other.output).toContain(
-		"! ripgrep (rg) is not installed: OpenCode's skill tool needs it",
+		"! ripgrep (rg) is not installed: OpenCode's grep and skill tools need it",
 	);
 });
 

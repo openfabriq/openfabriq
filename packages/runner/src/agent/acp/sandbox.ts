@@ -39,8 +39,9 @@ export async function inSandbox(
 	const [node = process.execPath, ...args] = sandboxProcess(
 		config,
 		[
-			// The sandbox hands its own TMPDIR and NO_PROXY: the run's replace them.
-			`export TMPDIR=${quote(temp)} NO_PROXY=${DIRECT} no_proxy=${DIRECT}`,
+			// The sandbox hands its own TMPDIR and NO_PROXY: the run's replace them. zsh writes its
+			// here-documents under TMPPREFIX, /tmp/zsh unless set, where the sandbox refuses.
+			`export TMPDIR=${quote(temp)} TMPPREFIX=${quote(`${temp}/zsh`)} NO_PROXY=${DIRECT} no_proxy=${DIRECT}`,
 			`exec ${[command.command, ...command.args].map(quote).join(" ")}`,
 		].join("\n"),
 	);

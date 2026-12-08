@@ -220,7 +220,7 @@ async function importedSkillLines(
 
 /**
  * For the agents that run on opencode: OpenCode at the version the engine was tried on, ripgrep for
- * its skill tool, and each of their models' provider connected on this machine.
+ * its grep and skill tools, and each of their models' provider connected on this machine.
  */
 async function openCodeLines(
 	factory: Factory,
@@ -247,7 +247,7 @@ async function openCodeLines(
 	];
 	if (!(await found("rg")))
 		lines.push(
-			"! ripgrep (rg) is not installed: OpenCode's skill tool needs it",
+			"! ripgrep (rg) is not installed: OpenCode's grep and skill tools need it",
 		);
 	const connections = readSecrets();
 	for (const model of [...models].sort()) {

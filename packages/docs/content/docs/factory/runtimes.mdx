@@ -40,7 +40,7 @@ model: opus
 npm install -g opencode-ai@1.19.6
 ```
 
-The engine is tried on that version; `openfabriq doctor` says when yours differs, and checks ripgrep (`rg`), which OpenCode's skill tool needs. The [Docker image](/deployment/docker/) has both. A factory whose work all runs on OpenCode, its native automations included, needs no Claude Code: `doctor` and `start` ask nothing of it, `openfabriq init` writes the factory with you in OpenCode when Claude Code is not installed (or with `--runtime opencode`), and on a [server](/deployment/docker/) the Claude credentials stay empty.
+The engine is tried on that version; `openfabriq doctor` says when yours differs, and checks ripgrep (`rg`), which OpenCode's grep and skill tools need. The [Docker image](/deployment/docker/) has both. A factory whose work all runs on OpenCode, its native automations included, needs no Claude Code: `doctor` and `start` ask nothing of it, `openfabriq init` writes the factory with you in OpenCode when Claude Code is not installed (or with `--runtime opencode`), and on a [server](/deployment/docker/) the Claude credentials stay empty.
 
 ## Connect a provider
 
