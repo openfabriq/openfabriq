@@ -25,7 +25,7 @@ Set them for the process that runs the engine, and for every `openfabriq` comman
 | --- | --- |
 | `projects/<owner>/<repo>/factory/` | The applied factory: the copy made by `openfabriq apply`, the one that runs |
 | `projects/<owner>/<repo>/` | The engine's clone of the repository, the queue, the runs and their transcripts, the chat history, and learning's lessons |
-| `secrets/engine_secrets.json` | The tokens saved by `openfabriq connect`, and the GitHub App's key (mode `0600`). An engine that kept them in `secrets.json` moves them here at its next start |
+| `secrets/engine_secrets.json` | The tokens saved by `openfabriq connect`, and the GitHub App's key (mode `0600`). openfabriq moves them here from `secrets.json` the first time a newer version reads them: restart `start` right after an update |
 | `secrets/<owner>/<repo>.env` | The secret values saved by `openfabriq secret set` |
 
 - `plan`, `apply`, `start`, `status`, `run`, `connect` and `secret set` must all see the same `OPENFABRIQ_HOME`: a command run without it reads and writes `~/.openfabriq` instead.

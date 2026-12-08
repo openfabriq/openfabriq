@@ -102,7 +102,7 @@ It runs `brew upgrade openfabriq` for Homebrew, otherwise `npm install -g openfa
 | The [Claude Code plugin](/getting-started/install/#the-claude-code-plugin) | `claude plugin marketplace update openfabriq && claude plugin update openfabriq@openfabriq` |
 | On a server | see [Docker](/deployment/docker/#keep-it-up-to-date) |
 
-Then restart `start`. If the format changed, the studio and `plan` say the applied factory no longer loads: run `openfabriq validate`, fix what it lists, and `apply` again.
+Then restart `start`, before any other `openfabriq` command: a newer version may move files of `~/.openfabriq` the running engine still reads, such as its tokens. If the format changed, the studio and `plan` say the applied factory no longer loads: run `openfabriq validate`, fix what it lists, and `apply` again.
 
 ## Where files are kept
 
