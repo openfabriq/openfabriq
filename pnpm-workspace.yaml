@@ -1,3 +1,12 @@
 packages:
   - "packages/*"
   - "e2e"
+
+# Patched versions of transitive dependencies that have a security advisory. Remove a line once
+# the packages that pull it in depend on a patched version themselves.
+overrides:
+  cross-spawn@<7.1.1: ^7.1.1
+  dompurify@<3.5.0: ^3.5.0
+  minimatch@>=10.0.0 <11.0.8: ^11.0.8
+  node-forge@<1.4.4: ^1.4.4
+  qs@<6.16.1: ^6.16.1
