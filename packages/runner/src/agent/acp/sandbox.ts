@@ -12,8 +12,8 @@ import {
 	machineSockets,
 	otherRuns,
 	otherSessions,
-	sharedGit,
 	sharedRefs,
+	worktreeGitWrites,
 } from "../sandbox.js";
 import type { AcpCommand } from "./client.js";
 
@@ -55,7 +55,6 @@ export function sandboxedAcp(
 	temp: string,
 	modelHosts: string[],
 ): Promise<AcpCommand> {
-	const git = sharedGit(run.cwd);
 	const config = agentSandbox({
 		cwd: run.cwd,
 		temp,
@@ -63,7 +62,7 @@ export function sandboxedAcp(
 		modelHosts,
 		engineSecrets: engineSecretPaths(),
 		hidden: [...otherRuns(run.cwd), ...otherSessions(run.cwd)],
-		...(git ? { git } : {}),
+		git: worktreeGitWrites(run.cwd),
 		refs: sharedRefs(run.cwd),
 		...(process.platform === "linux"
 			? { sockets: machineSockets(run.cwd, temp) }

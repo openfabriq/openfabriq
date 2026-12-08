@@ -909,9 +909,14 @@ it("tells where a reviewer that follows the agent it reviews sends the change", 
 			"when:\n  issue.labeled: { labels: [build] }\nagent: implementer\nreviewed_by: checker\ncan: [create_pull_request]",
 		),
 	});
-	expect(planChanges(sdlc(), after, [], NO_FILES).security).toEqual(
+	const { security } = planChanges(sdlc(), after, [], NO_FILES);
+	expect(security).toEqual(
 		expect.arrayContaining([
 			"~ agent checker, reviewing implementer, runs on opencode, model openai/gpt-4.1 (was claude-code, model sonnet): the change it reads goes to openai",
 		]),
+	);
+	// It never runs on the factory's runtime: no line of its own says it does.
+	expect(security).not.toContainEqual(
+		expect.stringContaining("+ agent checker runs"),
 	);
 });

@@ -54,21 +54,45 @@ export function followingReviewers<A extends Settings & { name: string }>(
 export function runtimePlaces(
 	factory: Parameters<typeof followingReviewers>[0],
 ): { runtime: Runtime; model: string | undefined }[] {
-	const following = followingReviewers(factory);
-	// A reviewer that only follows runs nowhere of its own: its model fits the runtime it follows.
-	const onlyFollows = (name: string) =>
-		following.some((f) => f.reviewer.name === name) &&
-		!Object.values(factory.automations).some((a) => a.agent === name);
 	return [
 		{ runtime: factoryRuntime(factory), model: factoryModel(factory) },
 		...Object.values(factory.agents)
-			.filter((agent) => !onlyFollows(agent.name))
+			.filter((agent) => !followedPlace(factory, agent.name))
 			.map((agent) => ({
 				runtime: agentRuntime(agent, factory),
 				model: agentModel(agent, factory),
 			})),
-		...following.map(({ runtime, model }) => ({ runtime, model })),
+		...followingReviewers(factory).map(({ runtime, model }) => ({
+			runtime,
+			model,
+		})),
 	];
+}
+
+/**
+ * Where an agent runs that is only ever a reviewer, of agents all on another runtime than its own:
+ * the runtime of the first it reviews. Undefined for any other agent, which runs where it would alone.
+ */
+export function followedPlace(
+	factory: Parameters<typeof followingReviewers>[0],
+	name: string,
+): { runtime: Runtime; model: string | undefined } | undefined {
+	const agent = factory.agents[name];
+	const automations = Object.values(factory.automations);
+	if (!agent || agent.runtime || automations.some((a) => a.agent === name))
+		return undefined;
+	const reviewed = automations.flatMap((a) => {
+		const author = a.reviewedBy === name ? factory.agents[a.agent] : undefined;
+		return author ? [author] : [];
+	});
+	const own = agentRuntime(agent, factory);
+	const [first] = reviewed;
+	if (!first || reviewed.some((r) => agentRuntime(agent, factory, r) === own))
+		return undefined;
+	return {
+		runtime: agentRuntime(agent, factory, first),
+		model: agentModel(agent, factory, first),
+	};
 }
 
 /** The models the factory's work runs on with `runtime`, each once. */
@@ -158,7 +182,7 @@ export function runtimeProblems(
 	return problem ? [problem] : [];
 }
 
-/** An agent an automation starts, without its own runtime, runs on the factory's: its model must fit there. */
+/** An agent without its own runtime that runs on the factory's (started, or reviewing an agent there): its model must fit there. */
 export function startedProblem(
 	agent: Settings,
 	factory: Settings,

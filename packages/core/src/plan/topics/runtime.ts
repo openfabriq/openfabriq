@@ -2,6 +2,7 @@ import {
 	agentModel,
 	agentRuntime,
 	factoryRuntime,
+	followedPlace,
 	followingReviewers,
 	providerOf,
 } from "../../factory/runtime.js";
@@ -75,6 +76,8 @@ export function runtimeChanges(
 		x.name.localeCompare(y.name),
 	);
 	for (const agent of agents) {
+		// A reviewer that only follows the agents it reviews: the reviewers' lines below say where.
+		if (followedPlace(after, agent.name)) continue;
 		const previous = before?.agents[agent.name];
 		const place = agentPlace(agent, after);
 		const was = previous && before ? agentPlace(previous, before) : now;

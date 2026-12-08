@@ -298,16 +298,32 @@ export function machineSockets(
 	];
 }
 
-/** The git folder a linked worktree shares with the engine's clone, or undefined for another folder. */
-export function sharedGit(cwd: string): string | undefined {
+/** A linked worktree's own folder in the clone's .git/worktrees, or undefined for another folder. */
+function worktreeAdmin(cwd: string): string | undefined {
 	try {
 		const gitdir = readFileSync(join(cwd, ".git"), "utf8").match(
 			/^gitdir: (.+)$/m,
 		)?.[1];
-		return gitdir ? resolve(gitdir.trim(), "..", "..") : undefined;
+		return gitdir ? resolve(gitdir.trim()) : undefined;
 	} catch {
 		return undefined;
 	}
+}
+
+/** The git folder a linked worktree shares with the engine's clone, or undefined for another folder. */
+export function sharedGit(cwd: string): string | undefined {
+	const admin = worktreeAdmin(cwd);
+	return admin ? resolve(admin, "..", "..") : undefined;
+}
+
+/**
+ * What git writes for a detached worktree: the objects it shares, and its own folder (HEAD, index).
+ * The other runs' folders sit beside it: a run that wrote their HEAD or index would push its code
+ * under their name.
+ */
+export function worktreeGitWrites(cwd: string): string[] {
+	const admin = worktreeAdmin(cwd);
+	return admin ? [join(admin, "..", "..", "objects"), admin] : [];
 }
 
 /**
@@ -426,8 +442,9 @@ const RUNTIME_SETTINGS = [
 /**
  * The sandbox of an agent's whole process, for a runtime other than Claude Code: the runtime, its
  * tools and its shell. It reads the machine but not its secrets, any runtime's settings, nor the
- * other runs; writes its worktree, the run's temp folder (where the runtime's own state is) and the
- * git folder it shares with the clone, but never origin's refs; and reaches the sites of `network`
+ * other runs; writes its worktree, the run's temp folder (where the runtime's own state is) and what
+ * git writes for a detached worktree (worktreeGitWrites), never another run's HEAD or index nor
+ * origin's refs; and reaches the sites of `network`
  * and its model's hosts. The engine's MCP bridge listens in the temp folder. On Linux it opens any
  * Unix socket, and `sockets`, the machine's, are hidden from it.
  */
@@ -439,7 +456,7 @@ export function agentSandbox(sandbox: {
 	engineSecrets: string[];
 	/** The other runs (otherRuns) and Claude Code sessions. */
 	hidden: string[];
-	git?: string;
+	git: string[];
 	refs: string[];
 	sockets?: string[];
 }): SandboxRuntimeConfig {
@@ -448,11 +465,7 @@ export function agentSandbox(sandbox: {
 		...sandbox,
 		domains:
 			sites === "any" ? ["*"] : [...new Set([...sites, ...sandbox.modelHosts])],
-		allowWrite: [
-			sandbox.cwd,
-			sandbox.temp,
-			...(sandbox.git ? [sandbox.git] : []),
-		],
+		allowWrite: [sandbox.cwd, sandbox.temp, ...sandbox.git],
 		denyWrite: sandbox.refs,
 	});
 }

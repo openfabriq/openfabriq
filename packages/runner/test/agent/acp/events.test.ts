@@ -51,15 +51,17 @@ it("allows a call only of a kind the agent's tools allow, and refuses when there
 	});
 });
 
-it("counts only a cost in USD, and says why a turn the runtime cancelled failed", () => {
-	const usage = (currency: string) =>
+it("counts only a cost in USD, not a zero, and says why a turn the runtime cancelled failed", () => {
+	const usage = (currency: string, amount = 3) =>
 		({
 			sessionUpdate: "usage_update",
 			used: 1,
 			size: 2,
-			cost: { amount: 3, currency },
+			cost: { amount, currency },
 		}) as SessionUpdate;
 	expect(sessionCost(usage("USD"))).toBe(3);
+	// A model without a price in the catalog: the run counts its budget, not a free run.
+	expect(sessionCost(usage("USD", 0))).toBeUndefined();
 	expect(sessionCost(usage("credits"))).toBeUndefined();
 	expect(stopFailure("cancelled")).toBe("the runtime cancelled the turn");
 	expect(stopFailure("end_turn")).toBeUndefined();

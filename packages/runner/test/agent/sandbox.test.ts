@@ -1,3 +1,6 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, it } from "vitest";
 import {
 	agentSandbox,
@@ -5,6 +8,7 @@ import {
 	hiddenFromChat,
 	loopbackModelHost,
 	otherRuns,
+	worktreeGitWrites,
 } from "../../src/agent/sandbox.js";
 
 const paths = {
@@ -12,11 +16,14 @@ const paths = {
 	temp: "/t",
 	engineSecrets: ["/e/secrets.json"],
 	hidden: ["/e/projects/a/b/worktrees/other", "/tmp/claude-501/-other"],
-	git: "/e/projects/a/b/repo/.git",
+	git: [
+		"/e/projects/a/b/repo/.git/objects",
+		"/e/projects/a/b/repo/.git/worktrees/w",
+	],
 	refs: ["/e/projects/a/b/repo/.git/refs/remotes"],
 };
 
-it("the agent's whole process writes its worktree, its temp and the shared git folder, and reads no secret nor any runtime's machine settings", () => {
+it("the agent's whole process writes its worktree, its temp and its own part of the shared git folder, and reads no secret nor any runtime's machine settings", () => {
 	expect(
 		agentSandbox({
 			...paths,
@@ -48,7 +55,12 @@ it("the agent's whole process writes its worktree, its temp and the shared git f
 				"/e/projects/a/b/worktrees/other",
 				"/tmp/claude-501/-other",
 			],
-			allowWrite: ["/w", "/t", "/e/projects/a/b/repo/.git"],
+			allowWrite: [
+				"/w",
+				"/t",
+				"/e/projects/a/b/repo/.git/objects",
+				"/e/projects/a/b/repo/.git/worktrees/w",
+			],
 			// It commits, but never moves origin's refs nor changes the clone's config.
 			denyWrite: ["/e/projects/a/b/repo/.git/refs/remotes"],
 		},
@@ -164,4 +176,14 @@ it("the chat's whole process writes only its temp folder and its state, reaches 
 			denyWrite: [],
 		},
 	});
+});
+
+it("git writes a worktree's objects and its own folder in the clone, never the other runs' folders", () => {
+	const cwd = mkdtempSync(join(tmpdir(), "openfabriq-worktree-"));
+	writeFileSync(join(cwd, ".git"), "gitdir: /c/repo/.git/worktrees/run-1\n");
+	expect(worktreeGitWrites(cwd)).toEqual([
+		"/c/repo/.git/objects",
+		"/c/repo/.git/worktrees/run-1",
+	]);
+	expect(worktreeGitWrites(tmpdir())).toEqual([]);
 });

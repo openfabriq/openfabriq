@@ -138,6 +138,8 @@ export function acpAgent(
 					? [text(run.prompt)]
 					: [text(run.instructions), text(run.prompt)];
 			for (let round = 0; ; round++) {
+				// The time ran out while the runtime started: no prompt, no cost.
+				if (state.limit) break;
 				const response = await api.request("session/prompt", {
 					sessionId,
 					prompt,

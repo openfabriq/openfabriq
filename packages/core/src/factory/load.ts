@@ -23,6 +23,7 @@ import { importedSkillsProblems } from "./imported.js";
 import { readLearning } from "./learning.js";
 import {
 	agentRuntime,
+	factoryRuntime,
 	reviewerProblem,
 	runtimeProblems,
 	startedProblem,
@@ -157,10 +158,21 @@ export function loadFactory(files: FactoryFiles): {
 			...(a.reviewedBy ? [a.reviewedBy] : []),
 		]),
 	);
-	const started = new Set(Object.values(automations).map((a) => a.agent));
+	// What runs on the factory's runtime: each agent an automation starts, and each reviewer of an agent there.
+	const onFactory = new Set(
+		Object.values(automations).flatMap((a) => {
+			const reviewer = agents[a.reviewedBy ?? ""];
+			const author = agents[a.agent];
+			return reviewer &&
+				author &&
+				agentRuntime(reviewer, fields, author) === factoryRuntime(fields)
+				? [a.agent, reviewer.name]
+				: [a.agent];
+		}),
+	);
 	for (const [name, path] of agentFiles) {
 		const agent = agents[name];
-		const unfit = agent && started.has(name) && startedProblem(agent, fields);
+		const unfit = agent && onFactory.has(name) && startedProblem(agent, fields);
 		if (unfit) errors.push({ file: path, message: unfit });
 	}
 	for (const [name, path] of agentFiles)

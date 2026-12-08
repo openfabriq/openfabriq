@@ -75,9 +75,13 @@ export const fromModel = (update: SessionUpdate) =>
 	update.sessionUpdate === "agent_thought_chunk" ||
 	update.sessionUpdate === "tool_call";
 
-/** The session's cost so far, in USD: a cost in another unit is not one the budget can count. */
+/**
+ * The session's cost so far, in USD: a cost in another unit is not one the budget can count, and
+ * zero is a model without a price in the runtime's catalog, not a free one.
+ */
 export function sessionCost(update: SessionUpdate): number | undefined {
-	if (update.sessionUpdate !== "usage_update" || !update.cost) return undefined;
+	if (update.sessionUpdate !== "usage_update" || !update.cost?.amount)
+		return undefined;
 	return update.cost.currency === "USD" ? update.cost.amount : undefined;
 }
 

@@ -61,6 +61,7 @@ export {
 	agentRuntime,
 	factoryModel,
 	factoryRuntime,
+	followedPlace,
 	modelsOn,
 	providerOf,
 	runtimePlaces,

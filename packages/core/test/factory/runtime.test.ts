@@ -4,6 +4,7 @@ import { loadFactory } from "../../src/factory/load.js";
 import {
 	agentModel,
 	agentRuntime,
+	followedPlace,
 	runtimePlaces,
 } from "../../src/factory/runtime.js";
 import type { FactoryFiles } from "../../src/factory/types.js";
@@ -176,6 +177,46 @@ describe("runtime", () => {
 				),
 			),
 		).toEqual([]);
+	});
+
+	it("checks a reviewer's model on the factory's runtime, where it reviews an agent that runs there", () => {
+		const critic = (factory: string, agent: string, reviewer: string) =>
+			files(factory, agent, {
+				"agents/critic/agent.md": `---\ndescription: Reviews\ntools: [read]\n${reviewer}---\nReview.\n`,
+				"automations/run/automation.md":
+					"---\nwhen: issue.opened\nagent: worker\nreviewed_by: critic\ncan: [create_pull_request]\n---\nGo.\n",
+			});
+		expect(messages(critic("", "", "model: mistral/m\n"))).toEqual([
+			'agents/critic/agent.md: model "mistral/m" is not a model of claude-code, which runs Claude models like sonnet: add runtime: opencode to run it there',
+		]);
+		expect(
+			messages(
+				critic("runtime: opencode\nmodel: mistral/m\n", "", "model: sonnet\n"),
+			),
+		).toEqual([
+			'agents/critic/agent.md: model "sonnet" is not a model of opencode, which names a provider and its model, like mistral/mistral-large-latest',
+		]);
+	});
+
+	it("places a reviewer that only follows where it runs, in plan and runtimePlaces", () => {
+		const { factory } = loadFactory(
+			files("runtime: opencode\nmodel: mistral/m\n", "runtime: claude-code\n", {
+				"agents/critic/agent.md":
+					"---\ndescription: Reviews\ntools: [read]\nmodel: sonnet\n---\nReview.\n",
+				"automations/run/automation.md":
+					"---\nwhen: issue.opened\nagent: worker\nreviewed_by: critic\ncan: [create_pull_request]\n---\nGo.\n",
+			}),
+		);
+		if (!factory) throw new Error("no factory");
+		expect(followedPlace(factory, "critic")).toEqual({
+			runtime: "claude-code",
+			model: "sonnet",
+		});
+		expect(followedPlace(factory, "worker")).toBeUndefined();
+		expect(runtimePlaces(factory)).not.toContainEqual({
+			runtime: "opencode",
+			model: "sonnet",
+		});
 	});
 
 	it("says each wrong runtime and model of a factory", () => {

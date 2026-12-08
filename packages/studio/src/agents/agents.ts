@@ -8,6 +8,7 @@ import {
 	type FactoryFiles,
 	factoryModel,
 	factoryRuntime,
+	followedPlace,
 	nextRun,
 	resourceFolder,
 } from "@openfabriq/core";
@@ -64,9 +65,11 @@ export function agentsView(
 			.sort((a, b) => rank(a.name) - rank(b.name))
 			.map((agent) => ({
 				...agent,
-				// Where it runs, written or followed: the factory's, else its runtime's default model.
-				runtime: agentRuntime(agent, factory),
-				model: agentModel(agent, factory),
+				// Where it runs, written or followed: a reviewer that only follows runs where the agent it reviews does.
+				...(followedPlace(factory, agent.name) ?? {
+					runtime: agentRuntime(agent, factory),
+					model: agentModel(agent, factory),
+				}),
 				automations: automations
 					.filter((a) => a.agent === agent.name)
 					.map(withSchedules),
