@@ -503,7 +503,8 @@ it.skipIf(unavailable)(
 		const shell = String(received.find((r) => r.shell)?.shell);
 		expect(result.status, shell).toBe("succeeded");
 		expect(shell).toContain("write worktree: ok");
-		expect(shell).toContain("write outside: no");
+		// Not "write outside: no": on Linux the sandbox hides /tmp's other entries, this folder too,
+		// under an empty folder of its own, where the write lands and is gone with the sandbox.
 		expect(existsSync(outside)).toBe(false);
 		// The run's temp folder, not the sandbox's own.
 		expect(shell).toMatch(/TMPDIR: \/.*(openfabriq-agent-|\/of-)/);

@@ -381,10 +381,6 @@ export async function launchAgent(step: AgentLaunch): Promise<{
 	};
 }
 
-/**
- * The reviewer's prompt: the run's subject as data, the change to read, the pull request or push
- * the author proposes (its description is part of what goes out), and the previous findings.
- */
 /** The agent's model. validate refuses an agent without one: none here, and the run fails saying why. */
 function modelOf(model: string | undefined, agent: string): string {
 	if (model === undefined)
@@ -394,6 +390,10 @@ function modelOf(model: string | undefined, agent: string): string {
 	return model;
 }
 
+/**
+ * The reviewer's prompt: the run's subject as data, the change to read, the pull request or push
+ * the author proposes (its description is part of what goes out), and the previous findings.
+ */
 function reviewPrompt(
 	step: AgentLaunch,
 	reviewer: Agent,

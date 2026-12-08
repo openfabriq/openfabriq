@@ -6,7 +6,7 @@ export function isSafeUrl(url: string): boolean {
 	return (
 		parsed?.protocol === "https:" ||
 		(parsed?.protocol === "http:" &&
-			["localhost", "127.0.0.1"].includes(parsed.hostname))
+			["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname))
 	);
 }
 

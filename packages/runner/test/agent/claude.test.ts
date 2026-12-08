@@ -360,10 +360,16 @@ it("clears its time limit and removes its temp folder when a run cannot be prepa
 			}),
 		).rejects.toThrow("EACCES");
 		expect(vi.getTimerCount()).toBe(0);
-		// The runs' parent stays, closed to listing: open it to see the run's folder is gone.
-		const parent = join(temps, `of-${(process.getuid?.() ?? 0).toString(36)}`);
-		chmodSync(parent, 0o700);
-		expect(readdirSync(parent)).toEqual([]);
+		// The runs' parent stays, closed to listing: open it to see the run's folder is gone. On Linux
+		// it is /tmp/of-<uid>, which the other tests' runs share at the same time.
+		if (process.platform !== "linux") {
+			const parent = join(
+				temps,
+				`of-${(process.getuid?.() ?? 0).toString(36)}`,
+			);
+			chmodSync(parent, 0o700);
+			expect(readdirSync(parent)).toEqual([]);
+		}
 	} finally {
 		realPathFails = false;
 		vi.unstubAllEnvs();
