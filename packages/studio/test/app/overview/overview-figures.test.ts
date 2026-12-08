@@ -22,6 +22,7 @@ const metrics = (over: Partial<Metrics> = {}): Metrics => ({
 	cost: {
 		totalUsd: 0,
 		chatUsd: 0,
+		estimatedUsd: 0,
 		byAgent: [],
 		byOutcome: { merged: 0, open: 0, closed: 0, failed: 0, other: 0 },
 	},

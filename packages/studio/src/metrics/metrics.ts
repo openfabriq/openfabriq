@@ -35,6 +35,8 @@ export interface Metrics {
 	cost: {
 		totalUsd: number;
 		chatUsd: number;
+		/** Of the runs' cost, what a runtime estimated or counted as a whole budget: not measured. */
+		estimatedUsd: number;
 		byAgent: { agent: string; usd: number; runs: number }[];
 		/**
 		 * What came of the money the runs spent, the chat apart: the work on a pull request the factory opened,
@@ -470,6 +472,10 @@ export function computeMetrics(
 		cost: {
 			totalUsd: shown.reduce((sum, r) => sum + (r.costUsd ?? 0), 0) + chatUsd,
 			chatUsd,
+			estimatedUsd: shown.reduce(
+				(sum, r) => sum + (r.costBasis ? (r.costUsd ?? 0) : 0),
+				0,
+			),
 			byAgent: costByAgent(shown),
 			byOutcome: costByOutcome(shown, states),
 		},

@@ -79,9 +79,15 @@ export function Spending({ m }: { m: Metrics }) {
 					}
 				>
 					<Figure value={money(m.cost.totalUsd)}>
-						{m.cost.chatUsd > 0
-							? `${money(m.cost.chatUsd)} of it in chat`
-							: "agents and chat"}
+						{[
+							m.cost.chatUsd > 0
+								? `${money(m.cost.chatUsd)} of it in chat`
+								: "agents and chat",
+							// OpenCode's runs: the list price, or the whole budget of a model without one.
+							...(m.cost.estimatedUsd > 0
+								? [`${money(m.cost.estimatedUsd)} estimated`]
+								: []),
+						].join(" · ")}
 					</Figure>
 				</Card>
 				<Card title="Cost per run">

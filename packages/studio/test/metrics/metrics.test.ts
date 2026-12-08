@@ -58,6 +58,7 @@ const RUNS: RunRecord[] = [
 		agent: "reviewer",
 		durationMs: 30_000,
 		costUsd: 0.5,
+		costBasis: "estimate",
 		outputs: [
 			{ action: "add_labels", summary: "needs-human", status: "applied" },
 			{
@@ -101,6 +102,8 @@ it("counts runs, durations and costs over the last 7 days", () => {
 	expect(m.averageDurationMs).toBe(60_000);
 	expect(m.agentTimeMs).toBe(180_000);
 	expect(m.cost.totalUsd).toBe(3);
+	// The reviewer's run is OpenCode's estimate, not a measure.
+	expect(m.cost.estimatedUsd).toBe(0.5);
 	expect(m.cost.byAgent).toEqual([
 		{ agent: "implementer", usd: 2.5, runs: 4 },
 		{ agent: "reviewer", usd: 0.5, runs: 1 },
