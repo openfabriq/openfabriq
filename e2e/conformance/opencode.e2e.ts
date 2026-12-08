@@ -136,7 +136,7 @@ it("is the version the engine is tried on", () => {
 	);
 });
 
-it("runs an agent: the engine's tools through the bridge, its own tools and skills only, never the repository's settings, and no price for an endpoint", async () => {
+it("runs an agent: the engine's tools through the bridge, its own tools and skills only, the project's conventions but never the repository's settings, and no price for an endpoint", async () => {
 	await model([
 		{
 			tool: "openfabriq_create_issue",
@@ -178,7 +178,8 @@ it("runs an agent: the engine's tools through the bridge, its own tools and skil
 	// The agent's skills, listed for OpenCode's skill tool.
 	expect(system).toContain("MARKER_SKILL");
 	expect(system).toContain("You are the reporter.");
-	expect(system).not.toContain("MARKER_REPO_AGENTS");
+	// The project's conventions, as on Claude Code; its opencode.json opened no tool (bash, above).
+	expect(system).toContain("MARKER_REPO_AGENTS");
 	expect(requests().every((r) => r.auth === "Bearer <key>")).toBe(true);
 	// An endpoint has no price: the run counts its whole usd_per_run.
 	expect(done?.costUsd).toBe(1);

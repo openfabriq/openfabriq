@@ -9,6 +9,7 @@ import { credentialFreeEnv, ENGINE_AUTHOR } from "../env.js";
 import type { AgentRuntime } from "../port.js";
 import {
 	type Connections,
+	conventionsFile,
 	modelProvider,
 	openCodeConfig,
 	openCodeEnv,
@@ -87,6 +88,7 @@ function openCodeStart(
 		provider: found.provider,
 		providerId: found.id,
 		instructions,
+		conventions: conventionsFile(cwd),
 		...access,
 	});
 	const file = env.OPENCODE_CONFIG as string;

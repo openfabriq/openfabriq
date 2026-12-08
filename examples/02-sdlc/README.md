@@ -49,7 +49,7 @@ Beyond the tests and the screenshots, the implementer's pull request description
 
 1. Copy the `openfabriq/` folder to the root of your repository.
 2. In `factory.yaml`, replace `repository` and `maintainers`, the `setup` and `commands` with your project's own, and the Sentry `organization` and `project`.
-3. Put your stack, commands and conventions in your repository's `CLAUDE.md`, which every agent reads first. In the skills, use your real test commands and the command that starts your app. Nothing to see in a browser (an API, a library)? Delete `skills/browser-evidence/` and the steps that name it in the implementer and the reviewer.
+3. Put your stack, commands and conventions in your repository's `CLAUDE.md` (or `AGENTS.md`), which every agent reads first. In the skills, use your real test commands and the command that starts your app. Nothing to see in a browser (an API, a library)? Delete `skills/browser-evidence/` and the steps that name it in the implementer and the reviewer.
 4. Run `openfabriq plan`: it lists the labels it will create (`ready-for-agent`, `needs-info`, `needs-investigation`, `needs-human`, `ready-to-merge` and `risk:low`, `risk:medium`, `risk:high`, which the engine puts on the pull requests the reviewer approved, and the kinds of work `bug`, `feature`, `docs`, `chore` when the repository lacks them), and, as security changes, the Sentry integration, the webhook and the MCP server.
 5. `openfabriq apply`.
 6. Connect the services, on the machine that runs the engine:

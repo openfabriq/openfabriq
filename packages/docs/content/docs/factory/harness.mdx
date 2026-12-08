@@ -266,7 +266,7 @@ It fails at once, with a message that names it ([the messages](/reference/troubl
 
 ## Project instructions
 
-Agents read the `CLAUDE.md` at the root of the checkout, as Claude Code does, or `AGENTS.md` when there is no `CLAUDE.md`; never both. Only the repository's settings are loaded, never the machine's (`~/.claude/`).
+Agents read the `CLAUDE.md` at the root of the checkout, or `AGENTS.md` when there is no `CLAUDE.md`; never both, and whatever their [runtime](/factory/runtimes/). Only the repository's settings are loaded, never the machine's (`~/.claude/`).
 
 Keep there what holds for any work on the code: the stack, the commands, the layout, the conventions. What concerns one agent goes in its brief; one task, in its automation.
 

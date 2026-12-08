@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { type Network, networkSites, type Tool } from "@openfabriq/core";
 import type { Secrets } from "../../state/secrets.js";
@@ -97,6 +98,20 @@ export function modelProvider(
 	};
 }
 
+/**
+ * The project's conventions, as an agent on Claude Code reads them: CLAUDE.md at the root of the
+ * working folder, else AGENTS.md. The engine keeps OpenCode off the repository's settings, so it
+ * names the file in the run's instructions.
+ */
+export function conventionsFile(
+	cwd: string,
+	exists: (path: string) => boolean = existsSync,
+): string | undefined {
+	return ["CLAUDE.md", "AGENTS.md"]
+		.map((name) => join(cwd, name))
+		.find((path) => exists(path));
+}
+
 /** OpenCode's permissions for each of the agent's tools: any other is denied, and absent from the model's list. */
 const PERMISSIONS: Record<Tool, string[]> = {
 	read: ["read", "glob", "grep", "list"],
@@ -116,6 +131,8 @@ export function openCodeConfig(run: {
 	network: Network;
 	/** The file of the agent's instructions, added to OpenCode's own prompt. */
 	instructions: string;
+	/** The project's conventions file, read before the agent's instructions. */
+	conventions?: string | undefined;
 	/** The folder of the agent's skills, skills/<name>/SKILL.md. */
 	skills?: string;
 	/** Folders besides the working one its file tools read: the chat's applied factory and runs. */
@@ -148,7 +165,10 @@ export function openCodeConfig(run: {
 					}
 				: "deny",
 		},
-		instructions: [run.instructions],
+		instructions: [
+			...(run.conventions ? [run.conventions] : []),
+			run.instructions,
+		],
 		...(run.skills ? { skills: { paths: [join(run.skills, "skills")] } } : {}),
 		lsp: false,
 		formatter: false,

@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import {
+	conventionsFile,
 	modelProvider,
 	openCodeConfig,
 	openCodeEnv,
@@ -161,4 +162,26 @@ it("points every folder OpenCode reads or writes into the run's temp folder, and
 		OPENCODE_DISABLE_MODELS_FETCH: "1",
 		OPENCODE_PURE: "1",
 	});
+});
+
+it("reads the project's conventions as on Claude Code: CLAUDE.md, else AGENTS.md, before the agent's instructions", () => {
+	const has =
+		(...names: string[]) =>
+		(path: string) =>
+			names.some((name) => path === `/w/${name}`);
+	expect(conventionsFile("/w", has("AGENTS.md", "CLAUDE.md"))).toBe(
+		"/w/AGENTS.md",
+	);
+	expect(conventionsFile("/w", has("AGENTS.md"))).toBe("/w/AGENTS.md");
+	expect(conventionsFile("/w", has())).toBeUndefined();
+	const config = openCodeConfig({
+		model: "m/m",
+		provider: {},
+		providerId: "m",
+		tools: ["read"],
+		network: [],
+		instructions: "/t/instructions.md",
+		conventions: "/w/CLAUDE.md",
+	});
+	expect(config.instructions).toEqual(["/w/CLAUDE.md", "/t/instructions.md"]);
 });
