@@ -27,7 +27,10 @@ export const unbridged = (name: string) =>
 		? name.slice(BRIDGE_SERVER.length + 1)
 		: undefined;
 
-/** A tool call's name as the engine knows it: a tool of the bridge by the name of an output. */
+/**
+ * A tool call's name as the engine knows it: an engine's tool of the bridge by the name of an output,
+ * a factory server's tool (<server>__<tool> on the bridge) by its server's, as on Claude Code.
+ */
 export function toolName(
 	update: Extract<
 		SessionUpdate,
@@ -37,7 +40,10 @@ export function toolName(
 	const name = update.name ?? update.title;
 	if (!name) return undefined;
 	const bridged = unbridged(name);
-	return bridged === undefined ? name : OUTPUT_TOOL_PREFIX + bridged;
+	if (bridged === undefined) return name;
+	return bridged.includes("__")
+		? `mcp__${bridged}`
+		: OUTPUT_TOOL_PREFIX + bridged;
 }
 
 /** A tool call's output as text: its text blocks and the files it edited, else its raw output. */

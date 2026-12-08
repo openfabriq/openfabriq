@@ -110,4 +110,9 @@ it("names the bridge's tools as the engine's, whatever prefix the runtime gives 
 		output: false,
 	});
 	expect(call("read")).toMatchObject({ output: false });
+	// A factory server's tool through the bridge is no output: named as on Claude Code.
+	expect(call("openfabriq_linear__search_issues")).toMatchObject({
+		title: "search_issues",
+		output: false,
+	});
 });
