@@ -29,8 +29,8 @@ export const runsOnClaudeCode = (factory: Factory | undefined) =>
 	!factory || runtimePlaces(factory).some((p) => p.runtime === "claude-code");
 
 /**
- * Whether a command needs Claude Code: init when it drafts with it, not OpenCode; start runs the applied factories; the
- * others run the factory of the folder.
+ * Whether a command needs Claude Code: init when it drafts with it, not OpenCode; start runs the folder's factory and the
+ * applied ones; the others run the factory of the folder.
  */
 export function commandNeedsClaude(
 	command: string,
@@ -38,11 +38,15 @@ export function commandNeedsClaude(
 	runtimeFlag?: string,
 ): boolean {
 	if (command === "init") return initRuntime(runtimeFlag) === "claude-code";
-	if (command === "start")
-		return listProjects().some((p) =>
-			runsOnClaudeCode(readAppliedFactory(p.repository)),
-		);
 	const checked = checkFactoryFolder(dir);
+	if (command === "start")
+		// start applies the folder's factory first: on a new machine, the only one it runs.
+		return (
+			(checked.ok && runsOnClaudeCode(checked.factory)) ||
+			listProjects().some((p) =>
+				runsOnClaudeCode(readAppliedFactory(p.repository)),
+			)
+		);
 	return runsOnClaudeCode(checked.ok ? checked.factory : undefined);
 }
 

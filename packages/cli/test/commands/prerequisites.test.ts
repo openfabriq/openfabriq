@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { beforeEach, expect, it } from "vitest";
 import {
 	checkPrerequisites,
+	commandNeedsClaude,
 	GH_LOGIN,
 	missingPrerequisites,
 } from "../../src/commands/prerequisites.js";
@@ -166,4 +167,11 @@ it("does not offer gh auth login outside a terminal", async () => {
 		run: machine({ gh: "exit 1" }),
 	});
 	expect(result?.output).toContain(GH_LOGIN);
+});
+
+it("checks Claude Code at the first start of a machine, for the folder's factory it applies", () => {
+	// No factory applied yet on this machine: the folder's, on Claude Code, is the one start runs.
+	const sdlc = join(import.meta.dirname, "../../../../fixtures/valid/sdlc");
+	expect(commandNeedsClaude("start", sdlc)).toBe(true);
+	expect(commandNeedsClaude("start", tmpdir())).toBe(false);
 });
