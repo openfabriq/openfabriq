@@ -1,4 +1,9 @@
-import { cronWords, sentenceList } from "@openfabriq/core";
+import {
+	cronWords,
+	factoryModel,
+	factoryRuntime,
+	sentenceList,
+} from "@openfabriq/core";
 import { capitalized, money, serverWhere } from "../../lib/format.js";
 import type { FactorySettings } from "../../lib/types.js";
 
@@ -70,11 +75,24 @@ function factorySection(s: FactorySettings): Section {
 				note: "Only their actions start work, unless an automation lets anyone start it.",
 			},
 			{
+				label: "Runtime",
+				key: "runtime",
+				value: factoryRuntime(s),
+				mono: true,
+				note:
+					factoryRuntime(s) === "opencode"
+						? "Agents run with OpenCode, on the provider their model names, unless an agent's own file names another runtime. The provider's key stays on this machine: openfabriq connect provider."
+						: "Agents run with Claude Code, on Claude models, unless an agent's own file names another runtime.",
+			},
+			{
 				label: "Default model",
 				key: "model",
-				value: s.model,
+				value: factoryModel(s) ?? "None",
 				mono: true,
-				note: "The Claude model agents use, unless an agent's own file names another.",
+				note:
+					factoryRuntime(s) === "opencode"
+						? "The model agents use, as provider/model, unless an agent's own file names another."
+						: "The Claude model agents use, unless an agent's own file names another.",
 			},
 			{
 				label: "Time zone",

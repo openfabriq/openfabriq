@@ -241,6 +241,7 @@ it("keeps the order of the sections and their rows", () => {
 			"Factory",
 			"Repository",
 			"Maintainers",
+			"Runtime",
 			"Default model",
 			"Time zone",
 			"Wiki",
@@ -407,5 +408,23 @@ it("says which agents answer a maintainer's @openfabriq, and where", () => {
 	).toMatchObject({
 		value: "Off",
 		note: "answer_mentions: false: the engine does not answer @openfabriq in comments on the factory's pull requests and issues.",
+	});
+});
+
+it("says the runtime agents run with, and the model as that runtime names it", () => {
+	expect(row(bare, "Runtime")).toMatchObject({ value: "claude-code" });
+	expect(row(bare, "Default model")?.note).toContain("Claude model");
+	const onOpenCode = {
+		...bare,
+		runtime: "opencode",
+		model: "anthropic/claude-sonnet-5-5",
+	} as FactorySettings;
+	expect(row(onOpenCode, "Runtime")).toMatchObject({
+		value: "opencode",
+		note: expect.stringContaining("openfabriq connect provider"),
+	});
+	expect(row(onOpenCode, "Default model")).toMatchObject({
+		value: "anthropic/claude-sonnet-5-5",
+		note: expect.stringContaining("provider/model"),
 	});
 });
