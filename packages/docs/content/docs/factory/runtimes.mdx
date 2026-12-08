@@ -1,89 +1,172 @@
 ---
 title: Agent runtimes
-description: Run the agents with Claude Code, or with OpenCode and the model of any provider, your own included.
+description: Run agents with Claude Code, or with OpenCode on the model of any provider, your own server included.
 ---
 
-A runtime is the program that runs an agent on the engine's machine: it talks to the model, reads and edits the code, runs the shell. The factory picks it with `runtime`:
+The runtime is the program that runs an agent: it talks to the model, reads and edits the code, runs the shell.
 
-| Runtime | Models | Who pays |
+| | `claude-code` (default) | `opencode` |
 | --- | --- | --- |
-| `claude-code` (the default) | Claude: `sonnet`, `opus`, `haiku` or a full model id | Your Claude plan, or an Anthropic API key ([how](/factory/agents/#models)) |
-| `opencode` | Any provider OpenCode knows (OpenAI, Anthropic, Google, Mistral, DeepSeek, OpenRouter, Groq and about 300 more), or a server of your own | The provider, per token, with your key |
+| Models | `sonnet`, `opus`, `haiku`, or a Claude model id | `provider/model`: OpenAI, Mistral, Google, DeepSeek, OpenRouter… or [your own server](#models-on-your-own-server) |
+| Who pays | Your Claude subscription, or an Anthropic API key | The provider, per token, with your key |
+| Set up once | [Install and log in](/getting-started/install/) | [Install](/getting-started/install/), then [connect a provider](#connect-a-provider) |
 
-Whatever the runtime, the guarantees stay the engine's: agents never hold a GitHub credential, only the outputs `can` allows reach GitHub, the agent's process runs in a sandbox that reaches only the sites of [`network`](/factory/harness/#network) and the model's, the checks run before code leaves the machine, and the [limits](/factory/factory-yaml/#limits) stop a run.
+<Callout>
+The runtime changes the model, never the guarantees: agents hold no GitHub credential, only what `can` allows reaches GitHub, the shell reaches only the sites of [`network`](/factory/harness/#network), the checks run before code leaves the machine, and the [limits](/factory/factory-yaml/#limits) stop a run.
+</Callout>
 
-## Choose a runtime
+## Choose a runtime and a model
+
+<Tabs items={["The whole factory", "One agent", "Mixed"]}>
+<Tab value="The whole factory">
 
 ```yaml title="openfabriq/factory.yaml"
 runtime: opencode
-model: mistral/mistral-large-latest   # a provider, then its model
+model: mistral/mistral-large-latest   # provider/model
 ```
 
-An agent can run on another runtime than the factory's:
+</Tab>
+<Tab value="One agent">
+
+The factory stays on Claude Code; this agent runs on OpenAI:
 
 ```markdown title="openfabriq/agents/reviewer/agent.md"
 ---
 description: Reviews a change against the issue's contract
-runtime: claude-code
-model: opus
+runtime: opencode
+model: openai/gpt-5.3-codex
 ---
 ```
 
-- On `opencode`, `model` is required, as `provider/model`. `sonnet` is Claude Code's alone, and `validate` refuses a `provider/model` on Claude Code.
-- An agent without `runtime` follows the factory. A reviewer without one follows the agent it reviews, so its `model` must fit there; `validate` says so otherwise.
-- The [native automations](/factory/native-automations/) (the wiki, learning, the answer to mentions) and the studio's [chat](/studio/chat/) run on the factory's runtime and model.
-- Adding, removing or changing a runtime, or moving agents to another provider, is a security change in [`plan`](/factory/plan-and-apply/): their prompts and the code they read go elsewhere.
-- Each agent can be on its own provider and runtime. The [Mixed models and runtimes template](/templates/mixed-models/) triages on Mistral through OpenCode, writes the change on Claude Code, and has an OpenAI model read it before the pull request opens.
+</Tab>
+<Tab value="Mixed">
 
-## Install OpenCode
+The [Mixed models and runtimes template](/templates/mixed-models/):
 
-```bash
-npm install -g opencode-ai@1.19.6
-```
+| Agent | `runtime` | `model` |
+| --- | --- | --- |
+| triage | (the factory's) `opencode` | (the factory's) `mistral/mistral-large-latest` |
+| implementer | `claude-code` | `sonnet` |
+| reviewer | `opencode` | `openai/gpt-5.3-codex` |
 
-The engine is tried on that version; `openfabriq doctor` says when yours differs, and checks ripgrep (`rg`), which OpenCode's grep, glob and skill tools need: the one on the PATH, or the one OpenCode downloaded when it ran on its own. The [Docker image](/deployment/docker/) has both. A factory whose work all runs on OpenCode, its native automations included, needs no Claude Code: `doctor` and `start` ask nothing of it, `openfabriq init` writes the factory with you in OpenCode when Claude Code is not installed (or with `--runtime opencode`), and on a [server](/deployment/docker/) the Claude credentials stay empty.
+</Tab>
+</Tabs>
+
+What an agent runs on, when it does not say:
+
+| | Runtime | Model |
+| --- | --- | --- |
+| An agent | its `runtime`, else the factory's | its `model`, else the factory's (when on the factory's runtime), else `sonnet` on Claude Code |
+| A reviewer (`reviewed_by`) | its `runtime`, else **the reviewed agent's** | the same rule |
+| The [native automations](/factory/native-automations/) and the [chat](/studio/chat/) | the factory's | the factory's |
+
+- On `opencode`, `model` is required: there is no default.
+- `validate` refuses a model that does not fit its runtime (`sonnet` on OpenCode, `mistral/…` on Claude Code), and says which agent.
+- [`plan`](/factory/plan-and-apply/) lists a change of runtime or provider as a security change: the prompts and the code go elsewhere.
 
 ## Connect a provider
+
+For agents on OpenCode. Once per provider, on the engine's machine:
 
 ```bash
 openfabriq connect provider mistral
 ```
 
-It asks for the key, hidden, tests it where the provider lists its models, and keeps it in the engine's `secrets.json`. The id is the provider's in [models.dev](https://models.dev), the catalog OpenCode ships with: `openai`, `anthropic`, `google`, `deepseek`, `openrouter`, `groq`, `mistral`… On a server, `OPENFABRIQ_PROVIDER_<ID>_API_KEY` (`OPENFABRIQ_PROVIDER_MISTRAL_API_KEY`) in the engine's environment does the same, and wins over the file. `--remove` forgets the key. A key is read at each run: no restart.
+It asks for the key (hidden), tests it, and keeps it on this machine. No restart: the key is read at each run.
 
-Not supported yet: providers that need more than a key (Amazon Bedrock, Google Vertex, Azure, Cloudflare, Databricks…), and GitHub Copilot, which needs a sign-in. If one of them serves an OpenAI-compatible API, connect it as an endpoint.
+**The id** is the part before `/` in the model's name. It comes from [models.dev](https://models.dev), the catalog OpenCode ships with: search the provider there, or run `opencode models <id>` once the provider is connected.
 
-Give the factory a key of its own, with a spending limit at the provider: see [the key and the agent's shell](#the-key-and-the-agents-shell).
+| Provider | `connect provider` | A model to start with | Where to get a key |
+| --- | --- | --- | --- |
+| Mistral | `mistral` | `mistral/mistral-large-latest` | [console.mistral.ai](https://console.mistral.ai/api-keys) |
+| OpenAI | `openai` | `openai/gpt-5.3-codex` | [platform.openai.com](https://platform.openai.com/api-keys) |
+| Anthropic | `anthropic` | `anthropic/claude-sonnet-5-5` | [console.anthropic.com](https://console.anthropic.com/settings/keys) |
+| Google | `google` | `google/gemini-flash-latest` | [aistudio.google.com](https://aistudio.google.com/apikey) |
+| DeepSeek | `deepseek` | `deepseek/deepseek-v4-pro` | [platform.deepseek.com](https://platform.deepseek.com/api_keys) |
+| OpenRouter | `openrouter` | `openrouter/mistralai/codestral-2508` | [openrouter.ai](https://openrouter.ai/settings/keys) |
+| Scaleway (France) | `scaleway` | `scaleway/qwen3.8-27b` | [console.scaleway.com](https://console.scaleway.com) |
+| OVHcloud (France) | `ovhcloud` | `ovhcloud/qwen3.8-27b` | [endpoints.ai.cloud.ovh.net](https://endpoints.ai.cloud.ovh.net) |
+
+Models change often: take the newest from `opencode models <id>`.
+
+<Accordions>
+<Accordion title="On a server: environment variables">
+
+`OPENFABRIQ_PROVIDER_<ID>_API_KEY`, the id in capitals with `_` for `-`, does the same and wins over the saved key:
+
+```bash
+OPENFABRIQ_PROVIDER_MISTRAL_API_KEY=…
+```
+
+</Accordion>
+<Accordion title="Remove a key">
+
+```bash
+openfabriq connect provider mistral --remove
+```
+
+</Accordion>
+<Accordion title="Providers not supported yet">
+
+Those that need more than a key: Amazon Bedrock, Google Vertex, Azure, Cloudflare, Databricks, and GitHub Copilot (a sign-in). If one serves an OpenAI-compatible API, connect it as [an endpoint](#models-on-your-own-server).
+
+</Accordion>
+</Accordions>
 
 ## Models on your own server
 
-Ollama, vLLM, LM Studio, llama.cpp or any server with an OpenAI-compatible API:
+Ollama, vLLM, LM Studio, llama.cpp: any server with an OpenAI-compatible API.
 
 ```bash
 openfabriq connect endpoint lab --url http://10.0.0.5:11434/v1
 ```
 
-It asks for a key, Enter for none, reads the models the server lists at `/models`, and the factory names them `lab/<model>`. A key travels only over `https`, or `http` to a server on this machine. The URL carries no credential, no user, password or query: the agents can read it, the key they cannot find in a file.
+It asks for a key (Enter for none) and reads the models the server lists. The factory names them `lab/<model>`:
 
 ```yaml title="openfabriq/factory.yaml"
 runtime: opencode
 model: lab/qwen3-coder
 ```
 
-On Linux, the agent's sandbox has no route to the machine's loopback: use the server's address on the network or its name, not `localhost`. A run on a model served on the loopback fails and says so.
+- A key travels only over `https`, or `http` to this machine.
+- The URL holds no credential (no user, password or query): the agents can read it.
+- On Linux, the sandbox cannot reach the machine's loopback: use the server's network address, not `localhost`.
+
+## A gateway in front of Claude Code
+
+To keep Claude Code but send its requests through a gateway of yours (LiteLLM, your company's proxy) for audit logs, budgets or routing:
+
+```bash
+openfabriq connect claude-gateway --url https://llm.example.com
+```
+
+| The gateway… | Claude Code sends |
+| --- | --- |
+| has its own key (asked by the command) | that key, instead of your Claude login or API key |
+| has no key (Enter) | your Claude login or `ANTHROPIC_API_KEY`, through the gateway |
+
+- It applies to every agent on Claude Code, the chat and the native automations.
+- Only the operator sets it: never `factory.yaml`, never the repository. `openfabriq start` says it.
+- On a server: `OPENFABRIQ_CLAUDE_GATEWAY_URL` and `OPENFABRIQ_CLAUDE_GATEWAY_KEY`, which win over the saved ones.
+- The gateway must serve Anthropic's Messages API (`/v1/messages`). It keeps Claude models: for other models, use OpenCode.
 
 ## What changes with OpenCode
 
-**Cost.** OpenCode prices a turn from its catalog: an estimate at the list price, not your provider's bill. It tells the cost at the end of each turn, so a run can spend past `usd_per_run` during its last turn before the engine stops it; `minutes_per_run` still bounds it. A model without a price, such as one on your own server, counts each run as its whole `usd_per_run` toward `usd_per_day`. `plan` says these three things when it moves agents onto OpenCode.
+| | Claude Code | OpenCode |
+| --- | --- | --- |
+| Subscription | Yes, your Claude plan | No: a key, billed per token |
+| Cost of a run | Measured | Estimated at the provider's list price. A model without a price (your own server) counts each run as its whole `usd_per_run` |
+| `usd_per_run` | Claude Code stops the run at it | Checked at the end of each turn: the last turn can go past it. `minutes_per_run` still bounds the run |
+| The chat | Suggests a next message | Shows its reasoning, suggests no next message |
 
-**Subscriptions.** Only Claude Code runs on a subscription (your Claude plan). OpenCode uses a provider's key, billed per token.
-
-**Model quality.** An agent loops for minutes: it reads, edits, runs the checks, and starts again. Small and open-weight models often lose the thread there. Try your model on one automation, with low limits, before you move the factory.
-
-**The chat.** On OpenCode, the studio's chat shows its reasoning but suggests no next message, and each answer says the runtime and the model it ran on.
+**Try the model first.** An agent loops for minutes: it reads, edits, runs the checks, starts again. Small and open-weight models often lose the thread. Try yours on one automation with low limits before you move the factory.
 
 ### The key and the agent's shell
 
-Claude Code reads its key through a helper, out of reach of the agent's shell. OpenCode keeps the key in its own process. The engine removes it from OpenCode's settings once the session starts, so the agent's shell finds it in no file and not in its environment. But OpenCode answers with its settings, key included, on its server on the loopback. That server asks for a password of the run, so no other run reaches it, and the agent's shell inherits that password. On Linux without Yama (`/proc/sys/kernel/yama/ptrace_scope` missing or `0`, as in Docker Desktop), the shell can also read OpenCode's memory.
+On OpenCode, count the provider's key as within the agent's reach:
 
-So count the key as within the agent's reach. Give the factory a key of its own, with a spending limit at the provider, and keep the agents' `network` short: the shell reaches the model's host, but no other site you did not list.
+- The engine removes it from OpenCode's settings once the session starts, so the shell finds it in no file and not in its environment.
+- But OpenCode's local server answers with its settings, key included, to a password the agent's shell inherits.
+- On Linux without Yama (`/proc/sys/kernel/yama/ptrace_scope` missing or `0`, as in Docker Desktop), the shell can also read OpenCode's memory.
+
+So give the factory **a key of its own, with a spending limit** at the provider, and keep the agents' `network` short. Claude Code's key stays out of the shell's reach.

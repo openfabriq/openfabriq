@@ -1,6 +1,6 @@
 ---
 title: Install
-description: Install the openfabriq command and log in to Claude Code (or set up OpenCode) and GitHub, on the machine that runs the engine.
+description: Install the openfabriq command, Claude Code or OpenCode, and log in to GitHub, on the machine that runs the engine.
 ---
 
 You install openfabriq once, **on the machine that runs the engine**: your computer to start with, a [server](/deployment/overview/) later. Your repository only receives the `openfabriq/` folder.
@@ -56,20 +56,40 @@ npm install -g openfabriq
 </Step>
 <Step>
 
-### Log in
+### Set up a runtime and GitHub
 
-Agents run with [Claude Code](https://claude.com/claude-code) or [OpenCode](/factory/runtimes/), and the engine talks to GitHub with the [GitHub CLI](https://cli.github.com): no token to create. For agents on Claude Code, with your Claude plan, install it if needed (with Homebrew: `brew install --cask claude-code`), then log in to both:
+The engine talks to GitHub with the [GitHub CLI](https://cli.github.com): no token to create. Agents run with Claude Code or OpenCode ([which one?](/factory/runtimes/)): install one, or both.
+
+<Tabs items={["Claude Code", "OpenCode"]}>
+<Tab value="Claude Code">
+
+With your Claude plan, or an Anthropic API key:
 
 ```bash
-npm install -g @anthropic-ai/claude-code
+npm install -g @anthropic-ai/claude-code   # or: brew install --cask claude-code
 claude auth login && gh auth login
 ```
 
-For agents on another model (OpenAI, Mistral, Google, a server of your own…), install OpenCode and connect the provider instead, or as well: see [Agent runtimes](/factory/runtimes/). Log in to GitHub with `gh auth login` all the same. Without Claude Code, `openfabriq init` writes the factory with you in OpenCode.
+</Tab>
+<Tab value="OpenCode">
 
-Commits are made under your git identity: `git config user.name` and `git config user.email` must be set.
+With the model of any provider, billed per token:
 
-On Linux, also install the sandbox of the agents' shell and the engine's commands, for example `sudo apt install bubblewrap socat ripgrep`: without it, the engine's commands fail during a run.
+```bash
+npm install -g opencode-ai@1.19.6
+openfabriq connect provider mistral        # or openai, google… see Agent runtimes
+gh auth login
+```
+
+The engine is tried on that version of OpenCode. Its grep and glob tools need [ripgrep](https://github.com/BurntSushi/ripgrep) (`brew install ripgrep`). Without Claude Code, `openfabriq init` writes the factory with you in OpenCode.
+
+</Tab>
+</Tabs>
+
+| Also needed | Why |
+| --- | --- |
+| `git config user.name` and `user.email` | Commits are made under your git identity |
+| On Linux: `sudo apt install bubblewrap socat ripgrep` | The sandbox of the agents' shell and the engine's commands |
 
 </Step>
 <Step>
