@@ -42,13 +42,22 @@ model: openai/gpt-5.3-codex
 </Tab>
 <Tab value="Mixed">
 
-`factory.yaml` sets OpenCode and Mistral; two agents name their own. From the [Mixed models and runtimes template](/templates/mixed-models/):
+Every agent runs on Mistral, except the implementer, on Claude Code:
 
-| Agent | Its `agent.md` says | So it runs on |
-| --- | --- | --- |
-| triage | nothing | `opencode`, `mistral/mistral-large-latest`: the factory's |
-| implementer | `runtime: claude-code`, `model: sonnet` | `claude-code`, `sonnet` |
-| reviewer | `runtime: opencode`, `model: openai/gpt-5.3-codex` | `opencode`, `openai/gpt-5.3-codex` |
+```yaml title="openfabriq/factory.yaml"
+runtime: opencode
+model: mistral/mistral-large-latest
+```
+
+```markdown title="openfabriq/agents/implementer/agent.md"
+---
+description: Turns a scoped issue into a pull request
+runtime: claude-code
+model: sonnet
+---
+```
+
+The [Mixed models and runtimes template](/templates/mixed-models/) adds a reviewer on OpenAI.
 
 </Tab>
 </Tabs>
