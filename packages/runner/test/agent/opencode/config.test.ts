@@ -4,7 +4,7 @@ import {
 	modelProvider,
 	openCodeConfig,
 	openCodeEnv,
-	repoSkillsFolder,
+	repoSkillFolders,
 	withoutKeys,
 } from "../../../src/agent/opencode/config.js";
 
@@ -189,12 +189,21 @@ it("reads the project's conventions as on Claude Code: CLAUDE.md, else AGENTS.md
 	expect(config.instructions).toEqual(["/w/CLAUDE.md", "/t/instructions.md"]);
 });
 
-it("gives the repository's own skills, .claude/skills, as Claude Code does, beside the agent's", () => {
-	expect(repoSkillsFolder("/w", (p) => p === "/w/.claude/skills")).toBe(
-		"/w/.claude/skills",
-	);
-	expect(repoSkillsFolder("/w", () => false)).toBeUndefined();
-	const paths = (skills?: string, repoSkills?: string) =>
+it("gives the repository's own skills, .claude/skills, as Claude Code does, beside the agent's, but those the agent has", () => {
+	const folders: Record<string, string[]> = {
+		"/w/.claude/skills": ["notes", "release"],
+		"/s/skills": ["release"],
+	};
+	const list = (dir: string) => folders[dir] ?? [];
+	expect(repoSkillFolders("/w", undefined, list)).toEqual([
+		"/w/.claude/skills/notes",
+		"/w/.claude/skills/release",
+	]);
+	expect(repoSkillFolders("/w", "/s", list)).toEqual([
+		"/w/.claude/skills/notes",
+	]);
+	expect(repoSkillFolders("/x", "/s", list)).toEqual([]);
+	const paths = (skills?: string, repoSkills?: string[]) =>
 		openCodeConfig({
 			model: "m/m",
 			provider: {},
@@ -203,13 +212,14 @@ it("gives the repository's own skills, .claude/skills, as Claude Code does, besi
 			network: [],
 			instructions: "/i",
 			...(skills ? { skills } : {}),
-			repoSkills,
+			...(repoSkills ? { repoSkills } : {}),
 		}).skills;
-	expect(paths("/s", "/w/.claude/skills")).toEqual({
-		paths: ["/w/.claude/skills", "/s/skills"],
+	expect(paths("/s", ["/w/.claude/skills/notes"])).toEqual({
+		paths: ["/w/.claude/skills/notes", "/s/skills"],
 	});
-	expect(paths(undefined, "/w/.claude/skills")).toEqual({
-		paths: ["/w/.claude/skills"],
+	expect(paths(undefined, ["/w/.claude/skills/notes"])).toEqual({
+		paths: ["/w/.claude/skills/notes"],
 	});
+	expect(paths(undefined, [])).toBeUndefined();
 	expect(paths()).toBeUndefined();
 });

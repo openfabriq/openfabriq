@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { type Network, networkSites, type Tool } from "@openfabriq/core";
 import type { Secrets } from "../../state/secrets.js";
@@ -114,13 +114,32 @@ export function conventionsFile(
 		.find((path) => exists(path));
 }
 
-/** The repository's own skills, where Claude Code finds them for an agent: .claude/skills. */
-export function repoSkillsFolder(
+/** The folders in a folder, none when it is missing. */
+function subfolders(dir: string): string[] {
+	try {
+		return readdirSync(dir, { withFileTypes: true })
+			.filter((entry) => entry.isDirectory() || entry.isSymbolicLink())
+			.map((entry) => entry.name);
+	} catch {
+		return [];
+	}
+}
+
+/**
+ * The repository's own skills, where Claude Code finds them for an agent: .claude/skills/<name>,
+ * but for those the agent has of its own. OpenCode loads every skill at once and keeps whichever
+ * of two same-named skills it read last, so the agent's would not reliably win.
+ */
+export function repoSkillFolders(
 	cwd: string,
-	exists: (path: string) => boolean = existsSync,
-): string | undefined {
+	agentSkills?: string,
+	list: (dir: string) => string[] = subfolders,
+): string[] {
 	const folder = join(cwd, ".claude", "skills");
-	return exists(folder) ? folder : undefined;
+	const own = new Set(agentSkills ? list(join(agentSkills, "skills")) : []);
+	return list(folder)
+		.filter((name) => !own.has(name))
+		.map((name) => join(folder, name));
 }
 
 /** OpenCode's permissions for each of the agent's tools: any other is denied, and absent from the model's list. */
@@ -143,8 +162,8 @@ export function openCodeConfig(run: {
 	conventions?: string | undefined;
 	/** The folder of the agent's skills, skills/<name>/SKILL.md. */
 	skills?: string;
-	/** The repository's own skills folder, as an agent on Claude Code has them. */
-	repoSkills?: string | undefined;
+	/** The repository's own skill folders, as an agent on Claude Code has them. */
+	repoSkills?: string[];
 	/** Folders besides the working one its file tools read: the chat's applied factory and runs. */
 	readable?: string[];
 }) {
@@ -179,11 +198,11 @@ export function openCodeConfig(run: {
 			...(run.conventions ? [run.conventions] : []),
 			run.instructions,
 		],
-		...(run.skills || run.repoSkills
+		...(run.skills || run.repoSkills?.length
 			? {
 					skills: {
 						paths: [
-							...(run.repoSkills ? [run.repoSkills] : []),
+							...(run.repoSkills ?? []),
 							...(run.skills ? [join(run.skills, "skills")] : []),
 						],
 					},
