@@ -2,8 +2,8 @@
 	"title": "Get started",
 	"pages": [
 		"what-is-openfabriq",
-		"concepts",
 		"why-openfabriq",
+		"concepts",
 		"install",
 		"quickstart",
 		"first-factory"

@@ -1,9 +1,9 @@
 ---
 title: Install
-description: Install the openfabriq command, Claude Code or OpenCode, and log in to GitHub, on the machine that runs the engine.
+description: Install openfabriq, a runtime (Claude Code or OpenCode) and the GitHub CLI on the machine that runs the engine.
 ---
 
-You install openfabriq once, **on the machine that runs the engine**: your computer to start with, a [server](/deployment/overview/) later. Your repository only receives the `openfabriq/` folder.
+Install openfabriq once, **on the machine that runs the engine**: your computer first, a [server](/deployment/overview/) later. Your repository only receives the `openfabriq/` folder.
 
 <Places
 	steps={[
@@ -30,7 +30,7 @@ You install openfabriq once, **on the machine that runs the engine**: your compu
 
 ## With your coding agent
 
-Paste this prompt in Claude Code or OpenCode. It does the steps below, and stops when only you can do the next one, such as a login.
+Paste this prompt in Claude Code or OpenCode. It does the steps below, and stops when only you can act, such as for a login.
 
 <CopyPrompt kind="machine" />
 
@@ -41,7 +41,7 @@ Paste this prompt in Claude Code or OpenCode. It does the steps below, and stops
 
 ### Install the command
 
-On macOS or Linux. Windows is not supported: the sandbox of the engine's commands does not run there. [Homebrew](https://brew.sh) also installs Node and the GitHub CLI:
+macOS or Linux only (the sandbox of the engine's commands does not run on Windows). [Homebrew](https://brew.sh) also installs Node and the GitHub CLI:
 
 ```bash
 brew install %GITHUB_OWNER%/tap/openfabriq
@@ -102,7 +102,7 @@ In your repository:
 openfabriq doctor
 ```
 
-It checks all of the above and says how to fix what is missing. Once the factory exists, it also checks every program the factory starts (`composer` for its `setup`, for example) and prints what each skill says it needs, such as a browser. It installs nothing.
+It checks all of the above and says how to fix what is missing; it installs nothing. Once the factory exists, it also checks every program the factory starts (`composer` for its `setup`, for example) and what each skill says it needs, such as a browser.
 
 </Step>
 </Steps>
@@ -112,13 +112,13 @@ Next: the [Quickstart](/getting-started/quickstart/).
 <Accordions>
 <Accordion title="Without installing anything: npx">
 
-To write your factory before you install openfabriq, run this in your repository, with Node 24 or later:
+To write your factory before installing openfabriq, run this in your repository, with Node 24 or later:
 
 ```bash
 npx openfabriq@latest init
 ```
 
-It writes `openfabriq/` with Claude Code or OpenCode, and runs nothing. To run the factory, install openfabriq as above: the engine is a long-running process, and openfabriq's tools in the conversation call `openfabriq` on your PATH.
+It writes `openfabriq/` with Claude Code or OpenCode, and runs nothing. To run the factory, install openfabriq as above: the engine is a long-running process, and the conversation's tools call `openfabriq` on your PATH.
 
 </Accordion>
 <Accordion title="From the sources">
@@ -135,24 +135,24 @@ cd openfabriq && pnpm install && pnpm build && cd packages/cli && npm link
 </Accordion>
 </Accordions>
 
-To update or uninstall openfabriq, and where it keeps its files: [Local](/deployment/local/#update-openfabriq). Which models agents run on, with which Claude credential: [Models](/factory/agents/#models).
+Update, uninstall, and where openfabriq keeps its files: [Local](/deployment/local/#update-openfabriq). Which model each agent runs on, with which credential: [Models](/factory/agents/#models).
 
 ## The Claude Code plugin
 
-`openfabriq init` opens Claude Code with openfabriq's plugin for that conversation. To have it in every conversation, install it once (optional):
+`openfabriq init` opens Claude Code with openfabriq's plugin for that conversation. To have it in every conversation (optional):
 
 ```bash
 claude plugin install openfabriq --marketplace %GITHUB_URL%
 ```
 
-It brings:
+| It brings | For |
+| --- | --- |
+| `/openfabriq:setup` | Write or change `openfabriq/`, as `init` does |
+| `/openfabriq:diagnose` | Explain why an automation did not start or a run failed |
+| The read-only [MCP server](/mcp/overview/) | Answer questions such as "why did nothing happen on issue 12?" |
 
-- `/openfabriq:setup`, which writes or changes `openfabriq/` as `init` does;
-- `/openfabriq:diagnose`, which explains why an automation did not start or a run failed;
-- the read-only [MCP server](/mcp/overview/).
-
-Claude Code also uses them on its own when you ask, for example "why did nothing happen on issue 12?".
+Claude Code also uses them on its own when you ask.
 
 ### With OpenCode
 
-When Claude Code is not installed, or with `--runtime opencode`, `openfabriq init` opens OpenCode, with your own settings and login, on the same `setup` skill, and adds openfabriq's read-only [MCP server](/mcp/overview/) for that conversation. To have the server in every conversation, add it to your OpenCode settings, as in [Connect Claude](/mcp/overview/#connect-claude).
+When Claude Code is not installed, or with `--runtime opencode`, `openfabriq init` opens OpenCode, with your own settings and login, on the same `setup` skill and with the read-only [MCP server](/mcp/overview/) for that conversation. To have the server in every conversation, add it to your OpenCode settings, as in [Connect Claude](/mcp/overview/#connect-claude).

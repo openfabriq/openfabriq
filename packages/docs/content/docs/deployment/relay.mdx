@@ -1,11 +1,14 @@
 ---
 title: Relay
-description: A mailbox on the Internet for your factory, so that Slack, Linear, Sentry or any webhook can reach it while your machine cannot be reached.
+description: An always-on address where Slack, Linear, Sentry and webhooks reach your factory while your machine stays closed.
 ---
 
-**Your engine cannot be called from the Internet**: no public address, no open port, on purpose. It **goes and asks** GitHub every minute with `gh`, like checking a mailbox. Other services **call**: they post each event at once to an address you gave them, a **webhook**, and expect an answer within seconds (Linear within 10). Your engine has no address to give, and a sleeping laptop would not answer.
+The relay is a small always-on address you deploy once, on your Cloudflare account or your own server. Slack, Linear, Sentry and webhooks drop their events there; your engine collects them whenever it is on, and stays unreachable from the Internet.
 
-The relay is that address: a small program **you deploy once**, on your Cloudflare account or your own server, that is always up. Services drop their events there at any time; your engine collects them whenever it is on.
+```bash
+npx wrangler login
+openfabriq connect relay      # deploys it to Cloudflare and connects your engine
+```
 
 <Places
 	steps={[
@@ -38,6 +41,14 @@ The relay is that address: a small program **you deploy once**, on your Cloudfla
 	caption="The engine opens the connection to the relay, never the other way: your machine stays closed."
 />
 
+<Accordions>
+<Accordion title="Why the engine needs a relay">
+
+Your engine has no public address and no open port, on purpose. It **asks** GitHub every minute with `gh`, like checking a mailbox. Other services **call**: they post each event at once to an address you gave them, a webhook, and expect an answer within seconds (Linear within 10). Your engine has no address to give, and a sleeping laptop would not answer.
+
+</Accordion>
+</Accordions>
+
 ## Do you need it?
 
 | You use | Relay | Why |
@@ -59,7 +70,7 @@ One relay serves one engine, whatever the number of factories it runs.
 | Cost | Cloudflare's free plan is enough for a team's volume | your server |
 | Up | always | when your server is |
 
-Cloudflare is the simplest, with nothing to maintain; your own server suits a team that already runs the [engine in Docker](/deployment/docker/#add-the-relay-on-the-same-server) and wants everything in one place.
+Cloudflare is the simplest, with nothing to maintain. Your own server suits a team that already runs the [engine in Docker](/deployment/docker/#add-the-relay-on-the-same-server) and wants everything in one place.
 
 <Tabs items={["On Cloudflare", "On your own server"]}>
 <Tab value="On Cloudflare">
@@ -84,7 +95,7 @@ npx wrangler login
 openfabriq connect relay
 ```
 
-It checks that Wrangler is logged in, draws a random `ENGINE_TOKEN`, deploys the Worker `openfabriq-relay` with it, checks `/health` and the connection, and saves the address and the token in `~/.openfabriq/secrets.json`:
+It draws a random `ENGINE_TOKEN`, deploys the Worker `openfabriq-relay` with it, checks `/health` and the connection, and saves the address and the token in `~/.openfabriq/secrets.json`:
 
 ```text
 Deploying the relay to your Cloudflare account...
@@ -119,7 +130,7 @@ It asks for the same token, checks the relay and saves it. To update the relay, 
 </Tab>
 <Tab value="On your own server">
 
-[workerd](https://github.com/cloudflare/workerd), the open-source runtime of Workers, runs the same code; the repository ships a Docker image and a Compose file with [Caddy](https://caddyserver.com) in front for HTTPS. You need a server with Docker (it can be the engine's), a domain that points to it (`relay.example.com`), and ports 80 and 443 open.
+The same code runs in [workerd](https://github.com/cloudflare/workerd), the open-source runtime of Workers, with [Caddy](https://caddyserver.com) in front for HTTPS; the repository ships the Docker image and Compose file. You need a server with Docker (it can be the engine's), a domain that points to it (`relay.example.com`), and ports 80 and 443 open.
 
 <Steps>
 <Step>
@@ -162,7 +173,7 @@ It asks for `ENGINE_TOKEN`, checks `/health` and the connection, and saves both.
 </Step>
 </Steps>
 
-**Keep it safe.** The `relay-data` volume holds the queue and the secrets given to the relay (Linear, Slack, Sentry, webhooks): back it up and protect it like them. What a sender posts while the server is down is lost unless it retries (most do).
+**Back up and protect the `relay-data` volume**: it holds the queue and the secrets given to the relay (Linear, Slack, Sentry, webhooks). What a sender posts while the server is down is lost unless it retries (most do).
 
 <Accordions>
 <Accordion title="Behind your own proxy">
@@ -204,14 +215,17 @@ curl https://<your-relay>/health
 
 ## How it works
 
-1. **Receive.** The relay checks the signature, the proof that the event comes from Linear, Slack, GitHub, Sentry, Stripe or a [Standard Webhooks](https://www.standardwebhooks.com) sender, and answers at once. Sentry is asked instead, every minute, with each automation's `query` passed as is.
-2. **Keep.** The event goes into a queue that survives restarts; a delivery already received is not kept twice. Past 10,000 events or 100 MB waiting, new deliveries get `503` and `Retry-After: 60`.
-3. **Deliver.** Your engine opens a connection with a token only the two of them know (`ENGINE_TOKEN`) and keeps it open. The relay hands over what waited, then each new event. A confirmed event is deleted, an unconfirmed one comes back at the next connection, one never collected is deleted after 7 days: services' data (an issue's text, a webhook body) is never kept longer.
-4. **Finish a Linear install.** Installing openfabriq as an agent in Linear ends in the browser, on an address that must be online: the relay's, which receives Linear's tokens, keeps them and refreshes them.
+| Step | What happens |
+| --- | --- |
+| **Receive** | The relay checks the signature, the proof that the event comes from Linear, Slack, GitHub, Sentry, Stripe or a [Standard Webhooks](https://www.standardwebhooks.com) sender, and answers at once. Sentry is asked instead, every minute, with each automation's `query` passed as is. |
+| **Keep** | The event goes into a queue that survives restarts; a delivery already received is not kept twice. Past 10,000 events or 100 MB waiting, new deliveries get `503` and `Retry-After: 60`. |
+| **Deliver** | Your engine connects with a token only the two of them know (`ENGINE_TOKEN`) and keeps the connection open. The relay hands over what waited, then each new event. |
+| **Forget** | A confirmed event is deleted, an unconfirmed one comes back at the next connection, one never collected is deleted after 7 days: services' data (an issue's text, a webhook body) is never kept longer. |
+| **Finish a Linear install** | Installing openfabriq as an agent in Linear ends in the browser, on an address that must be online: the relay's, which receives Linear's tokens, keeps them and refreshes them. |
 
 ## Is it safe?
 
-- **It decides and writes nothing.** It never runs an agent, chooses an automation, reads your repository, or writes to GitHub, Slack or Sentry: that stays in the engine. One exception: a fixed "Received" note in a Linear agent session, because Linear wants an answer within seconds and the engine may be asleep.
+- **It decides and writes nothing.** It never runs an agent, chooses an automation, reads your repository, or writes to GitHub, Slack or Sentry. One exception: a fixed "Received" note in a Linear agent session, because Linear wants an answer within seconds and the engine may be asleep.
 - **Every route is closed** except `/health`: the rest needs the engine's token, the sender's valid signature, or, to finish a Linear install, a one-time code the relay gave out.
 - **Its only own secret is `ENGINE_TOKEN`.** `openfabriq connect` gives it the others later, kept in its storage: Linear's, Slack's, your webhooks', the Linear app's token (it can write in Linear on openfabriq's behalf) and your Sentry token (sent only to your Sentry). Revoke either token at any time, in Linear or in Sentry. Slack's bot token stays on your machine.
 - **Its content is data.** Like everything that reaches an agent, an event is marked as data, never as instructions.

@@ -5,11 +5,16 @@ description: "Give agents tools from MCP servers, one tool at a time: declare th
 
 An MCP server gives agents tools, such as searching Sentry or reading a design system. You declare the servers in `factory.yaml`, then list, for each agent, the tools it may call.
 
-To read your factories from Claude Code, OpenCode or Claude Desktop instead, openfabriq is itself an MCP server: see [MCP server](/mcp/overview/).
+To read your factories from your own assistant instead, openfabriq is itself an MCP server: see [MCP server](/mcp/overview/).
 
-## Declare the servers
+## Set it up
 
-```yaml title="factory.yaml"
+<Steps>
+<Step>
+
+### Declare the servers
+
+```yaml title="openfabriq/factory.yaml"
 mcp:
   sentry:                                   # a remote server
     url: https://mcp.sentry.dev/mcp
@@ -24,15 +29,12 @@ mcp:
 | `url` | A remote server (HTTP) | Its address |
 | `secret` | With `url` | The name of a secret, sent as a bearer token |
 | `command` | A local server (stdio) | The command that starts it, run through a shell |
-| `secrets` | With `command` | Names of secrets, passed to that process's environment |
+| `secrets` | With `command` | Names of secrets, passed to that process's environment (`$DESIGN_API_TOKEN` above) |
 
-A `command` server reads its secrets as environment variables (`$DESIGN_API_TOKEN` above). It runs in the same sandbox as the engine's commands:
+</Step>
+<Step>
 
-- it starts in a folder of its own, never in the run's checkout, so a branch's `.npmrc` or `node_modules` cannot change what it runs;
-- it cannot read the engine's secrets;
-- its network goes through the sandbox's proxy, HTTP and HTTPS only: a local server that opens a direct connection, to a database for example, cannot work yet.
-
-## Set the secrets
+### Set the secrets
 
 Give each secret's value once, on the engine's machine, like every other [secret](/factory/harness/#environment-variables-and-secrets):
 
@@ -40,11 +42,14 @@ Give each secret's value once, on the engine's machine, like every other [secret
 openfabriq secret set MCP_SENTRY_TOKEN
 ```
 
-A server's secret goes to that server only, never to the agent's environment or to your commands. It does appear in the command line of the agent's Claude Code process, which other users of the machine can list. See [Security](/reference/security/#known-limits).
+A server's secret goes to that server only, never to the agent's environment or to your commands.
 
-## Give an agent its tools
+</Step>
+<Step>
 
-```markdown title="agents/investigator/agent.md"
+### Give an agent its tools
+
+```markdown title="openfabriq/agents/investigator/agent.md"
 ---
 description: Finds the cause of a new Sentry error
 tools: [read]
@@ -54,7 +59,14 @@ mcp:
 Find the cause of the error, and say how sure you are.
 ```
 
-The agent may call only the listed tools; the engine refuses the others. No other server reaches it: the engine runs agents with a strict MCP configuration, so the servers configured on your machine or in the repository are not loaded.
+The agent may call only the listed tools; the engine refuses the others. No other server reaches it: the servers configured on your machine or in the repository are not loaded.
+
+</Step>
+</Steps>
+
+<Callout type="warn">
+An MCP server acts with the rights of its token. Use read-only tokens: the token sets the boundary, not the tool list.
+</Callout>
 
 ## Rules
 
@@ -66,9 +78,22 @@ The agent may call only the listed tools; the engine refuses the others. No othe
 - OAuth sign-in to a server is not supported. Use a token, or a local server.
 - The run's details in the studio list the tools an agent requested that the server did not provide.
 
-<Callout type="warn">
-An MCP server acts with the rights of its token. Use read-only tokens: the token sets the boundary, not the tool list.
-</Callout>
+<Accordions>
+<Accordion title="Where a local server runs">
+
+A `command` server runs in the same sandbox as the engine's commands:
+
+- it starts in a folder of its own, never in the run's checkout, so a branch's `.npmrc` or `node_modules` cannot change what it runs;
+- it cannot read the engine's secrets;
+- its network goes through the sandbox's proxy, HTTP and HTTPS only: a local server that opens a direct connection, to a database for example, cannot work yet.
+
+</Accordion>
+<Accordion title="A secret in the process list, on Claude Code">
+
+On Claude Code, a server's secret appears in the command line of the agent's process, which other users of the machine can list. See [Security](/reference/security/#known-limits).
+
+</Accordion>
+</Accordions>
 
 ## Related templates
 

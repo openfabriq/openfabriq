@@ -3,9 +3,7 @@ title: Plan and apply
 description: openfabriq plan shows what a change to the factory will do, new rights and network access first; openfabriq apply makes it real.
 ---
 
-Three commands take a change from your folder to the running engine.
-
-## The three commands
+Three commands take a change from your `openfabriq/` folder to the running engine.
 
 ```bash
 openfabriq validate
@@ -21,22 +19,24 @@ openfabriq apply
 
 ## validate
 
-`validate` checks every file and reports each problem in words, with its file:
+`validate` checks every file and reports each problem in words, with its file. It changes nothing and needs no network.
 
 ```text
 ✗ factory.yaml: the key "linear" now goes under integrations
 ✗ automations/implement-linear-issues/automation.md: when linear.issue.labeled or linear.issue.delegated needs linear: { team: <key> } under integrations in factory.yaml
 ```
 
-On a valid folder, it says so in one line:
+It knows the events, the rights, the tools, the agents your automations name, and the scripts your commands run, and which rights make no sense for a source, such as `push_to_pull_request` for a Slack run. On a valid folder, it says so in one line:
 
 ![openfabriq validate on a valid folder: a green check and the number of agents and automations.](/screenshots/cli/validate.png)
 
-It knows the events, the rights, the tools, the agents your automations name, and the scripts your commands run, and which rights make no sense for a source, such as `push_to_pull_request` for a Slack run. It changes nothing and needs no network.
-
 ## plan
 
-`plan` compares your `openfabriq/` folder with the factory applied on this machine. **Security changes come first**:
+`plan` compares your `openfabriq/` folder with the factory applied on this machine. Run it on a pull request that changes `openfabriq/`, to review the **effects** of the change, not only its text.
+
+![openfabriq plan on a new factory: the security changes first, in red, each line led by a green +.](/screenshots/cli/plan.png)
+
+**Security changes come first**:
 
 - a maintainer added, or a changed `repository`;
 - an agent that gains any tool but `read`;
@@ -46,21 +46,16 @@ It knows the events, the rights, the tools, the agents your automations name, an
 - a new MCP server or tool, a new integration, webhook or Linear delegation;
 - the [answer to mentions](/factory/native-automations/#the-answer-to-mentions) on the factory's pull requests turned on or changed.
 
-Agents, automations and labels to create follow.
-
-![openfabriq plan on a new factory: the security changes first, in red, each line led by a green +.](/screenshots/cli/plan.png)
-
-An agent or automation moved to another folder, such as into an [area](/factory/overview/#a-large-factory-folders-by-area), keeps its name and shows on one line: `~ tester: moved to qa/agents/tester`.
-
-Run `plan` on a pull request that changes `openfabriq/`, to review the **effects** of the change, not only its text.
+Agents, automations and labels to create follow. An agent or automation moved to another folder, such as into an [area](/factory/overview/#a-large-factory-folders-by-area), keeps its name and shows on one line: `~ tester: moved to qa/agents/tester`.
 
 ## apply
 
-`apply` shows the plan and asks for confirmation (`--yes` skips it). When `factory.yaml` names another repository than the checkout's `origin`, the plan says so, and `--yes` refuses it unless `--project` gives the repository. It then creates the missing labels on GitHub, and copies `openfabriq/` to `~/.openfabriq/projects/<owner>/<repo>/factory/`. That copy is what runs. One exception: with [learning](/factory/learning/#once-merged) on, once a person merges one of its rules, the engine applies that rule on its own, and nothing else.
+`apply` shows the plan and asks for confirmation (`--yes` skips it). It then creates the missing labels on GitHub, and copies `openfabriq/` to `~/.openfabriq/projects/<owner>/<repo>/factory/`. That copy is what runs.
 
-`apply` warns you when you are not on the default branch, or when `openfabriq/` has uncommitted changes: apply what is merged.
-
-`openfabriq start`, run in the repository, does the same before it starts the engine: when the factory changed, it shows the plan and applies it once you confirm.
+- Apply what is merged: `apply` warns you when you are not on the default branch, or when `openfabriq/` has uncommitted changes.
+- When `factory.yaml` names another repository than the checkout's `origin`, the plan says so, and `--yes` refuses it unless `--project` gives the repository.
+- `openfabriq start`, run in the repository, does the same before it starts the engine: when the factory changed, it shows the plan and applies it once you confirm.
+- One exception to "only `apply` changes what runs": with [learning](/factory/learning/#once-merged) on, once a person merges one of its rules, the engine applies that rule on its own, and nothing else.
 
 ### When the engine picks up a change
 
@@ -72,6 +67,6 @@ A running engine picks up a new or changed factory on its next pass, within a mi
 openfabriq init
 ```
 
-On a repository that already has `openfabriq/`, `init` opens Claude Code, or OpenCode, in *change* mode. Describe the change, such as "add a reviewer on another model" or "let the triage run for anyone". The agent edits the files, validates them, explains the plan, and saves them on your default branch once you say yes. The next `start` in the repository applies them, or run `apply`.
+On a repository that already has `openfabriq/`, `init` opens Claude Code or OpenCode in *change* mode. Describe the change, such as "add a reviewer on another model" or "let the triage run for anyone": the agent edits the files, validates them, explains the plan, and saves them on your default branch once you say yes. The next `start` in the repository applies them, or run `apply`.
 
 The studio's chat can also check a change you describe, with the same validation and plan, without writing anything.

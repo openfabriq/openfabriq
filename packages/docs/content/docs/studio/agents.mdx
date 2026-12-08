@@ -7,51 +7,33 @@ The agents page lists a project's agents and what each one may do. Use it to rev
 
 ![The agents of a project as cards, in the order of the board, with the wiki's agent built into openfabriq last.](/screenshots/studio/agents.png)
 
-Agents appear in the order work reaches them, starting closest to where work enters. A factory ordered by [area](/factory/overview/#a-large-factory-folders-by-area) has a section per area, after the agents at the root. Each card shows the agent's color (the same everywhere in the studio), its description and model, its tools, its number of skills and automations, what it is doing now, its runs and their cost.
+Agents appear in the order work reaches them, starting closest to where work enters; a factory ordered by [area](/factory/overview/#a-large-factory-folders-by-area) has a section per area, after the agents at the root. Each card shows the agent's color (the same everywhere in the studio), description, model, tools, number of skills and automations, what it is doing now, its runs and their cost.
 
 ## An agent's page
 
 ![An agent's page: its numbers, then its tabs, Automations open on each automation as Trigger, Agent and Output, with its task.](/screenshots/studio/agent.png)
 
-The header shows the agent's name, color, description and model, and its numbers: runs, average duration, cost and last run. The **agent.md** button beside the name opens the agent's file as last applied, with a link to it on GitHub. The engine's own agents, such as the wiki's, have no file and no button.
+The header shows the agent's name, color, description and model, then its runs, average duration, cost and last run. The **agent.md** button opens the agent's file as last applied, with a link to it on GitHub; the engine's own agents, such as the wiki's, have no file and no button.
 
-The tabs follow: **Automations** (where the page opens), **Skills**, **Resources**, **Brief** and **Runs**. Automations, Skills and Runs show their count. A tab has its own address, with `tab=`: `#/agents/reviewer?tab=brief`.
+| Tab | Shows |
+| --- | --- |
+| **Automations** (opens first) | Each automation that starts the agent, drawn as **Trigger** (events, with their labels, schedule or query), **Agent**, and **Output** (the automation's rights: `+` for labels added, `−` for labels removed) |
+| **Skills** | Its own skills and the factory's, or where to add one |
+| **Resources** | Its tools and the runtime tools they enable; its MCP servers (`openfabriq` first, with the outputs its automations allow, then the factory's servers with the tools it may call); the commands it can run by name and the checks that judge its code |
+| **Brief** | The body of `agent.md`. Left out when the file has no body |
+| **Runs** | The latest ten runs, with a link to all of them. Left out until the agent has run |
 
-### Automations
+Automations, Skills and Runs show their count. Each tab has its own address: `#/agents/reviewer?tab=brief`. Task, brief and skills open like files: click the line that names one to read it in place, formatted, with a switch to the Markdown source.
 
-Each automation that starts the agent is drawn left to right:
+<Accordions>
+<Accordion title="What the Automations tab shows for each automation">
 
-- **Trigger**: the events, with their labels, schedule or query.
-- **Agent**: the agent itself.
-- **Output**: the rights of the automation. Labels added show `+`, labels removed show `−`.
+- Two badges: who can start it (*Maintainers* or *Anyone* on GitHub, or the source: *Slack channel*, *Linear team*, *Sentry*, *Webhook*, *Schedule*), and how many runs it allows at a time (*1 per issue* or *1 per repo*).
+- Its **Task**, the body of `automation.md`.
+- For a schedule: its time in words ("every day at 02:00"), the next run in the factory's time zone, and the last run.
+- With [`reviewed_by`](/factory/automations/#reviewed-by), a box under the agent: *Reviewed before it reaches GitHub by* the reviewer, *up to N rounds* (the factory's `review_rounds`). Click the reviewer to open its page.
+- On a reviewer's page, a **Reviews** section follows its own automations: those whose change it reads before it reaches GitHub, drawn the same way and counted in the tab.
+- When no automation starts the agent and it reviews none, the tab says how to add one.
 
-Then:
-
-- two badges: who can start it (*Maintainers* or *Anyone* on GitHub, or the source: *Slack channel*, *Linear team*, *Sentry*, *Webhook*, *Schedule*), and how many runs it allows at a time (*1 per issue* or *1 per repo*);
-- its **Task**, the body of `automation.md`;
-- for a schedule, its time in words ("every day at 02:00"), the next run in the factory's time zone, and the last run;
-- with [`reviewed_by`](/factory/automations/#reviewed-by), a box under the agent: *Reviewed before it reaches GitHub by* the reviewer, *up to N rounds* (the factory's `review_rounds`). Click the reviewer to open its page.
-
-On a reviewer's page, a **Reviews** section follows its own automations: those whose change it reads before it reaches GitHub, drawn the same way, and counted in the tab. When no automation starts the agent and it reviews none, the tab says how to add one.
-
-### Skills
-
-Its own skills and the factory's. When it has none, the tab says where to add one.
-
-### Resources
-
-- **Tools**: the agent's tools and the tools of its runtime they enable.
-- **MCP servers**: `openfabriq` first, the engine's own server with the outputs its automations allow, then the factory's servers with the tools the agent may call.
-- **Commands and checks**: the commands it can run by name, and the checks that judge its code.
-
-### Brief
-
-The body of `agent.md`, open. The tab is left out when the file has no body.
-
-### Runs
-
-The agent's latest ten runs, with a link to all of them on the runs page. The tab is left out until the agent has run.
-
-## Reading files
-
-Task, brief and skills open like files. A line names each one and its path in `openfabriq/`. Click it to read the full text in place, formatted, with a switch to the Markdown source.
+</Accordion>
+</Accordions>

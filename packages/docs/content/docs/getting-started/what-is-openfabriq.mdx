@@ -3,17 +3,13 @@ title: What is openfabriq
 description: A software factory described in readable files, run by an engine on your computer or your own server.
 ---
 
-openfabriq runs a **software factory**: a small team of AI agents that triage issues, implement them, review pull requests, investigate errors or keep documentation up to date. Each agent works at a moment you choose.
+openfabriq runs a **software factory**: a small team of AI agents that triage issues, implement them, review pull requests, investigate errors or keep documentation up to date.
 
-You describe the factory in an `openfabriq/` folder of your repository, in files that a non-developer can read. The engine reads that folder, watches GitHub, starts the right agent with Claude Code (your subscription or an Anthropic API key) or with OpenCode and the model of your choice, and writes back to GitHub only what you allowed.
-
-The model is the one of Terraform. You describe the factory, `openfabriq plan` shows what will change, and `openfabriq apply` applies it.
+You describe it in an `openfabriq/` folder of your repository, in files anyone can read. As with Terraform, `openfabriq plan` shows what will change and `openfabriq apply` applies it. The engine then watches GitHub, runs each agent with [Claude Code or OpenCode](/factory/runtimes/), and writes back only what you allowed.
 
 <ProductVideo className="my-8" />
 
 ## How it fits together
-
-Your repository holds the description of the factory, and one machine runs it.
 
 <Places
 	steps={[
@@ -51,22 +47,20 @@ Your repository holds the description of the factory, and one machine runs it.
 	]}
 />
 
-The engine is the same program on your computer and on a server: start locally, and move to a [server](/deployment/overview/) when your team needs it to run at all hours.
+The engine is the same program on your computer and on a server: start locally, move to a [server](/deployment/overview/) when your team needs it around the clock.
 
 ## A factory is a folder
 
-A complete one, file by file:
-
 <FactoryExplorer />
 
-A maintainer adds the `ready-for-agent` label to an issue. Within a minute, the implementer starts in a fresh checkout. A few minutes later, a pull request is open, and it has passed the `checks` declared in `factory.yaml`. A new production error in Sentry follows the same path on its own, and a failed deploy becomes an investigated issue. A person merges.
+With this one, a maintainer labels an issue `ready-for-agent`; within a minute the implementer starts in a fresh checkout, and a few minutes later a pull request is open, past the `checks` of `factory.yaml`. A new Sentry error follows the same path on its own, and a failed deploy becomes an investigated issue. A person merges.
 
 ## Principles
 
-- **Agents read, the engine writes.** An agent has no GitHub credentials. It *proposes* outputs, and the engine applies only those that `can` allows. A person merges.
-- **What runs is what was applied.** The engine runs the copy made by `apply`, never your branch: a pull request cannot change the rules that judge it.
+- **Agents read, the engine writes.** An agent has no GitHub credentials: it *proposes* outputs, and the engine applies only those `can` allows. A person merges.
+- **What runs is what was applied.** The engine runs the copy made by `apply`, never your branch, so a pull request cannot change the rules that judge it.
 - **Readable by anyone.** Triggers (`when`) and rights (`can`) are words from a closed list, checked by `openfabriq validate`.
-- **A run never waits for a person.** It ends. People act on GitHub with a label, a comment or a merge, and that starts the next run.
-- **Nothing is exposed.** The engine uses your Claude Code subscription (or an API key on a server), or a provider's key for agents on [OpenCode](/factory/runtimes/), and your `gh` login, and opens no port to the Internet.
+- **A run never waits for a person.** It ends; a label, a comment or a merge on GitHub starts the next one.
+- **Nothing is exposed.** The engine uses your runtime's login or key and your `gh` login, and opens no port to the Internet.
 
-[Why openfabriq](/getting-started/why-openfabriq/) explains each choice, and [Concepts](/getting-started/concepts/) defines each term. To try it, [install openfabriq](/getting-started/install/), then follow the [Quickstart](/getting-started/quickstart/).
+[Why openfabriq](/getting-started/why-openfabriq/) explains these choices, [Concepts](/getting-started/concepts/) defines the terms. To try it: [Install](/getting-started/install/), then the [Quickstart](/getting-started/quickstart/).

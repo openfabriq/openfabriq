@@ -1,28 +1,22 @@
 ---
 title: Local
-description: Install openfabriq on your computer and run the engine in a terminal. The quickest way to start.
+description: Run the engine on your computer, in a terminal. The quickest way to start.
 ---
 
-openfabriq installed on your computer, started in a terminal, with your `gh` login and your Claude Code login or the keys of the providers your agents use through OpenCode. For a team, on an always-on server, use [Docker](/deployment/docker/).
+Run the engine on your computer, in a terminal, with your own `gh` login and your Claude Code login or the keys of your OpenCode providers. For a team, on an always-on server, use [Docker](/deployment/docker/).
+
+```bash
+openfabriq start
+```
 
 ## Before you start
-
-On your computer:
 
 1. [Install openfabriq](/getting-started/install/), with `gh` logged in, and Claude Code logged in or OpenCode set up with a provider.
 2. In a clone of each repository, run `openfabriq apply` ([Quickstart](/getting-started/quickstart/)).
 
 ## Start the engine
 
-```bash
-openfabriq start
-```
-
-One process watches **every** applied repository of the machine. It stays in the foreground; `Ctrl-C` stops it. Run only one: a second `start` stops before doing anything, since the studio's port is taken, or, with another `--port`, another engine already runs the same data folder.
-
-In a repository whose `openfabriq/` changed since the last apply, it first shows the plan and asks to apply it: answer `y`. Enter alone, or any other answer, starts the engine with the factory applied before.
-
-In a terminal, it starts with the studio's address, then the log:
+One process watches **every** applied repository of the machine, in the foreground; `Ctrl-C` stops it. In a terminal, it starts with the studio's address, then the log:
 
 ```text
   Studio    http://127.0.0.1:4310/?token=…
@@ -35,7 +29,17 @@ In a terminal, it starts with the studio's address, then the log:
 
 ![openfabriq start in a terminal: the mark, then the studio's address, what the engine watches and its Claude, then the activity.](/screenshots/cli/start.png)
 
-Open that address, with its token, to follow the runs in the [studio](/studio/overview/). In a pipe or in Docker's logs, the same facts are log lines, the address on the one that starts with `studio on`.
+Open that address, with its token, to follow the runs in the [studio](/studio/overview/). In a repository whose `openfabriq/` changed since the last apply, `start` first shows the plan: answer `y` to apply it; any other answer starts with the factory applied before.
+
+<Accordions>
+<Accordion title="Only one engine per machine, and logs in a pipe">
+
+Run only one. A second `start` stops before doing anything: the studio's port is taken, or, with another `--port`, another engine already runs the same data folder.
+
+In a pipe or in Docker's logs, the same facts are log lines; the studio's address is on the one that starts with `studio on`.
+
+</Accordion>
+</Accordions>
 
 ## What it does every minute
 
@@ -54,15 +58,16 @@ The number of simultaneous runs is limited for the whole machine, since they sha
 openfabriq start --interval 30     # poll every 30 seconds (10 or more)
 openfabriq start --port 4320       # the studio on another port
 openfabriq status                  # runs in progress, waiting and recent, from another terminal
-openfabriq run <automation> [--issue n | --pr n] [--project owner/repo]
+openfabriq run <automation> [--issue n | --pr n] [--project owner/repo]   # start an automation now
 openfabriq mcp                     # the factories, read only, for Claude Code, OpenCode or Claude Desktop
 ```
 
 ![openfabriq status: for each project, the runs in progress, waiting and recent, each status in its color.](/screenshots/cli/status.png)
 
-`openfabriq run` asks the running engine to start an automation now: try an automation, or run a scheduled one outside its schedule.
-
-After `openfabriq apply`, a new or changed factory is picked up at the next pass, with no restart. After an `openfabriq connect`, or when the factory's Slack, Linear, Sentry or `webhooks` changed, restart `start`: it connects them when it starts.
+| After | Restart `start`? |
+| --- | --- |
+| `openfabriq apply` | No: a new or changed factory is picked up at the next pass |
+| `openfabriq connect`, or a change to the factory's Slack, Linear, Sentry or `webhooks` | Yes: it connects them when it starts |
 
 ## Schedules and sleep
 
@@ -76,9 +81,12 @@ sudo pmset repeat wakeorpoweron MTWRFSU 01:55:00
 
 ## Your quota
 
-Runs on Claude Code use the machine's Claude Code subscription: on your computer, they share its quota with your own sessions. Runs on OpenCode use the provider's key, billed per token. Keep `limits` honest, and watch the cost in the [studio's overview](/studio/overview/).
+| Agents on | Pay with |
+| --- | --- |
+| Claude Code | the machine's Claude Code subscription, shared with your own sessions |
+| OpenCode | the provider's key, billed per token |
 
-If `ANTHROPIC_API_KEY` is set in the shell that starts the engine, runs use that key instead, billed per token, and `openfabriq start` says so on its first lines. Unset it before `openfabriq start` to stay on your subscription.
+If `ANTHROPIC_API_KEY` is set in the shell that starts the engine, runs on Claude Code use that key instead, billed per token, and `openfabriq start` says so on its first lines; unset it to stay on your subscription. Keep `limits` honest, and watch the cost in the [studio's overview](/studio/overview/).
 
 ## Update openfabriq
 
@@ -86,23 +94,21 @@ If `ANTHROPIC_API_KEY` is set in the shell that starts the engine, runs use that
 openfabriq update
 ```
 
-It updates openfabriq the way it was installed: `brew upgrade openfabriq` for Homebrew, otherwise `npm install -g openfabriq@latest`. From the sources or in Docker, it says how to update instead. `start` prints a line when a new version is out.
+It runs `brew upgrade openfabriq` for Homebrew, otherwise `npm install -g openfabriq@latest`; from the sources or in Docker, it says how to update instead. `start` prints a line when a new version is out.
 
-- From the sources: `git pull && pnpm install && pnpm build` in its folder; the command keeps working.
-- The [Claude Code plugin](/getting-started/install/#the-claude-code-plugin), if you installed it: `claude plugin marketplace update openfabriq && claude plugin update openfabriq@openfabriq`.
-- On a server: see [Docker](/deployment/docker/#keep-it-up-to-date).
+| Installed | Update with |
+| --- | --- |
+| From the sources | `git pull && pnpm install && pnpm build` in its folder; the command keeps working |
+| The [Claude Code plugin](/getting-started/install/#the-claude-code-plugin) | `claude plugin marketplace update openfabriq && claude plugin update openfabriq@openfabriq` |
+| On a server | see [Docker](/deployment/docker/#keep-it-up-to-date) |
 
 Then restart `start`. If the format changed, the studio and `plan` say the applied factory no longer loads: run `openfabriq validate`, fix what it lists, and `apply` again.
 
 ## Where files are kept
 
-Your factory is the `openfabriq/` folder of your repository, versioned with your code. The engine keeps everything else on its own machine, in `~/.openfabriq`: the applied factories, its clones, the queue, the runs and their transcripts, the chat's conversations, the tokens saved by `openfabriq connect` (`secrets.json`, mode `0600`) and the values saved by `openfabriq secret set`. The paths, and `OPENFABRIQ_HOME` to move the folder, are in [The data folder](/reference/environment/#the-data-folder).
+Your factory is the `openfabriq/` folder of your repository. The engine keeps everything else in `~/.openfabriq`: the applied factories, its clones, the queue, the runs and their transcripts, the chat's conversations, the tokens of `openfabriq connect` (`secrets.json`, mode `0600`) and the values of `openfabriq secret set`. Worktrees of finished runs are removed. Paths, and `OPENFABRIQ_HOME` to move the folder: [The data folder](/reference/environment/#the-data-folder).
 
-Worktrees of finished runs are removed.
-
-## Forget a project
-
-Delete its folder `~/.openfabriq/projects/<owner>/<repo>/` while `start` is stopped. The `openfabriq/` folder of your repository stays yours.
+**To forget a project**, delete `~/.openfabriq/projects/<owner>/<repo>/` while `start` is stopped. The `openfabriq/` folder of your repository stays yours.
 
 ## Uninstall
 

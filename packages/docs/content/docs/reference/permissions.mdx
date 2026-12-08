@@ -3,7 +3,16 @@ title: Permissions
 description: Every word of can, what it lets an agent write for each source of a run, and what the engine refuses whatever can says.
 ---
 
-Every word of `can`, its effect for each source of a run, and what the engine refuses whatever `can` says. Without `can`, an agent can only read.
+Without `can`, an agent can only read. Each word lets the engine apply one kind of output the agent proposes.
+
+```markdown title="openfabriq/automations/implement-ready-issues/automation.md"
+---
+can:
+  - create_pull_request
+  - add_comment
+  - remove_labels: [ready-for-agent]
+---
+```
 
 ## Words of `can`
 
@@ -20,9 +29,8 @@ Every word of `can`, its effect for each source of a run, and what the engine re
 | `close_pr` | Closes the pull request of the run, without merging it |
 | `merge_pull_request` | Merges the pull request of the run, only under its conditions (`labels`, `only_paths`, `except_paths`; `paths` is the old name of `only_paths`, still read) and the engine's locks |
 
-On `create_issue` and `create_pull_request`, the agent does not choose the listed labels. Each one starts `issue.labeled` or `pull_request.labeled`, so another automation can listen to those only. `validate` refuses the list when the automation itself listens to that `labeled` event without a `labels` filter, or with one of those labels.
-
-`merge_pull_request` needs at least one condition, and is refused with `from: anyone`. See [Auto-merge](/factory/automations/#auto-merge). Without it, a person merges.
+- **Labels of `create_issue` and `create_pull_request`**: the agent does not choose them. Each one starts `issue.labeled` or `pull_request.labeled`, so another automation can listen to those only. `validate` refuses the list when the automation itself listens to that `labeled` event without a `labels` filter, or with one of those labels.
+- **`merge_pull_request`** needs at least one condition, and is refused with `from: anyone`. See [Auto-merge](/factory/automations/#auto-merge). Without it, a person merges.
 
 ## Per source
 
@@ -35,9 +43,8 @@ On `create_issue` and `create_pull_request`, the agent does not choose the liste
 | `push_to_pull_request`, `request_changes`, `close_pr`, `merge_pull_request` | On a PR | Refused | Refused | Refused | Refused |
 | `close_issue` | On an issue | Refused | Refused | Refused | Refused |
 
-A run with no issue or pull request, such as a schedule or a push, has nothing to comment on, label or close.
-
-`validate` refuses a word that makes no sense for an automation that only listens to that source. When the automation also listens to GitHub, the engine refuses such an output at run time, by the run's source.
+- A run with no issue or pull request, such as a schedule or a push, has nothing to comment on, label or close.
+- `validate` refuses a word that makes no sense for an automation that only listens to that source. When the automation also listens to GitHub, the engine refuses such an output at run time, by the run's source.
 
 ## What the engine always refuses
 

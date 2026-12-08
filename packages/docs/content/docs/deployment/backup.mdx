@@ -3,7 +3,7 @@ title: Back up the engine
 description: What the engine keeps in its data folder, what rebuilds itself, and what to back up on a server.
 ---
 
-Your factory is safe in Git: the `openfabriq/` folder of your repository, and every improvement [learning](/factory/learning/) proposed and a person merged. The engine keeps the rest in its data folder, `~/.openfabriq` (or [`OPENFABRIQ_HOME`](/reference/environment/#the-data-folder)); with [Docker](/deployment/docker/), the `engine-data` volume. This page says what it holds, and what you lose if it goes.
+Your factory is safe in Git, with every [learning](/factory/learning/) improvement a person merged. Back up the rest: a few files of the engine's data folder, `~/.openfabriq` (or [`OPENFABRIQ_HOME`](/reference/environment/#the-data-folder)), or the `engine-data` volume with [Docker](/deployment/docker/).
 
 ## What to back up
 
@@ -17,7 +17,11 @@ Your factory is safe in Git: the `openfabriq/` folder of your repository, and ev
 | `projects/<owner>/<repo>/chats/`, `chats.jsonl` | The studio's conversations | The conversations |
 | `mcp-grants.json` | The clients you connected to the studio's MCP connector | Connect Claude again |
 
-These are small: text, a few megabytes for most projects. Encrypt the copy: `secrets.json` and `secrets/` hold credentials, and runs hold what your issues and pull requests say.
+These are small: a few megabytes of text for most projects.
+
+<Callout type="warn">
+Encrypt the copy: `secrets.json` and `secrets/` hold credentials, and runs hold what your issues and pull requests say.
+</Callout>
 
 ## What rebuilds itself
 
@@ -30,11 +34,11 @@ These are small: text, a few megabytes for most projects. Encrypt the copy: `sec
 | `relay-handled.json` | The relay's events already handled | Rebuilt as events come |
 | `viewer-token`, `engine.pid` | The studio's local token, the running engine | Written again at the next start |
 
-The clone, the checkouts and the caches are most of the folder's size. Leave them out of the backup; the engine makes them again.
+The clone, the checkouts and the caches are most of the folder's size: leave them out of the backup.
 
 ## How
 
-Stop the engine first, or copy while it runs and accept that the last line of a journal may be cut: the engine skips a broken last line when it reads one. On a laptop, a copy of the files above with your usual backup tool is enough. With Docker, copy them out of the volume:
+On a laptop, copy the files above with your usual backup tool. With Docker, stop the engine and copy them out of the volume:
 
 ```bash
 docker compose stop engine
@@ -45,4 +49,6 @@ docker run --rm -v openfabriq_engine-data:/data -v "$PWD":/backup alpine \
 docker compose start engine
 ```
 
-The volume's name starts with the folder of your `docker-compose.yml`: `docker volume ls` lists it. To restore, stop the engine, extract the archive into the volume, and start it again.
+- The volume's name starts with the folder of your `docker-compose.yml`: `docker volume ls` lists it.
+- To restore, stop the engine, extract the archive into the volume, and start it again.
+- Copying while the engine runs works too, but the last line of a journal may be cut; the engine skips a broken last line when it reads one.

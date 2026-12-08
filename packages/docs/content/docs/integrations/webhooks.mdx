@@ -3,7 +3,7 @@ title: Webhooks
 description: Start the factory from any service that can send a signed webhook, through the relay, and give the agent the event's content as data.
 ---
 
-Any service that can send a webhook can start an automation: a failed deploy, an uptime alert, a payment dispute, a form submission. Your [relay](/deployment/relay/) checks the request's signature and keeps it until the engine collects it, even while your machine sleeps.
+Any service that can send a webhook can start an automation: a failed deploy, an uptime alert, a payment dispute, a form submission. Your [relay](/deployment/relay/) checks the signature and keeps the event until the engine collects it, even while your machine sleeps.
 
 <Flow
 	steps={[
@@ -23,19 +23,65 @@ Any service that can send a webhook can start an automation: a failed deploy, an
 	]}
 />
 
-## Declare the webhook
+## Set it up
 
-```yaml title="factory.yaml"
+<Steps>
+<Step>
+
+### Deploy the relay
+
+Once, [on Cloudflare or on your own server](/deployment/relay/#where-to-host-it).
+
+</Step>
+<Step>
+
+### Declare the webhook, then apply
+
+```yaml title="openfabriq/factory.yaml"
 webhooks:
   deploy-failed:
-    signature: standard
+    signature: standard     # see Signatures below
 ```
 
-A webhook name uses lowercase letters, digits and `-`, and starts with a letter.
+A webhook name uses lowercase letters, digits and `-`, and starts with a letter. Then run `openfabriq apply`.
 
-## Write the automation
+</Step>
+<Step>
 
-```markdown title="automations/investigate-failed-deploys/automation.md"
+### Connect it
+
+```bash
+openfabriq connect webhook deploy-failed
+```
+
+For `github`, `standard` and `none`, the command creates the secret and prints what to give the sender:
+
+```text
+Webhook deploy-failed ready. Give the sender this URL and this secret:
+
+  URL:    https://openfabriq-relay.<you>.workers.dev/hooks/custom/deploy-failed
+  Secret: whsec_…
+
+The secret is shown once and kept only by your relay. Run this command again to get a new one.
+```
+
+For `sentry` and `stripe`, the sender creates the secret: the command asks for it, then prints the URL. For `none`, the printed address contains the secret, so keep it private.
+
+</Step>
+<Step>
+
+### Restart the engine
+
+Restart `openfabriq start` if it was running.
+
+</Step>
+</Steps>
+
+To stop receiving a webhook, run `openfabriq connect webhook deploy-failed --remove`. Removing it from `factory.yaml` is not enough: the relay accepts it until you run that command, `plan` says so, and the engine notes each delivery it ignores.
+
+## The automation
+
+```markdown title="openfabriq/automations/investigate-failed-deploys/automation.md"
 ---
 when:
   webhook.received: { webhook: deploy-failed }
@@ -61,61 +107,26 @@ A webhook has no place to answer, so only `create_issue` and `create_pull_reques
 | `standard` | Any sender that follows [Standard Webhooks](https://www.standardwebhooks.com) | `webhook-signature`, keyed with a `whsec_…` secret |
 | `none` | Senders that cannot sign | The secret is the last part of the address |
 
-The relay answers:
+<Accordions>
+<Accordion title="What the relay answers">
 
-- `401` to a request it cannot verify;
-- `400` to a timestamp more than 5 minutes off (Stripe, Standard);
-- `413` to a body over 1 MB, or to one that is not text and grows past 1.9 MB once read as text;
-- `503`, with `Retry-After: 60`, while it already holds 10,000 events or 100 MB the engine has not taken: a sender that retries delivers it later, one that does not loses it;
-- `200` at once otherwise.
+| Status | When |
+| --- | --- |
+| `401` | It cannot verify the request |
+| `400` | The timestamp is more than 5 minutes off (Stripe, Standard) |
+| `413` | The body is over 1 MB, or is not text and grows past 1.9 MB once read as text |
+| `503`, with `Retry-After: 60` | It already holds 10,000 events or 100 MB the engine has not taken: a sender that retries delivers it later, one that does not loses it |
+| `200` | At once, otherwise |
 
 A delivery already received in the last 7 days is not stored again.
 
-## Connect a webhook
-
-<Steps>
-<Step>
-
-Deploy the relay once, [on Cloudflare or on your own server](/deployment/relay/#where-to-host-it).
-
-</Step>
-<Step>
-
-Apply the factory that declares the webhook: `openfabriq apply`.
-
-</Step>
-<Step>
-
-```bash
-openfabriq connect webhook deploy-failed
-```
-
-For `github`, `standard` and `none`, the command creates the secret and prints what to give the sender:
-
-```text
-Webhook deploy-failed ready. Give the sender this URL and this secret:
-
-  URL:    https://openfabriq-relay.<you>.workers.dev/hooks/custom/deploy-failed
-  Secret: whsec_…
-
-The secret is shown once and kept only by your relay. Run this command again to get a new one.
-```
-
-For `sentry` and `stripe`, the sender creates the secret: the command asks for it, then prints the URL. For `none`, the printed address contains the secret, so keep it private.
-
-</Step>
-<Step>
-
-Restart `openfabriq start` if it was running.
-
-</Step>
-</Steps>
-
-To stop receiving a webhook, run `openfabriq connect webhook deploy-failed --remove`. Removing it from `factory.yaml` is not enough: the relay accepts it until you run that command, `plan` says so, and the engine notes each delivery it ignores.
+</Accordion>
+</Accordions>
 
 ## Test a webhook
 
-For a `none` webhook, a `curl` request is enough:
+<Tabs items={["none", "standard"]}>
+<Tab value="none">
 
 ```bash
 curl -X POST "https://<relay>/hooks/custom/uptime-down/<secret>" \
@@ -123,7 +134,10 @@ curl -X POST "https://<relay>/hooks/custom/uptime-down/<secret>" \
   -d '{"monitor":"api","status":"down"}'
 ```
 
-For a `standard` webhook, sign the request with the URL and the secret `connect webhook` printed:
+</Tab>
+<Tab value="standard">
+
+Sign the request with the URL and the secret `connect webhook` printed:
 
 ```bash
 URL='<the URL>'; SECRET='<the secret>'
@@ -134,6 +148,9 @@ curl -X POST "$URL" -H 'Content-Type: application/json' \
   -H "webhook-id: $id" -H "webhook-timestamp: $ts" -H "webhook-signature: v1,$sig" \
   -d "$body"
 ```
+
+</Tab>
+</Tabs>
 
 The run appears in the [studio](/studio/overview/) with the webhook's name as its source:
 

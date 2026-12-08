@@ -3,7 +3,7 @@ title: Chat
 description: Ask your factory about itself. It reads its files, runs and code, and writes nothing.
 ---
 
-The chat answers questions about a project's factory: its runs, its costs, its configuration. Use it to investigate a failure, or to design a change: a new agent, a new automation, a tighter permission. It proposes the files for you to review, and changes nothing itself.
+The chat answers questions about a project's factory: its runs, its costs, its configuration. Use it to investigate a failure, or to design a change, which it proposes as files for you to review.
 
 ![The chat: a question, the steps the factory took to answer, and the answer with its cost.](/screenshots/studio/chat.png)
 
@@ -17,32 +17,28 @@ The chat answers questions about a project's factory: its runs, its costs, its c
 - *Suggest one improvement to the factory.*
 - *If I let the triage run for anyone, what does the plan say?*
 
-## What it can read
+## What it reads
 
-The chat reads the applied factory, the runs and the code of the engine's clone. It has nine read-only [tools](/mcp/tools/): the factory's overview, the runs and each run's detail, the numbers, the board, the schedules, the wiki, the connections, and a check of a proposed change. For connections it sees only whether each service is connected, never a token.
-
-The same tools work outside the studio, in Claude Code, OpenCode or Claude Desktop, with [`openfabriq mcp`](/mcp/overview/).
+The applied factory, the runs and the code of the engine's clone, through nine read-only [tools](/mcp/tools/). For connections it sees only whether each service is connected, never a token. The same tools work outside the studio, in Claude Code, OpenCode or Claude Desktop, with [`openfabriq mcp`](/mcp/overview/).
 
 ## Improve the factory
 
-Ask for an agent or an automation, or ask what to improve: a failure that keeps coming back, a cost that grows, an agent that does too much. The chat reads the factory and its runs, then proposes the files to add or change in `openfabriq/`.
-
-Before it shows a proposal, it validates and plans the change in memory, as `openfabriq validate` and `openfabriq plan` would. With the files, it tells you:
+Ask for an agent or an automation, or ask what to improve: a failure that keeps coming back, a cost that grows, an agent that does too much. The chat validates and plans its proposal in memory, as `openfabriq validate` and `openfabriq plan` would, then shows the files to add or change in `openfabriq/`, with:
 
 - what changes for security: what each automation may now write on GitHub (`can`), and who can start it;
 - the choices it made, such as reusing an agent or creating a new one, and the alternatives.
 
 To apply a proposal, put the files in a pull request. Once it is merged, run [`openfabriq apply`](/factory/plan-and-apply/).
 
-## What it cannot do
-
-The chat **writes nowhere**: not to GitHub, not to the factory. It starts no run: use [`openfabriq run`](/deployment/local/#everyday-commands) in a terminal. To change the factory, apply its proposal as above, use `openfabriq init`, or edit the files.
+<Callout>
+The chat **writes nowhere**: not to GitHub, not to the factory. It starts no run: use [`openfabriq run`](/deployment/local/#everyday-commands) in a terminal.
+</Callout>
 
 ## How it works
 
-- Conversations are listed on the left. Reopen one to continue it, or delete it in two clicks. They are stored on the machine, in the project's folder.
-- While the chat answers, a line shows what it is doing ("Read run…") and for how long. The answer continues if you open another page. The stop button ends it.
-- After an answer, the empty input suggests a next message. Press `Tab` or `→` to take it. On OpenCode, there is no suggestion.
-- Each answer shows the runtime and the model it ran on, and its cost. A message cannot cost more than `usd_per_run`; on OpenCode, the cost comes at the end of the answer, and a model without a price shows none.
+- The chat runs on the factory's [`runtime`](/factory/runtimes/) and `model`, like the runs, with the same protections: no repository hooks, file tools limited to the project, no write, no shell and no web.
+- Each answer shows its runtime, model and cost. A message cannot cost more than `usd_per_run`; on OpenCode, the cost comes at the end of the answer, and a model without a price shows none.
+- Conversations are listed on the left, stored on the machine in the project's folder. Reopen one to continue it, or delete it in two clicks.
+- While the chat answers, a line shows what it is doing ("Read run…") and for how long. The answer continues if you open another page; the stop button ends it.
+- After an answer, the empty input suggests a next message: press `Tab` or `→` to take it. On OpenCode, there is no suggestion.
 - One message at a time per project.
-- The chat runs on the factory's [`runtime`](/factory/runtimes/) and `model`, like the runs, and with the same protections: no repository hooks, file tools limited to the project, no write, no shell and no web.

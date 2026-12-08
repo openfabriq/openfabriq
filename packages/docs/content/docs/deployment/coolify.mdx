@@ -1,9 +1,13 @@
 ---
 title: Coolify
-description: Run the engine on your own Coolify. One command sets it up through Coolify's API, or follow the steps by hand.
+description: Run the engine on your own Coolify, set up by one command through Coolify's API or by hand.
 ---
 
-[Coolify](https://coolify.io) deploys the engine's `docker-compose.yml` straight from the repository: nothing to install on the server. It is the [Docker](/deployment/docker/) setup, with Coolify running `docker compose up`.
+[Coolify](https://coolify.io) deploys the engine's `docker-compose.yml` straight from openfabriq's repository: it is the [Docker](/deployment/docker/) setup, with nothing to install on the server.
+
+```bash
+openfabriq deploy coolify
+```
 
 ## Deploy
 
@@ -34,7 +38,10 @@ The engine works on GitHub as your team's app ([The GitHub App](/deployment/dock
 openfabriq connect github --org acme --url https://factory.example.com
 ```
 
-Without `--org`, the app is yours, for repositories of your own account. `--url` is the studio's address, if it will have one: the app then lets whoever can write to the repositories [sign in with GitHub](/deployment/docker/#sign-in-with-github), and the command saves what the next step needs. Install the app on the repositories the engine runs.
+Install the app on the repositories the engine runs.
+
+- Without `--org`, the app is yours, for repositories of your own account.
+- `--url` is the studio's address, if it will have one: whoever can write to the repositories can then [sign in with GitHub](/deployment/docker/#sign-in-with-github).
 
 </Step>
 <Step>
@@ -53,9 +60,7 @@ It asks, one question at a time:
 - the server, the project and the application's name;
 - the [studio](/studio/overview/)'s address, if you want one, and how people sign in: with GitHub, a password, or both.
 
-Secrets are typed masked and never printed. A wrong answer is asked again.
-
-Then it creates the application, sets its variables, deploys, and shows what [`openfabriq doctor`](/reference/troubleshooting/) finds in the engine's logs. With a studio address, Claude also reads the engine at `https://<address>/mcp` ([Connect Claude](/mcp/overview/#connect-claude)).
+Secrets are typed masked and never printed; a wrong answer is asked again. Then it creates the application, sets its variables, deploys, and shows what [`openfabriq doctor`](/reference/troubleshooting/) finds in the engine's logs.
 
 Delete the Coolify token once the deployment works, if you made it only for this.
 
@@ -76,7 +81,13 @@ In your project, *New resource*, then the repository that holds the engine's sou
 %GITHUB_URL%
 ```
 
-If the repository is private, Coolify needs a GitHub App or a deploy key for it. An organization can forbid deploy keys (its *Settings › Deploy keys*): Coolify's clone then fails with `Repository not found`, until the organization enables them or Coolify uses a GitHub App instead.
+<Accordions>
+<Accordion title="From a private copy of the repository">
+
+Coolify needs a GitHub App or a deploy key for it. An organization can forbid deploy keys (its *Settings › Deploy keys*): Coolify's clone then fails with `Repository not found`, until the organization enables them or Coolify uses a GitHub App instead.
+
+</Accordion>
+</Accordions>
 
 </Step>
 <Step>
@@ -89,7 +100,7 @@ Coolify reads the compose file and lists its variables under *Environment Variab
 - `OPENFABRIQ_REPOSITORIES`;
 - for GitHub, the GitHub App's `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY`, or, without an app, `GH_TOKEN`, `GIT_USER_NAME` and `GIT_USER_EMAIL`.
 
-The engine stops at its start, and says what is missing, without them. The others are optional: see [Configuration](#configuration).
+Without them, the engine stops at its start and says what is missing. The others are optional: see [Configuration](#configuration).
 
 </Step>
 <Step>
@@ -106,16 +117,15 @@ Select *Deploy* and read the deployment logs. The engine prints what `openfabriq
 
 ## Configuration
 
-The variables are Docker's, listed in [Docker's configuration](/deployment/docker/#configuration). In Coolify you set them under *Environment Variables*; `openfabriq deploy coolify` sets them through the API.
+The variables are Docker's: see [Docker's configuration](/deployment/docker/#configuration). Set them under *Environment Variables*; `openfabriq deploy coolify` sets them through the API.
 
-To open the studio on a domain, `openfabriq deploy coolify` asks for it, and how people sign in. By hand, see [Open the studio](/deployment/docker/#open-the-studio): on Coolify, give the `engine` service the domain with the port, `https://factory.example.com:4311`. With that domain, Claude Desktop, claude.ai and Claude Code read the engine at `https://factory.example.com/mcp`: see [Connect Claude](/mcp/overview/#connect-claude).
+To open the studio on a domain, `openfabriq deploy coolify` asks for it, and how people sign in. By hand, give the `engine` service the domain with the port, `https://factory.example.com:4311`, and see [Open the studio](/deployment/docker/#open-the-studio). With that domain, Claude Desktop, claude.ai and Claude Code read the engine at `https://factory.example.com/mcp` ([Connect Claude](/mcp/overview/#connect-claude)).
 
 ## What the compose file does not pass on
 
-A factory's [secrets](/factory/harness/#environment-variables-and-secrets), the ones its `factory.yaml` lists under `secrets`, are not variables of the compose file, so a variable added in Coolify does not reach the engine. Keep them in the engine's volume instead, from the application's terminal in Coolify:
+A factory's [secrets](/factory/harness/#environment-variables-and-secrets) and the keys of [OpenCode](/factory/runtimes/)'s providers are not variables of the compose file: one added in Coolify does not reach the engine. Keep them in the engine's volume, from the application's terminal in Coolify:
 
 ```bash
 openfabriq secret set FIGMA_TOKEN --project acme/web-app
+openfabriq connect provider mistral
 ```
-
-The same goes for the key of a provider your agents run on with [OpenCode](/factory/runtimes/): `openfabriq connect provider mistral`, from the same terminal.

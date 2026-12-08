@@ -27,8 +27,14 @@ Every event of `when`, its filters, and who can start it. [Automations](/factory
 | --- | --- | --- | --- |
 | `schedule` | At a fixed time, in `timezone` | `cron: "0 9 * * 1"`, required | Nobody; time starts it |
 
+<Accordions>
+<Accordion title="Clock changes, and a day with a day of the week">
+
 - **When the clock changes.** A time skipped in spring runs once, at the first minute after the jump: `"30 2 * * *"` runs at 03:00 the night Paris jumps from 02:00 to 03:00. A time repeated in autumn runs once, the first time.
 - **A day and a day of the week.** When both are set, either one starts it: `"0 9 1 * 1"` runs on the 1st and on every Monday. A field that starts with `*`, like `*/2`, does not count as set, so both must match: `"0 9 */2 * 1"` runs on the Mondays that fall on an odd day. This is how cron behaves on Linux.
+
+</Accordion>
+</Accordions>
 
 ## Slack, Linear and Sentry
 
@@ -39,7 +45,7 @@ Every event of `when`, its filters, and who can start it. [Automations](/factory
 | `linear.issue.delegated` | Someone assigns or mentions openfabriq, or answers in its session | | Members of the team |
 | `sentry.issue.created` | A new issue appears in the project of `integrations.sentry` | `query: "level:error environment:production"` | Errors that reach the project |
 
-They arrive through the [relay](/deployment/relay/). To connect these services, see [Integrations](/integrations/overview/).
+They arrive through the [relay](/deployment/relay/); see [Integrations](/integrations/overview/).
 
 ## Webhooks
 
@@ -47,16 +53,19 @@ They arrive through the [relay](/deployment/relay/). To connect these services, 
 | --- | --- | --- | --- |
 | `webhook.received` | The relay receives a signed request for a webhook of `webhooks` | `webhook: <name>`, required | Whoever holds the secret |
 
-Webhooks require the [relay](/deployment/relay/). See [Webhooks](/integrations/webhooks/).
+Webhooks arrive through the [relay](/deployment/relay/); see [Webhooks](/integrations/webhooks/).
 
 ## Filters
 
-- **`labels`.** On a `labeled` event, only these labels start the automation; without it, any label does. On a `commented` event, only a comment on an issue or pull request that carries one of these labels, when the engine reads the comment.
-- **`mentions`.** Only a comment that contains this word, whole and whatever the case, such as `@openfabriq`. With `labels`, both must match.
-- **`query`.** A Sentry search, passed as is, such as `level:error environment:production`.
-- **`webhook`.** The name of a webhook of `factory.yaml`; required.
-- **`ignore_paths`.** The automation does not start when **all** the files changed by the pull request match one of the patterns. `*` matches within a folder, `**` across folders.
-- **`cron`.** On `schedule`, a cron of five fields. A missed time (machine asleep, engine stopped) is caught up once, at the next pass.
+| Filter | Effect |
+| --- | --- |
+| `labels` | On a `labeled` event, only these labels start the automation; without it, any label does. On a `commented` event, only a comment on an issue or pull request that carries one of these labels when the engine reads the comment |
+| `mentions` | Only a comment that contains this word, whole and whatever the case, such as `@openfabriq`. With `labels`, both must match |
+| `query` | A Sentry search, passed as is, such as `level:error environment:production` |
+| `webhook` | The name of a webhook of `factory.yaml`; required |
+| `ignore_paths` | The automation does not start when **all** the files changed by the pull request match one of the patterns. `*` matches within a folder, `**` across folders |
+| `cron` | On `schedule`, a cron of five fields. A missed time (machine asleep, engine stopped) is caught up once, at the next pass |
+| `opened_by` | Only a pull request opened by a run of this agent, such as `{ opened_by: planner }` |
 
 ## Behavior to know
 

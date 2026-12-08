@@ -3,21 +3,7 @@ title: Harness
 description: Everything that frames an agent's work, from your project's instructions to the checks the engine runs before code leaves the machine.
 ---
 
-The harness is everything around an agent while it works: what it reads, what it can do, what the engine runs and checks for it. Every piece is a file in your repository.
-
-| Piece | Where it is written | What it does |
-| --- | --- | --- |
-| [Project instructions](#project-instructions) | `CLAUDE.md` or `AGENTS.md` in your repository | Conventions every agent reads first |
-| [Skills](/factory/skills/) | `openfabriq/skills/`, `agents/<agent>/skills/` | Know-how an agent opens when it needs it |
-| [Tools](/factory/agents/#tools) | `tools` in `agent.md` | What an agent can do: read, edit, run commands… |
-| [MCP servers](/integrations/mcp/) | `mcp` in `factory.yaml` and `agent.md` | Outside tools, such as Sentry or a test database |
-| [`setup`](#setup), [`commands`](#commands), [`checks`](#checks) | `factory.yaml` | Prepare the checkout, run the project's commands, judge the code |
-| [Scripts](#scripts) | `openfabriq/scripts/` | What a command does when it does not fit on one line |
-| [Variables and secrets](#environment-variables-and-secrets) | `env` and `secrets` in `factory.yaml` | What those commands receive |
-| [`network`](#network) | `factory.yaml` and `agent.md` | The sites agents and commands reach |
-| [Hooks](#hooks) | Coming soon | Claude Code's hooks: a script at a given moment of the agent's work |
-
-## Example
+The harness is everything around an agent while it works: what it reads, what it can run, and what the engine checks before code leaves the machine. Every piece is a file in your repository.
 
 ```yaml title="openfabriq/factory.yaml"
 setup: pnpm install --frozen-lockfile
@@ -32,19 +18,36 @@ secrets: [TEST_DATABASE_URL]
 network: [packages, api.stripe.com]
 ```
 
+| Piece | Where it is written | What it does |
+| --- | --- | --- |
+| [Project instructions](#project-instructions) | `CLAUDE.md` or `AGENTS.md` in your repository | Conventions every agent reads first |
+| [Skills](/factory/skills/) | `openfabriq/skills/`, `agents/<agent>/skills/` | Know-how an agent opens when it needs it |
+| [Tools](/factory/agents/#tools) | `tools` in `agent.md` | What an agent can do: read, edit, run commands… |
+| [MCP servers](/integrations/mcp/) | `mcp` in `factory.yaml` and `agent.md` | Outside tools, such as Sentry or a test database |
+| [`setup`](#setup), [`commands`](#commands), [`checks`](#checks) | `factory.yaml` | Prepare the checkout, run the project's commands, judge the code |
+| [Scripts](#scripts) | `openfabriq/scripts/` | What a command does when it does not fit on one line |
+| [Variables and secrets](#environment-variables-and-secrets) | `env` and `secrets` in `factory.yaml` | What those commands receive |
+| [`network`](#network) | `factory.yaml` and `agent.md` | The sites agents and commands reach |
+| [Hooks](#hooks) | Coming soon | Claude Code's hooks: a script at a given moment of the agent's work |
+
 ## Prepare the checkout: `setup` [#setup]
 
-One command, or a list, run in each checkout **before** the agent starts, to install dependencies and build. Install them here: an agent's shell cannot write to the package manager's store. `setup` runs in the [sandbox](#sandbox-of-the-engines-commands), without credentials, for 10 minutes at most (counted in `minutes_per_run`). If it fails, the run fails with the end of its output and goes to a person.
+One command, or a list, run in each checkout **before** the agent starts: install dependencies and build here, since an agent's shell cannot write to the package manager's store.
+
+- Runs in the [sandbox](#sandbox-of-the-engines-commands), without credentials, for 10 minutes at most (counted in `minutes_per_run`).
+- If it fails, the run fails with the end of its output and goes to a person.
 
 ## The project's commands: `commands` [#commands]
 
 Your project's commands, by name: a lowercase word, with digits, `-` and `_` allowed (`test`, `lint`, `e2e-smoke`). An agent with the `commands` tool runs them through the engine, and nothing else: prefer it to `shell` when the agent only runs tests.
 
-`run_command` waits for the command to end and returns the end of its output. Start a dev server, which never ends, with `shell`, in the background. Have a long report (coverage, audit) written to a file the agent then reads.
+- `run_command` waits for the command to end and returns the end of its output.
+- Start a dev server, which never ends, with `shell`, in the background.
+- Have a long report (coverage, audit) written to a file the agent then reads.
 
 ## What judges the code: `checks` [#checks]
 
-`checks` names the `commands` that decide whether the code may leave the machine; `validate` refuses any other name. A check passes when its command exits with 0.
+`checks` names the `commands` that decide whether the code may leave the machine (`validate` refuses any other name). A check passes when its command exits with 0.
 
 ```yaml title="openfabriq/factory.yaml"
 commands:
@@ -54,9 +57,15 @@ commands:
 checks: [test, lint]
 ```
 
-When an agent that changed files stops, the engine runs the checks itself, in order, until the first failure; a run that changed nothing runs none. The agent gets *The check "test" failed (pnpm test). Fix it, then finish.*, with the end of the output, and works again. If a check still fails after two rounds of fixes, the engine **refuses** `create_pull_request`, `push_to_pull_request`, and the run's comments and labels (they would describe a fix nobody can see). The run goes to a person, with a hand-off comment that names the check.
+1. **The agent stops.** If it changed files, the engine runs the checks itself, in order, until the first failure; a run that changed nothing runs none.
+2. **A check fails.** The agent gets *The check "test" failed (pnpm test). Fix it, then finish.*, with the end of the output, and works again.
+3. **Still failing after two rounds of fixes.** The engine **refuses** `create_pull_request`, `push_to_pull_request`, and the run's comments and labels (they would describe a fix nobody can see). The run goes to a person, with a hand-off comment that names the check.
 
-So every pull request the factory opens has passed your checks, run from the applied factory, whatever the agent claimed. The engine also refuses any commit that changes `.github/workflows/`: once pushed, a workflow could read your repository's secrets. With [`reviewed_by`](/factory/automations/#reviewed-by), another agent then reviews the change, and a change it sends back goes through the checks again.
+<Callout>
+Every pull request the factory opens has passed your checks, run from the applied factory, whatever the agent claimed. The engine also refuses any commit that changes `.github/workflows/`: once pushed, a workflow could read your repository's secrets.
+</Callout>
+
+With [`reviewed_by`](/factory/automations/#reviewed-by), another agent then reviews the change, and a change it sends back goes through the checks again.
 
 ## Scripts [#scripts]
 
@@ -88,15 +97,20 @@ fi
 echo "OK: dist/assets is ${size_kb} KB, under the budget of ${budget_kb} KB."
 ```
 
-A command or `setup` line whose **first word** starts with `scripts/` runs that file of the factory, with the rest of the line as its arguments (`500` becomes `$1`). It runs like any command (checkout, sandbox, `env` and `secrets`, time limit). As a check, it passes on exit 0, and what it prints goes back to the agent.
+A command or `setup` line whose **first word** starts with `scripts/` runs that file of the factory, with the rest of the line as its arguments (`500` becomes `$1`). It runs like any command (checkout, sandbox, `env` and `secrets`, time limit); as a check, it passes on exit 0 and what it prints goes back to the agent.
 
-- **A `.sh` or `.mjs` file** whose first line says what runs it: `#!/bin/sh`, `#!/usr/bin/env bash` or `#!/usr/bin/env node` (the engine's machine always has Node). Run another language, such as `php` or `python3`, from a `.sh`, if the machine has it. Subfolders hold files two scripts share.
-- **Commented**: what it reads and writes, which secret it needs. Whoever reviews the factory reads it.
-- **From the applied factory**, never from the run's branch: `plan` shows each script added, changed or removed as a security change, and `apply` makes it executable, whatever its mode in your repository.
-- **What it calls comes from the checkout**: `pnpm build` still reads the branch's `package.json`. Only the script's text is protected, and [`secrets`](#environment-variables-and-secrets) reach every command: keep only test values there.
-- **`scripts/` means the factory's folder**; `./scripts/build.sh` is a file of your repository.
+| Rule | Detail |
+| --- | --- |
+| A `.sh` or `.mjs` file | Its first line says what runs it: `#!/bin/sh`, `#!/usr/bin/env bash` or `#!/usr/bin/env node` (the engine's machine always has Node). Run another language, such as `php` or `python3`, from a `.sh`, if the machine has it. Subfolders hold files two scripts share |
+| Commented | What it reads and writes, which secret it needs: whoever reviews the factory reads it |
+| From the applied factory | Never from the run's branch. `plan` shows each script added, changed or removed as a security change; `apply` makes it executable, whatever its mode in your repository |
+| `scripts/` is the factory's folder | `./scripts/build.sh` is a file of your repository |
 
-`validate` reports a command that names a missing script, a script without its `#!` line, and a file of `scripts/` in another language. A longer script, calling an API with a secret and tested: `wpscan-report.sh` in [25-wordpress-maintenance](/templates/wordpress-maintenance/).
+`validate` reports a command that names a missing script, a script without its `#!` line, and a file of `scripts/` in another language. A longer, tested script that calls an API with a secret: `wpscan-report.sh` in [25-wordpress-maintenance](/templates/wordpress-maintenance/).
+
+<Callout type="warn">
+Only the script's text is protected. What it calls comes from the checkout (`pnpm build` still reads the branch's `package.json`), and [`secrets`](#environment-variables-and-secrets) reach every command: keep only test values there.
+</Callout>
 
 <Accordions>
 <Accordion title="Test your scripts" id="test-your-scripts">
@@ -158,8 +172,6 @@ The engine copies `scripts/test/` with the factory but never runs it, and no com
 | `env` | Values, written in the factory | `setup`, commands, checks **and** the agent |
 | `secrets` | Names only; the values stay on the engine's machine | `setup`, commands and checks, **never** the agent or the chat |
 
-For a run no maintainer started (Sentry, a webhook, a stranger), `secrets` go to `setup` only, and not even there on a pull request's branch: its commands and checks run code its agent wrote, and that branch holds what such a run pushed.
-
 `plan` shows every secret's name, never its value. Set each value once, on the engine's machine:
 
 ```bash
@@ -167,30 +179,35 @@ openfabriq secret set TEST_DATABASE_URL
 # Value of TEST_DATABASE_URL for acme/app (a test value, never a production one):
 ```
 
-The value is read without being displayed, stored in `~/.openfabriq/secrets/<owner>/<repo>.env` (readable by you only), and used from the next run, with no restart. You can also edit that file (`NAME='value'`, one per line), or set the variable in the engine's environment (a container, a systemd `EnvironmentFile`), which wins over the file.
-
-- `start` lists the secrets set nowhere. A run still starts, and the command that needs one fails.
-- Refused in `env` and `secrets`: the engine's own names, starting with `GH_`, `GITHUB_`, `ANTHROPIC_`, `CLAUDE`, `OPENCODE_`, `SSH_`, `GIT_`, `OPENFABRIQ_`, `SLACK_`, `LINEAR_` or `SENTRY_`, and a name in both. `env` also refuses `NODE_OPTIONS`, `LD_*` and `DYLD_*`, which change how programs load code.
-- An [MCP server](/integrations/mcp/)'s secret is declared on that server, and goes to it alone.
+The value is read without being displayed, stored in `~/.openfabriq/secrets/<owner>/<repo>.env` (readable by you only), and used from the next run, with no restart. `start` lists the secrets set nowhere: a run still starts, and the command that needs one fails.
 
 <Callout type="warn">
 An agent that can change the code and run a command could print a secret. Put only test values in `secrets`.
 </Callout>
 
+<Accordions>
+<Accordion title="Runs no maintainer started">
+
+For a run started by Sentry, a webhook or a stranger, `secrets` go to `setup` only, and not even there on a pull request's branch: its commands and checks run code its agent wrote, and that branch holds what such a run pushed.
+
+</Accordion>
+<Accordion title="Other ways to set a value">
+
+Edit `~/.openfabriq/secrets/<owner>/<repo>.env` yourself (`NAME='value'`, one per line), or set the variable in the engine's environment (a container, a systemd `EnvironmentFile`), which wins over the file.
+
+</Accordion>
+<Accordion title="Names that are refused">
+
+In `env` and `secrets`: the engine's own names, starting with `GH_`, `GITHUB_`, `ANTHROPIC_`, `CLAUDE`, `OPENCODE_`, `SSH_`, `GIT_`, `OPENFABRIQ_`, `SLACK_`, `LINEAR_` or `SENTRY_`, and a name in both. `env` also refuses `NODE_OPTIONS`, `LD_*` and `DYLD_*`, which change how programs load code.
+
+An [MCP server](/integrations/mcp/)'s secret is declared on that server, and goes to it alone.
+
+</Accordion>
+</Accordions>
+
 ## The sites they reach: `network` [#network]
 
-An agent reads content nobody controls (an issue, a stranger's pull request, a stack trace), which may hide an instruction to send your code elsewhere. `network` lists the sites agents and commands reach on the Internet; the sandbox's proxy refuses the others, whatever the agent was told.
-
-### Choose the sites [#network-values]
-
-| Value | What it reaches | Default |
-| --- | --- | --- |
-| `packages` | The package registries and GitHub ([the list](#network-default)) | **Yes**, without `network` |
-| `none` | No site | |
-| A list | The sites listed, and the package registries if the list holds `packages`. `*.sentry.io` covers the subdomains of `sentry.io` | |
-| `any` | Any site | |
-
-Write it in `factory.yaml` for every agent and command, or in an `agent.md` for one agent, which replaces the factory's:
+`network` lists the sites agents and commands reach on the Internet; the sandbox's proxy refuses the others, whatever the agent was told. An agent reads content nobody controls (an issue, a stranger's pull request, a stack trace), which may hide an instruction to send your code elsewhere.
 
 ```yaml title="openfabriq/factory.yaml"
 network: [packages, api.stripe.com, "*.sentry.io"]
@@ -203,6 +220,17 @@ tools: [read, commands]
 network: none   # it reads the pull request; it needs no site
 ---
 ```
+
+Write it in `factory.yaml` for every agent and command, or in an `agent.md` for one agent, which replaces the factory's.
+
+### Choose the sites [#network-values]
+
+| Value | What it reaches | Default |
+| --- | --- | --- |
+| `packages` | The package registries and GitHub ([the list](#network-default)) | **Yes**, without `network` |
+| `none` | No site | |
+| A list | The sites listed, and the package registries if the list holds `packages`. `*.sentry.io` covers the subdomains of `sentry.io` | |
+| `any` | Any site | |
 
 - Keep `packages` in a list, or an agent's shell can no longer install a dependency.
 - `localhost` and `127.0.0.1` are always reachable. A name that points to this machine, such as a DDEV site, is refused even when listed: use `localhost` and a port.
@@ -235,9 +263,7 @@ Agents and commands have no GitHub token: they read GitHub, they do not write to
 | GitHub | `github.com`, `api.github.com`, `codeload.github.com`, `raw.githubusercontent.com`, `objects.githubusercontent.com` |
 
 </Accordion>
-</Accordions>
-
-### Who reaches what [#network-who]
+<Accordion title="Who reaches what" id="network-who">
 
 | Who | Reaches |
 | --- | --- |
@@ -245,24 +271,54 @@ Agents and commands have no GitHub token: they read GitHub, they do not write to
 | An agent's shell and `web` tool | The agent's `network`, or the factory's. `web` searches the web only with `any`; with a list, it reads those sites' pages. An agent with `web` and `network: none` is refused |
 | The agent's `checks` and `commands` | The agent's `network` too: they run the code it wrote, and could otherwise carry what the agent cannot |
 | Local [MCP servers](/integrations/mcp/) | The factory's `network` |
-| A remote MCP server | Reached by Claude Code itself, outside the sandbox: `network` does not apply, and `plan` lists it apart |
+| A remote MCP server | Reached outside the agent's sandbox, by Claude Code or, on OpenCode, by the engine: `network` does not apply, and `plan` lists it apart |
+
+</Accordion>
+</Accordions>
 
 ### When a site is refused
 
-It fails at once, with a message that names it ([the messages](/reference/troubleshooting/#network)). A command's or check's output then says where to add the site: the agent reads it, and so do you when the run goes to a person. The agent is also told the sites it reaches, and asked to name in its report a site it lacked.
+It fails at once, with a message that names it ([the messages](/reference/troubleshooting/#network)). A command's or check's output says where to add the site; the agent is told the sites it reaches, and asked to name in its report a site it lacked.
 
-`openfabriq doctor` lists the sites the factory's files (`setup`, the commands, `env`, `scripts/`) call outside `network`, and the sites refused in the last 20 runs to `setup`, a check, a command or `web`. It skips refusals in the agent's shell, shown only in the run's log: their text could come from what the agent read, and doctor never suggests a site on the word of an issue or a command's output. Add the site to `network`; `plan` shows it before it applies.
+`openfabriq doctor` lists the sites the factory's files (`setup`, the commands, `env`, `scripts/`) call outside `network`, and the sites refused in the last 20 runs to `setup`, a check, a command or `web`. Add the site to `network`; `plan` shows it before it applies.
+
+<Accordions>
+<Accordion title="Why doctor skips the agent's shell">
+
+Refusals in the agent's shell show only in the run's log: their text could come from what the agent read, and doctor never suggests a site on the word of an issue or a command's output.
+
+</Accordion>
+</Accordions>
 
 ## Sandbox of the engine's commands
 
 `setup`, checks and commands run in a sandbox:
 
-- **Secrets.** They cannot read the machine's secrets.
-- **Writes.** Only in the checkout, their temporary folder and the project's cache (pnpm's store, npm's cache). Writing into git or your home folder fails.
-- **Settings.** `XDG_CONFIG_HOME` replaces `~/.config` with an empty folder of the command's own, removed after it: a tool that saves settings (Astro's telemetry) works, and no run reads the machine's `~/.config` or another run's. The agent's shell gets one too, in its run's temporary folder. A tool that writes elsewhere in the home folder (`~/.gradle`, `~/.cargo`, `~/.local`, `~/Library/Preferences` on macOS) still fails: point its own variable at a folder of the checkout in `env`.
-- **Network.** The sites of [`network`](#network), through the proxy in `HTTPS_PROXY`, which `curl`, package managers and Node's `fetch` follow; a client that ignores it has no network.
-- **Untrusted runs.** For a run no maintainer started, checks and commands get their own caches, removed after each command, so the agent's code leaves nothing in the project's cache, which `setup` reads with the factory's secrets. On a pull request's branch, such a run's `setup` gets its own caches too.
-- **Linux.** Requires `ripgrep`, `bubblewrap` and `socat`. A command may open Unix sockets, which a browser driven by agent-browser needs (a `parity` command that takes screenshots), but sees [none of the machine's](/reference/security/#what-the-machine-exposes), nor another command's temporary folder. As in the agent's shell, start the app and the browser, use them and stop them in the same command.
+| Area | Rule |
+| --- | --- |
+| **Secrets** | They cannot read the machine's secrets |
+| **Writes** | Only in the checkout, their temporary folder and the project's cache (pnpm's store, npm's cache). Writing into git or your home folder fails |
+| **Settings** | `XDG_CONFIG_HOME` points to an empty folder of the command's own, removed after it (the agent's shell gets one too) |
+| **Network** | The sites of [`network`](#network), through the proxy in `HTTPS_PROXY`, which `curl`, package managers and Node's `fetch` follow; a client that ignores it has no network |
+| **Linux** | Requires `ripgrep`, `bubblewrap` and `socat` |
+
+<Accordions>
+<Accordion title="Tools that save settings">
+
+With its own `XDG_CONFIG_HOME`, a tool that saves settings (Astro's telemetry) works, and no run reads the machine's `~/.config` or another run's. The agent's shell gets its folder in its run's temporary folder. A tool that writes elsewhere in the home folder (`~/.gradle`, `~/.cargo`, `~/.local`, `~/Library/Preferences` on macOS) still fails: point its own variable at a folder of the checkout in `env`.
+
+</Accordion>
+<Accordion title="Runs no maintainer started">
+
+Checks and commands get their own caches, removed after each command, so the agent's code leaves nothing in the project's cache, which `setup` reads with the factory's secrets. On a pull request's branch, such a run's `setup` gets its own caches too.
+
+</Accordion>
+<Accordion title="Unix sockets on Linux">
+
+A command may open Unix sockets, which a browser driven by agent-browser needs (a `parity` command that takes screenshots), but sees [none of the machine's](/reference/security/#what-the-machine-exposes), nor another command's temporary folder. As in the agent's shell, start the app and the browser, use them and stop them in the same command.
+
+</Accordion>
+</Accordions>
 
 ## Project instructions
 
@@ -273,11 +329,20 @@ Keep there what holds for any work on the code: the stack, the commands, the lay
 ## Hooks
 
 <Callout title="Coming soon">
-The factory cannot declare hooks yet. Need them? [Open an issue](repo:issues) with your use case.
+The factory cannot declare hooks yet. Need them? [Open an issue](repo:issues) with your use case. Until then, `checks` cover the main need.
 </Callout>
 
 Your repository's Claude Code hooks (`.claude/settings.json`) do **not** run, in runs or in the chat: they would launch, from a pull request's branch, commands `plan` does not show, even for an agent that can only read.
 
-Nor does a branch choose what an agent can reach. The engine refuses a run when the branch's `.claude/settings.json` sets a credential helper such as `apiKeyHelper`, `enabledPlugins`, `extraKnownMarketplaces` (or `additionalMarketplaces`) or `permissions.additionalDirectories`, or when a project skill or command (`.claude/skills/`, `.claude/commands/`) grants itself tools with `allowed-tools`. The factory declares the agents' tools, skills and MCP servers, and `plan` shows them.
+<Accordions>
+<Accordion title="Settings a branch cannot use">
 
-Factory hooks will use Claude Code's hook format, run [scripts](#scripts) from the applied factory (so a pull request cannot change them), and show in `plan`. Until then, `checks` cover the main need.
+A branch does not choose what an agent can reach. The engine refuses a run when the branch's `.claude/settings.json` sets a credential helper such as `apiKeyHelper`, `enabledPlugins`, `extraKnownMarketplaces` (or `additionalMarketplaces`) or `permissions.additionalDirectories`, or when a project skill or command (`.claude/skills/`, `.claude/commands/`) grants itself tools with `allowed-tools`. The factory declares the agents' tools, skills and MCP servers, and `plan` shows them.
+
+</Accordion>
+<Accordion title="What factory hooks will be">
+
+They will use Claude Code's hook format, run [scripts](#scripts) from the applied factory (so a pull request cannot change them), and show in `plan`.
+
+</Accordion>
+</Accordions>

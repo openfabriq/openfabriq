@@ -3,7 +3,7 @@ title: Security model
 description: What an agent can and cannot do on your repository and your machine, what the engine enforces, and what you still have to watch.
 ---
 
-What the engine guarantees about agents, and the limits you remain responsible for.
+What the engine guarantees about agents, and the limits you stay responsible for. In short: agents hold no GitHub credential and only propose; the engine applies what `can` allows.
 
 ## Guarantees
 
@@ -18,24 +18,36 @@ What the engine guarantees about agents, and the limits you remain responsible f
 
 - **Content is data.** Issues, pull requests, comments, Slack threads, Linear issues, stack traces, webhook bodies and MCP results reach the agent marked as data.
 - **The Claude credential stays with Claude Code.** A subscription token goes to the Claude Code process only, which keeps it from the commands it runs. An API key goes to no environment: Claude Code reads it from `~/.openfabriq/secrets/` through a helper the engine sets.
-- **A provider's key stays with OpenCode.** On the [`opencode` runtime](/factory/runtimes/), the key goes in OpenCode's settings in the run's temporary folder, and the engine removes it from that file once the session has started: the agent's shell finds it in no file and in no environment. OpenCode's own server on the loopback asks for a password of the run, so no other run reaches it. But the agent's shell can still reach the key: see [the limit](#the-agents-reach).
+- **A provider's key stays with OpenCode.** On the [`opencode` runtime](/factory/runtimes/), the key goes in OpenCode's settings in the run's temporary folder, and the engine removes it from that file once the session has started: the agent's shell finds it in no file and in no environment. OpenCode's own server on the loopback asks for a password of the run, so no other run reaches it. The agent's shell can still reach the key: see [the limit](#the-agents-reach).
 - **Secrets stay with commands.** `secrets` go to `setup`, commands and checks (for a run no maintainer started, to `setup` only, and not on a pull request's branch); an MCP server's secret goes to that server only. The agent's environment drops all of them, and any variable that looks like a secret. Their values live in `~/.openfabriq/secrets/`, readable by you only, and no sandboxed command or agent shell can read them.
 
 ### What the machine exposes
 
-- **Sandboxes.** The agent's shell runs in Claude Code's sandbox; on [OpenCode](/factory/runtimes/), the whole OpenCode process does, its tools and its shell with it; the engine's commands run in their own. Neither can read the machine's secrets (`~/.ssh`, `~/.config/gh`, `~/.aws`, the keychain, the engine's tokens), and both write only in the checkout and temporary folders. On Linux, both may open Unix sockets, which a browser needs, but do not see the machine's:
-  - `/run` (the session bus, Docker, the user's agents);
-  - what `/tmp` held when the run or the command started (an SSH agent, X11);
-  - the sockets of the home folder's hidden folders (git's credential cache, gpg-agent);
-  - another run's or command's temporary folder, which they can neither list nor guess.
+- **Sandboxes.** The agent's shell runs in Claude Code's sandbox; on [OpenCode](/factory/runtimes/), the whole OpenCode process does, its tools and its shell with it; the engine's commands run in their own. Neither can read the machine's secrets (`~/.ssh`, `~/.config/gh`, `~/.aws`, the keychain, the engine's tokens), and both write only in the checkout and temporary folders.
 - **The sites of `network` only.** The agent's shell, its `web` tool and the engine's commands reach the sites the factory lists in [`network`](/factory/harness/#network): the package registries and GitHub by default. Each engine command has a proxy of its own, so a command of one run never borrows the sites of another. A branch cannot add a site.
 - **Project settings only.** Agents load the repository's Claude Code settings without its hooks, never `~/.claude/`, and only the MCP servers the factory declares. On OpenCode, the engine writes the settings in the run's temporary folder: the repository's `opencode.json` and `.opencode/` and the machine's OpenCode settings are never read, and neither runtime reads the other's. The [project instructions](/factory/harness/#project-instructions), `CLAUDE.md` or `AGENTS.md`, and the repository's skills, `.claude/skills/`, reach the agent on both.
-- **No open port.** The studio listens on `127.0.0.1`.
-  - It rejects `Host` headers other than `127.0.0.1:<port>` and `localhost:<port>`, against DNS rebinding. `OPENFABRIQ_STUDIO_URL` adds one https address to them, where the cookie becomes `Secure`.
-  - It answers only a browser that opened the address printed by `start`, which sets an `HttpOnly`, `SameSite=Strict` cookie with a token drawn at each start. Code in a sandbox reaches `127.0.0.1` too, but reads nothing.
-  - With `OPENFABRIQ_STUDIO_PASSWORD`, a sign-in form sets the same cookie. The password stays in the engine's environment. 10 wrong ones in 10 minutes from one address close the form for that address; 100 from anywhere, for everyone.
-  - With sign-in by GitHub, the studio keeps no token of the person. It learns their login, asks GitHub with the app's own token whether they can write to a repository of the factory, and asks again every hour. Its session cookie is signed by a key drawn from the app's client secret, and lasts a week at most.
-  - No other site can show it in a frame.
+- **No open port.** The studio listens on `127.0.0.1` and answers only a browser it let in. No other site can show it in a frame.
+
+<Accordions>
+<Accordion title="Unix sockets on Linux">
+
+Both sandboxes may open Unix sockets, which a browser needs, but do not see the machine's:
+
+- `/run` (the session bus, Docker, the user's agents);
+- what `/tmp` held when the run or the command started (an SSH agent, X11);
+- the sockets of the home folder's hidden folders (git's credential cache, gpg-agent);
+- another run's or command's temporary folder, which they can neither list nor guess.
+
+</Accordion>
+<Accordion title="How the studio is locked">
+
+- It rejects `Host` headers other than `127.0.0.1:<port>` and `localhost:<port>`, against DNS rebinding. `OPENFABRIQ_STUDIO_URL` adds one https address to them, where the cookie becomes `Secure`.
+- It answers only a browser that opened the address printed by `start`, which sets an `HttpOnly`, `SameSite=Strict` cookie with a token drawn at each start. Code in a sandbox reaches `127.0.0.1` too, but reads nothing.
+- With `OPENFABRIQ_STUDIO_PASSWORD`, a sign-in form sets the same cookie. The password stays in the engine's environment. 10 wrong ones in 10 minutes from one address close the form for that address; 100 from anywhere, for everyone.
+- With sign-in by GitHub, the studio keeps no token of the person. It learns their login, asks GitHub with the app's own token whether they can write to a repository of the factory, and asks again every hour. Its session cookie is signed by a key drawn from the app's client secret, and lasts a week at most.
+
+</Accordion>
+</Accordions>
 
 ## Known limits
 

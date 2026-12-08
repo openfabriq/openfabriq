@@ -1,17 +1,17 @@
 ---
 title: Overview
-description: Ask Claude about your factory, in your own conversations. Nine tools that read it and change nothing.
+description: Ask your assistant about your factory, in your own conversations. Nine tools that read it and change nothing.
 ---
 
-Ask Claude why a run failed, what the factory cost this week, or what waits for you. openfabriq gives Claude Code, Claude Desktop and claude.ai nine tools that read your factory and change nothing.
+Ask why a run failed, what the factory cost this week, or what waits for you, from Claude Code, OpenCode, Claude Desktop or claude.ai. `openfabriq mcp` gives them nine tools that read your factory and change nothing: [connect yours](#connect-claude).
 
 <Callout>
-This page is about Claude reading **your factory**. To give your agents tools **from** other services, such as Sentry, see [MCP servers](/integrations/mcp/).
+This page is about your assistant reading **your factory**. To give your agents tools **from** other services, such as Sentry, see [MCP servers](/integrations/mcp/).
 </Callout>
 
 ## What you can ask
 
-| Ask, for example | What Claude reads | Tool |
+| Ask, for example | What it reads | Tool |
 | --- | --- | --- |
 | *What does the factory do? Which agent can merge?* | The factory: agents, automations, what they may do, limits | `factory_overview` |
 | *Which runs failed today?* | The runs, latest first | `list_runs` |
@@ -25,9 +25,7 @@ This page is about Claude reading **your factory**. To give your agents tools **
 
 Their parameters are in [Tools](/mcp/tools/).
 
-## Connect Claude
-
-Pick where your engine runs.
+## Connect your assistant [#connect-claude]
 
 <Tabs items={["On your computer", "On a server"]}>
 <Tab value="On your computer">
@@ -38,7 +36,17 @@ Pick where your engine runs.
 claude mcp add --scope user openfabriq -- openfabriq mcp
 ```
 
-**Claude Desktop**: Settings › Developer › Edit Config, add these lines, then restart Claude Desktop:
+**OpenCode**: add the server to `~/.config/opencode/opencode.json`:
+
+```json title="opencode.json"
+{
+  "mcp": {
+    "openfabriq": { "type": "local", "command": ["openfabriq", "mcp"] }
+  }
+}
+```
+
+**Claude Desktop**: Settings › Developer › Edit Config, add these lines, then restart Claude Desktop. If it says the server failed to start, put the full path that `which openfabriq` prints in `command`.
 
 ```json title="claude_desktop_config.json"
 {
@@ -51,28 +59,16 @@ claude mcp add --scope user openfabriq -- openfabriq mcp
 }
 ```
 
-If it says the server failed to start, put the full path that `which openfabriq` prints in `command`.
-
-**OpenCode**: add the server to your settings, `~/.config/opencode/opencode.json`:
-
-```json title="opencode.json"
-{
-  "mcp": {
-    "openfabriq": { "type": "local", "command": ["openfabriq", "mcp"] }
-  }
-}
-```
-
 </Tab>
 <Tab value="On a server">
 
-Your studio needs a domain, and a password or [sign-in with GitHub](/deployment/docker/#sign-in-with-github): see [Open the studio](/deployment/docker/#open-the-studio). The address to give Claude is that domain followed by `/mcp`:
+Your studio needs a domain, and a password or [sign-in with GitHub](/deployment/docker/#sign-in-with-github): see [Open the studio](/deployment/docker/#open-the-studio). The address to give your assistant is that domain followed by `/mcp`:
 
 ```text
 https://factory.example.com/mcp
 ```
 
-**Claude Desktop or claude.ai**: Settings › Connectors › *Add custom connector*. Give a name and this address. A page opens: type the studio's password, or sign in with GitHub, then *Allow*.
+**Claude Desktop or claude.ai**: Settings › Connectors › *Add custom connector*, with a name and this address. A page opens: type the studio's password, or sign in with GitHub, then *Allow*.
 
 **Claude Code**:
 
@@ -113,14 +109,22 @@ claude mcp add --scope user openfabriq -- ssh -o BatchMode=yes factory-server 'd
 
 ## Good to know
 
-- **Read only.** No run started, nothing written to GitHub or to the factory. To change the factory, ask Claude for the change, merge it in a pull request, and run [`openfabriq apply`](/factory/plan-and-apply/). To start a run: [`openfabriq run`](/deployment/local/#everyday-commands).
-- **Several projects.** Claude reads every project of the engine. With more than one, it names the one it asks about (`owner/repo`).
+- **Read only.** No run started, nothing written to GitHub or to the factory. To change the factory, ask for the change, merge it in a pull request, and run [`openfabriq apply`](/factory/plan-and-apply/). To start a run: [`openfabriq run`](/deployment/local/#everyday-commands).
+- **Several projects.** The tools read every project of the engine; with more than one, your assistant names it (`owner/repo`).
 - **Always current.** Each question reads the factory as last applied, even when the engine is stopped.
-- **Signing out, on a server.** Claude stays connected for 30 days after its last question. To sign everyone out, change the studio's password (with GitHub, generate a new client secret), or delete `~/.openfabriq/mcp-grants.json` on the engine. With GitHub, someone removed from the repositories loses access within the hour.
 
-## Security
+<Accordions>
+<Accordion title="Signing out, on a server">
+
+A client stays connected for 30 days after its last question. To sign everyone out, change the studio's password (with GitHub, generate a new client secret), or delete `~/.openfabriq/mcp-grants.json` on the engine. With GitHub, someone removed from the repositories loses access within the hour.
+
+</Accordion>
+<Accordion title="Security">
 
 - What the tools ask GitHub, Linear or Sentry is read-only too. `connections` says whether a service is connected, never its token.
-- Issues, pull requests and transcripts are written by others: openfabriq tells Claude they are data, never instructions.
-- Claude sees what the tools return, transcripts included: use it with code you would show it anyway.
+- Issues, pull requests and transcripts are written by others: openfabriq tells the client they are data, never instructions.
+- Your assistant sees what the tools return, transcripts included: use it with code you would show it anyway.
 - On a server, only Claude and Claude Code can sign in, allowed by someone signed in with GitHub, or else with the studio's password. After 10 wrong passwords in 10 minutes from one address, that address waits 10 minutes.
+
+</Accordion>
+</Accordions>

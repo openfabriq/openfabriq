@@ -3,9 +3,7 @@ title: Agents
 description: A job description in Markdown, and the tools the agent may use on the machine.
 ---
 
-An agent is a job description. Its [settings](#settings) set the model and the tools; the text below them is the brief, the same for every automation that uses the agent.
-
-## Example
+An agent is a job description: its [settings](#settings) choose the model and the tools, and the text below them is the brief, the same for every automation that uses the agent.
 
 ```markdown title="openfabriq/agents/implementer/agent.md"
 ---
@@ -32,8 +30,6 @@ and deliver it as a pull request ready for review. A human merges.
 
 ## Write a good brief
 
-A good brief has four parts:
-
 - a **role**: one paragraph on what the agent does and what it never does;
 - an **Input**: what the agent receives;
 - an **Output**: precise enough to be checked;
@@ -41,56 +37,83 @@ A good brief has four parts:
 
 ## Settings [#settings]
 
-The settings are the YAML lines between the two `---` at the top of the file.
+The YAML lines between the two `---` at the top of the file.
 
 | Key | What it says | Example | Default |
 | --- | --- | --- | --- |
 | `description` | One line, shown in the studio and in `plan` | `Reviews a change against the issue's contract` | Required |
-| `runtime` | What runs it: `claude-code` or `opencode` ([agent runtimes](/factory/runtimes/)) | `opencode` | The `runtime` of `factory.yaml` |
+| `runtime` | What runs it: `claude-code` or `opencode` ([models](#models)) | `opencode` | The `runtime` of `factory.yaml` |
 | `model` | `sonnet`, `opus`, `haiku` or a model id; `provider/model` on `opencode` | `opus` | The `model` of `factory.yaml` |
-| `tools` | What the agent may do on the machine: `read`, `edit`, `shell`, `web`, `commands` ([below](#tools)) | `[read, edit, shell]` | `[read]` |
+| `tools` | What the agent may do on the machine ([below](#tools)) | `[read, edit, shell]` | `[read]` |
 | `mcp` | The [MCP servers](#mcp-servers) of `factory.yaml` it uses, and their tools | `{ sentry: [search_issues] }` | None |
-| `network` | The [sites](/factory/harness/#network) its shell, its `web` tool, its checks and its commands reach: `packages`, `none`, `any` or a list | `[packages, "*.sentry.io"]` | The `network` of `factory.yaml` |
+| `network` | The [sites](/factory/harness/#network) its shell, `web` tool, checks and commands reach: `packages`, `none`, `any` or a list | `[packages, "*.sentry.io"]` | The `network` of `factory.yaml` |
 
-## Models
+## Models [#models]
 
-An agent runs on its `model` (`sonnet`, `opus`, `haiku` or a full model id), or on the `model` of `factory.yaml`. A reviewer on a different model than the implementer does not share its blind spots: set `model: opus` on the reviewer of a factory that runs on `sonnet`.
+`runtime` and `model` choose what runs the agent; without them, it takes those of `factory.yaml`. A reviewer on a different model than the implementer does not share its blind spots:
 
-Agents run with Claude Code by default, or with OpenCode and the model of any provider: see [agent runtimes](/factory/runtimes/). Claude Code, installed on the engine's machine, pays for them with one of two credentials:
+```markdown title="openfabriq/agents/reviewer/agent.md"
+---
+description: Reviews a change against the issue's contract
+runtime: opencode
+model: openai/gpt-5.3-codex
+---
+```
 
-| Credential | How to set it up | Who pays | Use it for |
+[Agent runtimes](/factory/runtimes/) has the rules: models per runtime, defaults, providers. Who pays:
+
+| Credential | Runtime | How to set it up | Who pays |
 | --- | --- | --- | --- |
-| Claude subscription | Log in to Claude Code on the engine's machine | Your plan's quota, shared with your own sessions | Your computer, a factory only you use |
-| Anthropic API key | `ANTHROPIC_API_KEY` in the engine's environment | Your Anthropic account, per token | A server the whole team uses ([how](/deployment/docker/#claude-api-key-or-subscription)) |
+| Claude subscription | Claude Code | Log in to Claude Code on the engine's machine | Your plan's quota, shared with your own sessions: for your computer, a factory only you use |
+| Anthropic API key | Claude Code | `ANTHROPIC_API_KEY` in the engine's environment ([how](/deployment/docker/#claude-api-key-or-subscription)) | Your Anthropic account, per token: for a server the whole team uses |
+| A provider's key | OpenCode | `openfabriq connect provider <id>` ([how](/factory/runtimes/#connect-a-provider)) | The provider, per token |
 
-When both are there, the key wins; `openfabriq start` says which one the runs use. Either way, set [limits](/factory/factory-yaml/#limits) before you start: with a key, they are real spend.
+With both a Claude login and a key, the key wins; `openfabriq start` says which one the runs use. Set [limits](/factory/factory-yaml/#limits) before you start: with a key, they are real spend.
 
-## Tools
+## Tools [#tools]
 
 | Tool | What the agent can do |
 | --- | --- |
-| `read` | Read and search the code. The default when `tools` is left out; otherwise list it with the others, or the agent cannot read |
+| `read` | Read and search the code. The default when `tools` is left out; otherwise list it, or the agent cannot read |
 | `edit` | Change files in its checkout |
 | `shell` | Run commands, such as tests, a build or the app |
-| `web` | Read web pages of the sites its [`network`](/factory/harness/#network) reaches; search the web only with `network: any` |
+| `web` | Read pages of the sites its [`network`](/factory/harness/#network) reaches; search the web only with `network: any` |
 | `commands` | Run the named [`commands`](/factory/harness/#commands) of `factory.yaml`, and nothing else |
 
 `commands` is the safe middle ground: the agent runs your tests without a free shell, and the engine runs them in its own sandbox.
 
-An agent with `edit` but no `shell` cannot run git. When its automation may open or update a pull request (`create_pull_request`, `push_to_pull_request`), the engine gives it a `commit` tool instead: the agent names the files and a message, the engine commits exactly those files and discards every other change in the checkout, such as a working file a command wrote. Then, as with `shell`, the engine runs the checks on the commit and publishes it only if the factory allows it.
+<Accordions>
+<Accordion title="edit without shell: the commit tool">
 
-## Boundaries
+An agent with `edit` but no `shell` cannot run git. When its automation may open or update a pull request (`create_pull_request`, `push_to_pull_request`), the engine gives it a `commit` tool: the agent names the files and a message, and the engine commits exactly those files and discards every other change in the checkout.
 
-Whatever its tools, an agent works within these boundaries:
+Then, as with `shell`, the engine runs the checks on the commit and publishes it only if the factory allows it.
 
-- **Files.** It reads only its checkout and the factory's skills, and writes only in its checkout.
-- **Shell.** Commands run in Claude Code's sandbox. They read the machine, except its secrets (the engine's tokens, `~/.ssh`, `~/.config/gh`, `~/.aws`, the keychain). They write only in the checkout and the temporary folder, so they cannot install dependencies: do it in `setup`. They can open Unix sockets of their own, not the machine's: on Linux the shell does not see `/run`, what `/tmp` held when the run started, the sockets in your home folder's hidden folders, nor another run's temporary folder.
-- **Environment.** The agent has no `GH_TOKEN`, an empty `gh` configuration, no git credential helper, no SSH agent, and no variable that looks like a secret. It receives the values of `env`, never those of `secrets`.
-- **Network.** Its shell and its `web` tool reach only the sites of its [`network`](/factory/harness/#network): by default, the package registries and GitHub. A site off the list is refused, and the repository cannot add one.
+</Accordion>
+</Accordions>
 
-## Command-line tools
+## Boundaries [#boundaries]
 
-openfabriq installs nothing for agents. A command-line tool an agent uses, such as a browser driver, a linter or a cloud CLI, must already be where the agent runs:
+Whatever its tools and runtime, an agent works within these boundaries:
+
+| | The agent… |
+| --- | --- |
+| **Files** | reads only its checkout and the factory's skills, and writes only in its checkout |
+| **Shell** | runs commands in a sandbox: they read the machine except its secrets (the engine's tokens, `~/.ssh`, `~/.config/gh`, `~/.aws`, the keychain), and write only in the checkout and the temporary folder, so dependencies install in [`setup`](/factory/harness/#setup) |
+| **Environment** | has no `GH_TOKEN`, an empty `gh` configuration, no git credential helper, no SSH agent, and no variable that looks like a secret; it receives the values of `env`, never those of `secrets` |
+| **Network** | reaches, from its shell and its `web` tool, only the sites of its [`network`](/factory/harness/#network): by default, the package registries and GitHub. A site off the list is refused, and the repository cannot add one |
+
+<Accordions>
+<Accordion title="Unix sockets in the shell">
+
+Commands can open Unix sockets of their own, not the machine's. On Linux the shell does not see `/run`, what `/tmp` held when the run started, the sockets in your home folder's hidden folders, nor another run's temporary folder.
+
+</Accordion>
+</Accordions>
+
+## Command-line tools [#command-line-tools]
+
+openfabriq installs nothing for agents. A tool an agent uses, such as a browser driver, a linter or a cloud CLI, must already be where the agent runs:
 
 | The tool | How to provide it | How the agent runs it |
 | --- | --- | --- |
@@ -99,23 +122,26 @@ openfabriq installs nothing for agents. A command-line tool an agent uses, such 
 | Needs a secret, or always runs the same way | Declare it in [`commands`](/factory/harness/#commands), with its `secrets` | With the `commands` tool, by name, without arguments |
 | Has an MCP server | Declare the server in [`mcp`](/integrations/mcp/) | Through the MCP tools listed in the agent's `mcp` |
 
-Then tell the agent when and how to use the tool, in its brief or in a skill. See [Skills for command-line tools](/factory/skills/#skills-for-command-line-tools).
+Then tell the agent when and how to use it, in its brief or in a [skill](/factory/skills/#skills-for-command-line-tools). Before relying on a new tool, start one manual run with [`openfabriq run`](/factory/automations/#run-an-automation-manually) and read its logs in the studio.
 
-### What a tool can do in the agent's shell
+<Accordions>
+<Accordion title="Why a tool fails in the agent's shell" id="what-a-tool-can-do-in-the-agents-shell">
 
 A tool run with `shell` has the agent's [boundaries](#boundaries): it can read the machine, including tools installed in your home folder. Three things make it fail:
 
 - **It writes in your home folder**, for a cache, a configuration or a profile, unless an option or a variable points it to the temporary folder.
 - **It needs a token.** The shell never receives the values of `secrets`: run the tool as a [command](/factory/harness/#commands) instead.
-- **It needs a process that outlives the command.** On Linux each command has its own sandbox, which stops what it started when it ends: a background server is gone, and the next command could not reach it anyway. Start it and use it in the same command (see [Browser evidence](/factory/skills/#example-browser-evidence)).
+- **It needs a process that outlives the command.** On Linux each command has its own sandbox, which stops what it started when it ends. Start it and use it in the same command (see [Browser evidence](/factory/skills/#example-browser-evidence)).
 
-Before relying on a new tool, start one manual run with [`openfabriq run`](/factory/automations/#run-an-automation-manually) and read its logs in the studio.
-
-### With Docker
+</Accordion>
+<Accordion title="With Docker" id="with-docker">
 
 The Docker image holds Node, git, `gh`, Claude Code, OpenCode, openfabriq and the sandbox tools, plus agent-browser and Playwright's headless Chrome for the templates' browser-evidence skill. To add a tool, install it in `docker/Dockerfile`, then rebuild with `docker compose up -d --build`.
 
-## MCP servers
+</Accordion>
+</Accordions>
+
+## MCP servers [#mcp-servers]
 
 ```yaml title="agents/investigator/agent.md (settings)"
 mcp:
@@ -126,4 +152,4 @@ The agent may call only the listed tools of servers declared in `factory.yaml`. 
 
 ## Skills for one agent
 
-Put the skills that only this agent needs in `agents/<name>/skills/<skill>/SKILL.md`, or `<area>/agents/<name>/skills/<skill>/SKILL.md` for an agent of an [area](/factory/overview/#a-large-factory-folders-by-area). See [Skills](/factory/skills/).
+Put them in `agents/<name>/skills/<skill>/SKILL.md`, or `<area>/agents/<name>/skills/<skill>/SKILL.md` in an [area](/factory/overview/#a-large-factory-folders-by-area). See [Skills](/factory/skills/).

@@ -1,6 +1,6 @@
 ---
 title: CLI
-description: "Every openfabriq command: write, check and apply a factory, run it, connect services and secrets, and open the studio."
+description: "Every openfabriq command: write, check and apply a factory, run it, connect services and secrets."
 ---
 
 `[folder]` is a repository root or its `openfabriq/` folder, the current folder by default. `openfabriq --help`, or `openfabriq` alone, lists the commands; `openfabriq --version` prints the installed version.
@@ -14,31 +14,61 @@ description: "Every openfabriq command: write, check and apply a factory, run it
 | `openfabriq init [folder]` | Opens Claude Code, or OpenCode when Claude Code is not installed or with `--runtime opencode`, with the `setup` skill: it reads the repository, asks a few questions, writes or changes `openfabriq/`, validates it and explains the plan |
 | `openfabriq init --example <name>` | Copies a [template](/templates/), with the repository and your login filled in |
 | `openfabriq validate [folder]` | Checks the files |
-| `openfabriq doctor [folder]` | Says what this machine lacks to run the factory: Claude Code, or OpenCode at the version the engine was tried on and ripgrep for agents on it, with their providers connected, `gh`, git, the sandbox's tools on Linux, and every program `setup`, the commands and the MCP servers start (their first word). When the engine works as a GitHub App, checks that the app is installed on the factory's repository. Lists the factory's secrets that are not set (see `secret set`). For a skill that installs a program, says the program is installed, or that it is missing; prints the rest of a skill's `compatibility` (what it needs) for you to check. Names the sites the factory calls outside its [`network`](/factory/harness/#network), and the sites its last runs were refused. For an [imported skill](/factory/skills/#import-a-public-skill), says whether it was changed since it was imported, and asks GitHub whether its repository has a newer version. Installs and runs nothing |
+| `openfabriq doctor [folder]` | Says what this machine lacks to run the factory. Installs and runs nothing. See [what it checks](#what-doctor-checks) |
 | `openfabriq skill add <owner/repo> [--skill name] [--agent name \| --area name]` | Copies a public skill from GitHub into `openfabriq/skills/`, an area's or an agent's skills, declares it in `factory.yaml`'s `skills`, and pins its commit in `openfabriq/imported-skills.json`. See [Import a public skill](/factory/skills/#import-a-public-skill) |
-| `openfabriq skill update [skill]` | Updates every skill `factory.yaml` declares, or the one named, to its source's last commit; asks before overwriting a skill edited since its import, and leaves one whose content did not change as it was |
-| `openfabriq skill remove <folder>` | Removes an imported skill, its entry and its line in `factory.yaml`, like `openfabriq skill remove skills/code-review` |
+| `openfabriq skill update [skill]` | Updates every declared skill, or the one named, to its source's last commit; asks before overwriting a skill edited since its import, and leaves an unchanged one as it was |
+| `openfabriq skill remove <folder>` | Removes an imported skill, its entry and its line in `factory.yaml`: `openfabriq skill remove skills/code-review` |
 | `openfabriq plan [folder]` | Shows what `apply` would change, security changes first |
-| `openfabriq apply [folder] [--yes] [--project owner/repo]` | Creates the labels on GitHub, then this machine runs the factory. Shows the plan and asks "Apply this plan to owner/repo?"; `--yes` skips the question, for a script. `--project` refuses a `factory.yaml` that names another repository |
+| `openfabriq apply [folder] [--yes] [--project owner/repo]` | Creates the labels on GitHub, then this machine runs the factory. Asks "Apply this plan to owner/repo?"; `--yes` skips the question, for a script. `--project` refuses a `factory.yaml` that names another repository |
+
+<Accordions>
+<Accordion title="What doctor checks" id="what-doctor-checks">
+
+- Claude Code, or OpenCode at the version the engine was tried on and ripgrep for agents on it, with their providers connected; `gh`; git; the sandbox's tools on Linux.
+- Every program `setup`, the commands and the MCP servers start (their first word).
+- When the engine works as a GitHub App, that the app is installed on the factory's repository.
+- The factory's secrets that are not set (see `secret set`).
+- For a skill that installs a program, whether it is installed; the rest of a skill's `compatibility` (what it needs) is printed for you to check.
+- The sites the factory calls outside its [`network`](/factory/harness/#network), and the sites its last runs were refused.
+- For an [imported skill](/factory/skills/#import-a-public-skill), whether it was changed since its import, and whether its repository has a newer version.
+
+</Accordion>
+</Accordions>
 
 ## Run the factory
 
 | Command | What it does |
 | --- | --- |
-| `openfabriq start [folder] [--interval s] [--port n]` | Watches and runs every applied factory, every 60 seconds by default (`--interval` or `OPENFABRIQ_INTERVAL`, 10 or more). Serves the studio on `127.0.0.1:4310` (`--port` for another), at the address it prints with `?token=`. One engine per engine folder (`~/.openfabriq`, or `OPENFABRIQ_HOME`): a second `start` on the same folder refuses. In a repository whose factory changed, it first shows the plan and applies it once you confirm. At most 4 runs at once, all projects together (`OPENFABRIQ_MAX_RUNS`, 1 to 32); the others wait. `Ctrl-C` stops it |
+| `openfabriq start [folder] [--interval s] [--port n]` | Watches and runs every applied factory, and serves the studio at the address it prints. See [its options and limits](#start-options-and-limits). `Ctrl-C` stops it |
 | `openfabriq status` | Lists the runs in progress, waiting and recent |
+| `openfabriq run <automation> [--issue n \| --pr n] [--project owner/repo]` | Asks `start` to run an automation now. Only one with a GitHub event or a `schedule` in `when`, not one that starts only from Slack, Linear, Sentry or a webhook. `--issue` or `--pr` when it starts on one, neither when it runs on the whole repository |
+| `openfabriq run wiki` | Generates or updates the [wiki](/factory/wiki/) now |
+| `openfabriq run learning` | Runs a batch of [learning](/factory/learning/) now |
 | `openfabriq mcp` | Serves the factories, their runs, numbers and board, read only, to an MCP client such as Claude Code or Claude Desktop, over stdio. See [MCP server](/mcp/overview/) |
 | `openfabriq update` | Installs the latest openfabriq with npm, or `brew upgrade` when Homebrew installed it. From the sources or in Docker, says how to update instead. `start` prints a line when a new version is out |
-| `openfabriq run <automation> [--issue n \| --pr n] [--project owner/repo]` | Asks `start` to run an automation now. Only one with a GitHub event or a `schedule` in `when`, not one that starts only from Slack, Linear, Sentry or a webhook. `--issue` or `--pr` when it starts on one, neither when it runs on the whole repository. `openfabriq run wiki` generates or updates the [wiki](/factory/wiki/); `openfabriq run learning` runs a batch of [learning](/factory/learning/) now |
+
+<Accordions>
+<Accordion title="start: options and limits" id="start-options-and-limits">
+
+| | |
+| --- | --- |
+| Poll interval | 60 seconds by default; `--interval` or `OPENFABRIQ_INTERVAL`, 10 or more |
+| Studio | `127.0.0.1:4310`, at the address it prints with `?token=`; `--port` for another |
+| Simultaneous runs | at most 4, all projects together (`OPENFABRIQ_MAX_RUNS`, 1 to 32); the others wait |
+| One engine per folder | a second `start` on the same engine folder (`~/.openfabriq`, or `OPENFABRIQ_HOME`) refuses |
+| A changed factory | in a repository whose factory changed, it first shows the plan and applies it once you confirm |
+
+</Accordion>
+</Accordions>
 
 ## Connect services and secrets
 
 | Command | What it does |
 | --- | --- |
-| `openfabriq connect github [--org name] [--workflows] [--url u]` | Creates your team's GitHub App and saves its key on this machine; the engine then works as the app, with a token per repository, instead of `gh`'s login. Shows no secret: `connect github env` gives a server's variables. `--org`: an organization owns the app. `--workflows`: also asks for *Workflows: write*, so the app can push to `.github/workflows/`. `--url`, the studio's https address: the app also handles [sign-in with GitHub](/deployment/docker/#sign-in-with-github), and the command saves its client too. See [A GitHub App instead of a token](/deployment/docker/#the-github-app) |
-| `openfabriq connect github env` | Prints the saved app's variables for a server's `.env`: `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` on one line, and the client of sign-in with GitHub when there is one. Redirect it, so the secrets stay off the screen: `openfabriq connect github env >> .env` |
+| `openfabriq connect github [--org name] [--workflows] [--url u]` | Creates your team's [GitHub App](/deployment/docker/#the-github-app) and saves its key on this machine; the engine then works as the app, with a token per repository, instead of `gh`'s login. Shows no secret. `--org`: an organization owns the app. `--workflows`: also asks for *Workflows: write*, to push to `.github/workflows/`. `--url`, the studio's https address: the app also handles [sign-in with GitHub](/deployment/docker/#sign-in-with-github), and the command saves its client too |
+| `openfabriq connect github env` | Prints the saved app's variables for a server's `.env`: `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` on one line, and the sign-in client when there is one. Redirect it, so the secrets stay off the screen: `openfabriq connect github env >> .env` |
 | `openfabriq connect github token <owner/repo>` | Prints the app's token for one repository, valid for an hour, for a script: `GH_TOKEN=$(openfabriq connect github token acme/web-app) gh repo clone acme/web-app` |
-| `openfabriq connect relay [--url u]` | Deploys the [relay](/deployment/relay/) on your Cloudflare account, or connects to one running at `u`. Every service below goes through it |
+| `openfabriq connect relay [--url u]` | Deploys the [relay](/deployment/relay/) on your Cloudflare account, or connects to one running at `u`. Slack, Linear, Sentry and webhooks go through it |
 | `openfabriq connect slack` | Points a Slack app at the relay; the bot token stays on this machine |
 | `openfabriq connect linear` | Installs openfabriq as an app in Linear, through the relay: labels and delegation |
 | `openfabriq connect sentry` | Tests a Sentry auth token and gives it to the relay, which looks for new issues |
@@ -46,12 +76,12 @@ description: "Every openfabriq command: write, check and apply a factory, run it
 | `openfabriq connect provider <id> [--remove]` | Keeps a model provider's key for the agents on [OpenCode](/factory/runtimes/#connect-a-provider), after testing it where the provider lists its models; `--remove` forgets it |
 | `openfabriq connect endpoint <name> --url <base URL> [--remove]` | Connects a server with an OpenAI-compatible API ([your own models](/factory/runtimes/#models-on-your-own-server)): the models it lists become `<name>/<model>` for the agents on OpenCode |
 | `openfabriq connect claude-gateway --url <base URL> [--remove]` | Sends the requests of the agents on Claude Code, the chat and the native automations through [a gateway of yours](/factory/runtimes/#a-gateway-in-front-of-claude-code), with its key if it has one |
-| `openfabriq deploy coolify` | Runs the engine on your [Coolify](/deployment/coolify/), through its API: asks for Coolify's address and API token and a Claude credential, masked (none when the agents all run on OpenCode), uses the GitHub App of `connect github`, creates the application, sets its variables, gives the studio a domain if you want, with sign-in with GitHub, a password, or both, deploys, and reports what the engine's checks say. Never prints a secret |
+| `openfabriq deploy coolify` | Runs the engine on your [Coolify](/deployment/coolify/) through its API: asks for Coolify's address and token and a Claude credential, masked (none when the agents all run on OpenCode), uses the GitHub App of `connect github`, creates the application, sets its variables, optionally gives the studio a domain (sign-in with GitHub, a password, or both), deploys, and reports the engine's checks. Never prints a secret |
 | `openfabriq secret set <NAME> [--project owner/repo]` | Asks for the value of a secret the factory declares, and stores it on this machine only |
 
 ## Environment
 
-The data folder (`OPENFABRIQ_HOME`), service tokens, an Anthropic API key, the studio's password and address, and the factory's secret values: see [Environment variables](/reference/environment/).
+The data folder, service tokens, model keys, the studio's password and address, and the factory's secret values: see [Environment variables](/reference/environment/).
 
 ## The studio without the engine
 

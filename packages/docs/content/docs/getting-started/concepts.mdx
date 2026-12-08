@@ -3,7 +3,7 @@ title: Concepts
 description: The terms you need to read and write a factory, and how work moves from one agent to the next.
 ---
 
-A dozen words carry the whole documentation: files you write, processes that run, and things that happen on GitHub.
+The dozen words the rest of the documentation uses, then how work moves from one agent to the next.
 
 ## Glossary
 
@@ -19,12 +19,12 @@ A dozen words carry the whole documentation: files you write, processes that run
 | **Harness** | The project's named commands (`commands`), those the engine runs before code leaves the machine (`checks`), and the preparation of each checkout (`setup`). |
 | **Engine** | The process started by `openfabriq start`. It watches events, queues runs, starts agents and applies their outputs. |
 | **Applied factory** | The copy made by `openfabriq apply`. Only this copy runs. |
-| **Relay** | A mailbox on the Internet that you deploy once, through which Slack, Linear, Sentry and webhooks reach the factory. It keeps their events until the engine collects them. Not needed for GitHub alone. See [Relay](/deployment/relay/). |
+| **Relay** | A mailbox on the Internet, deployed once, that keeps Slack, Linear, Sentry and webhook events until the engine collects them. Not needed for GitHub alone. See [Relay](/deployment/relay/). |
 | **Studio** | The local app served by the engine, to follow what the factory does. |
 
 ## How work moves
 
-Stages hand work to each other **through GitHub**, as a team would. No agent calls the next one: an agent leaves a label, a pull request or a review, and that event starts the next automation.
+Agents hand work to each other **through GitHub**, as a team would. No agent calls the next one: it leaves a label, a pull request or a review, and that event starts the next automation.
 
 <Flow
 	steps={[
@@ -40,18 +40,29 @@ Stages hand work to each other **through GitHub**, as a team would. No agent cal
 	caption={<>The reviewer reads the change before the pull request exists. The complete loop is on the <a href="/factory/workflow/">Workflow</a> page.</>}
 />
 
-One rule keeps this loop under control: the labels, pull requests and reviews written by the engine **start** the next automations, but its comments **start nothing**. Otherwise, an agent that comments on an issue it listens to would restart itself.
+| Rule | Why |
+| --- | --- |
+| Labels, pull requests and reviews the engine writes **start** automations; its comments **start nothing**. | An agent commenting on an issue it listens to would restart itself. |
+| With `reviewed_by`, a reviewer reads the change on the machine, before it reaches GitHub, and sends it back until it approves. | The pull request reaches people already reviewed. |
+| `review_rounds` in `factory.yaml` bounds review loops. | A loop always ends. |
 
-One loop stays on the machine: an automation with `reviewed_by` has its change read by a reviewer before it reaches GitHub, and sent back until it is approved. `review_rounds` in `factory.yaml` bounds review loops.
+The engine also adds [labels of its own](/integrations/github/#engine-labels):
 
-The engine also puts [labels of its own](/integrations/github/#engine-labels):
-
-- `needs-human` when it stops a loop: the limit is reached, a run failed, or a rework pushed nothing;
-- `ready-to-merge` and the reviewer's risk (`risk:low`, `risk:medium`, `risk:high`) when an internal review approves;
-- `openfabriq:working` while a run works on an issue or a pull request. It starts nothing.
+| Label | When |
+| --- | --- |
+| `needs-human` | It stops a loop: the limit is reached, a run failed, or a rework pushed nothing. |
+| `ready-to-merge` and `risk:low` / `risk:medium` / `risk:high` | An internal review approves, with the reviewer's risk. |
+| `openfabriq:working` | A run works on the issue or pull request. It starts nothing. |
 
 ## Who can start a run
 
-By default, only the actions of the `maintainers` in `factory.yaml` (GitHub logins) start the factory. `from: anyone` on an automation opens it to every GitHub user, and `plan` reports it as a security change. Schedules and pushes to the default branch have no author to check.
+By default, only the actions of the `maintainers` in `factory.yaml` (GitHub logins) start the factory. `from: anyone` on an automation opens it to every GitHub user, and `plan` reports it as a security change.
 
-Slack, Linear and Sentry have no GitHub login, so access is controlled by the place: the members of the Slack channel, the people who can label issues in the Linear team, and the errors that reach the Sentry project. A webhook is controlled by its signature.
+| Source | Who can start a run |
+| --- | --- |
+| GitHub | `maintainers`, or anyone with `from: anyone` |
+| Schedules, pushes to the default branch | No author to check |
+| Slack | Members of the channel |
+| Linear | People who can label issues in the team |
+| Sentry | Errors that reach the project |
+| Webhook | Requests with a valid signature |

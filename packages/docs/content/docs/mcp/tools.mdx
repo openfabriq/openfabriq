@@ -3,9 +3,12 @@ title: Tools
 description: The nine read-only tools of openfabriq mcp, and what each one returns.
 ---
 
-`openfabriq mcp` has nine read-only tools, the same as the studio's [chat](/studio/chat/). Each also takes `project`, the repository as `owner/repo`, which can be left out when the machine has a single project (see [Good to know](/mcp/overview/#good-to-know)).
+`openfabriq mcp` has nine read-only tools, the same as the studio's [chat](/studio/chat/). Each also takes `project`, the repository as `owner/repo`, which can be left out when the machine has a single project.
 
-In Claude Code, with the plugin, their names start with `mcp__plugin_openfabriq_openfabriq__`, for example `mcp__plugin_openfabriq_openfabriq__list_runs`. In OpenCode, they start with the server's name: `openfabriq_list_runs`.
+| Client | Tool names |
+| --- | --- |
+| Claude Code, with the plugin | `mcp__plugin_openfabriq_openfabriq__` then the tool: `mcp__plugin_openfabriq_openfabriq__list_runs` |
+| OpenCode | The server's name then the tool: `openfabriq_list_runs` |
 
 | Tool | What it returns | Parameters |
 | --- | --- | --- |
@@ -36,7 +39,7 @@ The factory as the engine runs it: the applied copy, not the files of your curre
 
 ## read_run
 
-The run's record (status, reason, cost, outputs proposed and their fate), the prompt the agent received, and a condensed account of what it did: its messages and tool calls. A run interrupted by a stop says which run took it up again.
+The run's record (status, reason, cost, outputs proposed and their fate), the prompt the agent received, and a condensed account of its messages and tool calls. A run interrupted by a stop says which run took it up again.
 
 ## schedules
 
@@ -52,11 +55,18 @@ For Slack, Linear, Sentry, the relay and each webhook the factory uses: connecte
 
 ## check_factory_change
 
-Give it each file of `openfabriq/` that the change adds or modifies, with its full content (`agents/reviewer/agent.md`), and `null` for a file it deletes. It merges them with the applied factory in memory, then returns what `openfabriq validate` says and, when the result is valid, what `openfabriq apply` would change, security changes first. It writes nothing and asks GitHub nothing: the labels it announces are those the applied factory does not use yet.
+Give it each file of `openfabriq/` that the change adds or modifies, with its full content (`agents/reviewer/agent.md`), and `null` for a file it deletes. It merges them with the applied factory in memory, then returns what `openfabriq validate` says and, when valid, what `openfabriq apply` would change, security changes first. It writes nothing and asks GitHub nothing: the labels it announces are those the applied factory does not use yet.
 
 ## metrics
 
-The numbers of the studio's [overview](/studio/overview/). `period` is `7d` (the default), `30d` or `all`. It returns runs by status and how many needed nobody, the cost by agent, by day (the chat included) and by what came of the work, pull requests opened and merged, the issues an agent opened a pull request for and those resolved by a merge, human interventions (handoffs, failed runs, refused outputs, and what a person did on the factory's pull requests: comments and reviews asking for changes that started a run, pull requests closed without a merge), and the applied outputs by kind. Its `learning` field has [learning](/studio/learning/)'s numbers: failures over the period (without those of [ignored](/factory/learning/#failures-that-are-not-the-agents-fault) lessons), lessons not resolved yet, improvements to review, and failures that came back after a merged improvement.
+The numbers of the studio's [overview](/studio/overview/). `period` is `7d` (the default), `30d` or `all`. It returns:
+
+- runs by status, and how many needed nobody;
+- the cost by agent, by day (the chat included) and by what came of the work;
+- pull requests opened and merged, the issues an agent opened a pull request for, and those resolved by a merge;
+- human interventions: handoffs, failed runs, refused outputs, and what a person did on the factory's pull requests (comments and reviews asking for changes that started a run, pull requests closed without a merge);
+- the applied outputs by kind;
+- `learning`, [learning](/studio/learning/)'s numbers: failures over the period (without those of [ignored](/factory/learning/#failures-that-are-not-the-agents-fault) lessons), lessons not resolved yet, improvements to review, and failures that came back after a merged improvement.
 
 ## board
 

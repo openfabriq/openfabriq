@@ -3,7 +3,11 @@ title: Troubleshooting
 description: "Find out what happened in a run, and fix the usual problems: a factory that does not load, failed runs, network, sandbox and Slack."
 ---
 
-Start with `openfabriq doctor` in your repository. It installs and runs nothing.
+Start with `openfabriq doctor` in your repository: it says what this machine lacks, and installs and runs nothing. Then find your symptom below.
+
+```bash
+openfabriq doctor
+```
 
 ## See what is happening
 
@@ -17,64 +21,273 @@ Start with `openfabriq doctor` in your repository. It installs and runs nothing.
 
 ## Read a failed run
 
-Open the run in the [studio](/studio/runs/): **Summary** (what started it, what the agent reported), **Logs** (the conversation, with the commands and checks the engine ran), **Outputs** (each proposal, and why it was applied or refused), **Files changed** (each diff). Or ask the [chat](/studio/chat/) "Why did the last run fail?": it reads the runs and the factory. Then find the symptom below.
+Open the run in the [studio](/studio/runs/), or ask the [chat](/studio/chat/) "Why did the last run fail?": it reads the runs and the factory.
+
+| Tab | Shows |
+| --- | --- |
+| **Summary** | what started it, what the agent reported |
+| **Logs** | the conversation, with the commands and checks the engine ran |
+| **Outputs** | each proposal, and why it was applied or refused |
+| **Files changed** | each diff |
 
 ## The factory does not load or start
 
-| Symptom | Cause | Fix |
-| --- | --- | --- |
-| *openfabriq needs a few things on this machine first* | Claude Code, the GitHub CLI or your git identity is missing or logged out (checked once, on the first `init`, `plan`, `apply`, `start` or `run`; Claude Code only when `init` drafts with it or work of the factory runs on it) | Run the commands it lists. After a later logout, the tool's own error shows: `claude auth login` or `gh auth login` |
-| *openfabriq init … needs an interactive terminal and the claude command* | Run from a script, or `claude` is not on your `PATH` | Use a terminal, or copy a template: `openfabriq init --example <name>` |
-| `start` says *no project yet* | No factory applied on this machine | `openfabriq apply` in your repository, or `openfabriq start` there, which applies first |
-| `apply` warns *You are on branch …* or *uncommitted changes* | You apply a factory that is not merged | Commit, push and merge `openfabriq/`, then apply from the default branch |
-| `start` says *the relay is not connected* | The factory listens to Slack, Linear, Sentry or a webhook | `openfabriq connect relay`, then restart `start` |
-| `start` says *… not set on this machine* | A secret (of `secrets` or an MCP server) has no value here | `openfabriq secret set <NAME>`; the next run uses it |
-| `start` says *127.0.0.1:4310 is taken* | Another program, most often another `openfabriq start`, uses the studio's port | Stop it (`Ctrl-C` in its terminal), or pass another `--port` |
-| `start` says *another "openfabriq start" (process …) runs the projects of …* | An engine already runs on this engine folder; two would break each other's runs | Stop it, or give this one its own folder with [`OPENFABRIQ_HOME`](/reference/environment/#the-data-folder) |
-| The studio says *Open the studio from the address that "openfabriq start" printed* | Each `start` draws a new token, locking out tabs opened before | Open the last address `start` printed, with `?token=` |
-| The studio says *The factory applied to … does not load*, then the file and its first error | An update changed the format (for example, `slack`, `linear` and `sentry` moved under `integrations`) | `openfabriq validate`, fix what it lists, `openfabriq apply` |
+<Accordions>
+<Accordion title="openfabriq needs a few things on this machine first">
+
+**Cause:** Claude Code, the GitHub CLI or your git identity is missing or logged out. It is checked once, on the first `init`, `plan`, `apply`, `start` or `run`; Claude Code only when `init` drafts with it or work of the factory runs on it.
+
+**Fix:** run the commands it lists. After a later logout, the tool's own error shows: `claude auth login` or `gh auth login`.
+
+</Accordion>
+<Accordion title="openfabriq init … needs an interactive terminal and the claude command">
+
+**Cause:** run from a script, or `claude` is not on your `PATH`.
+
+**Fix:** use a terminal, or copy a template: `openfabriq init --example <name>`.
+
+</Accordion>
+<Accordion title="start says no project yet">
+
+**Cause:** no factory is applied on this machine.
+
+**Fix:** `openfabriq apply` in your repository, or `openfabriq start` there, which applies first.
+
+</Accordion>
+<Accordion title="apply warns You are on branch … or uncommitted changes">
+
+**Cause:** you apply a factory that is not merged.
+
+**Fix:** commit, push and merge `openfabriq/`, then apply from the default branch.
+
+</Accordion>
+<Accordion title="start says the relay is not connected">
+
+**Cause:** the factory listens to Slack, Linear, Sentry or a webhook.
+
+**Fix:** `openfabriq connect relay`, then restart `start`.
+
+</Accordion>
+<Accordion title="start says … not set on this machine">
+
+**Cause:** a secret (of `secrets` or an MCP server) has no value here.
+
+**Fix:** `openfabriq secret set <NAME>`; the next run uses it.
+
+</Accordion>
+<Accordion title="start says 127.0.0.1:4310 is taken">
+
+**Cause:** another program, most often another `openfabriq start`, uses the studio's port.
+
+**Fix:** stop it (`Ctrl-C` in its terminal), or pass another `--port`.
+
+</Accordion>
+<Accordion title={'start says another "openfabriq start" (process …) runs the projects of …'}>
+
+**Cause:** an engine already runs on this engine folder; two would break each other's runs.
+
+**Fix:** stop it, or give this one its own folder with [`OPENFABRIQ_HOME`](/reference/environment/#the-data-folder).
+
+</Accordion>
+<Accordion title={'The studio says Open the studio from the address that "openfabriq start" printed'}>
+
+**Cause:** each `start` draws a new token, locking out tabs opened before.
+
+**Fix:** open the last address `start` printed, with `?token=`.
+
+</Accordion>
+<Accordion title="The studio says The factory applied to … does not load">
+
+It shows the file and its first error.
+
+**Cause:** an update changed the format (for example, `slack`, `linear` and `sentry` moved under `integrations`).
+
+**Fix:** `openfabriq validate`, fix what it lists, `openfabriq apply`.
+
+</Accordion>
+</Accordions>
 
 ## Runs
 
-| Symptom | Cause | Fix |
-| --- | --- | --- |
-| Adding a label starts nothing | Added by someone outside [`maintainers`](/integrations/github/#who-can-start-a-run), factory not applied, or `start` not running | Check `maintainers`; `openfabriq plan` should report nothing to change; check the terminal of `start` |
-| An agent's comment started nothing | The engine's comments start nothing, so an agent cannot restart itself | Chain steps with a label |
-| A run is *skipped* | The daily limit ([`usd_per_day`](/factory/factory-yaml/#limits)) was reached, or the event matched nothing that could run | Read the reason in the run. It never comes back on its own: raise the limit or wait, then `openfabriq run` |
-| The pull request was refused, and the issue has `needs-human` | A check still failed at the end, or the agent changed `.github/workflows/` | Read **Checks and commands** in the run; fix the change by hand, or improve the agent's procedure |
-| An output was refused | The automation's [`can`](/reference/permissions/) does not allow it | Add it to `can` if it should |
-| Runs are billed to an API key, not the subscription | `ANTHROPIC_API_KEY` is set in the engine's environment, and wins | `start` says which credential it uses; unset the variable and restart |
-| Two pull requests for one issue | Two engines watch the repository | Run the factory on one machine only |
-| A nightly schedule ran in the morning | The machine slept; the [missed run was caught up once](/deployment/local/#schedules-and-sleep) | Wake it beforehand: `sudo pmset repeat wakeorpoweron MTWRFSU 01:55:00` |
+<Accordions>
+<Accordion title="Adding a label starts nothing">
+
+**Cause:** added by someone outside [`maintainers`](/integrations/github/#who-can-start-a-run), factory not applied, or `start` not running.
+
+**Fix:** check `maintainers`; `openfabriq plan` should report nothing to change; check the terminal of `start`.
+
+</Accordion>
+<Accordion title="An agent's comment started nothing">
+
+**Cause:** the engine's comments start nothing, so an agent cannot restart itself.
+
+**Fix:** chain steps with a label.
+
+</Accordion>
+<Accordion title="A run is skipped">
+
+**Cause:** the daily limit ([`usd_per_day`](/factory/factory-yaml/#limits)) was reached, or the event matched nothing that could run.
+
+**Fix:** read the reason in the run. It never comes back on its own: raise the limit or wait, then `openfabriq run`.
+
+</Accordion>
+<Accordion title="The pull request was refused, and the issue has needs-human">
+
+**Cause:** a check still failed at the end, or the agent changed `.github/workflows/`.
+
+**Fix:** read **Checks and commands** in the run; fix the change by hand, or improve the agent's procedure.
+
+</Accordion>
+<Accordion title="An output was refused">
+
+**Cause:** the automation's [`can`](/reference/permissions/) does not allow it.
+
+**Fix:** add it to `can` if it should.
+
+</Accordion>
+<Accordion title="Runs are billed to an API key, not the subscription">
+
+**Cause:** `ANTHROPIC_API_KEY` is set in the engine's environment, and wins.
+
+**Fix:** `start` says which credential it uses; unset the variable and restart.
+
+</Accordion>
+<Accordion title="Two pull requests for one issue">
+
+**Cause:** two engines watch the repository.
+
+**Fix:** run the factory on one machine only.
+
+</Accordion>
+<Accordion title="A nightly schedule ran in the morning">
+
+**Cause:** the machine slept; the [missed run was caught up once](/deployment/local/#schedules-and-sleep).
+
+**Fix:** wake it beforehand: `sudo pmset repeat wakeorpoweron MTWRFSU 01:55:00`.
+
+</Accordion>
+</Accordions>
 
 ## Network
 
-| Symptom | Cause | Fix |
-| --- | --- | --- |
-| A command or check ends with *openfabriq: the network refused …*; `web` says *… is not in this agent's network*; the shell shows `deny network-outbound … (host is not on the allow list)` | The site is not in [`network`](/factory/harness/#network) | Add it to `network` in `factory.yaml`, or in `agent.md` for one agent whose job needs it; apply |
-| `curl` says `CONNECT tunnel failed, response 403`, or Node says `fetch failed` | The sandbox's proxy refused the site | `openfabriq doctor` lists the sites the last runs were refused |
-| `setup` fails while a tool downloads its own files, such as Playwright's browsers | `setup` reaches only the package registries and `network` | Install the tool on the machine, or add its site to `network` |
-| A listed site is refused: the shell says *resolved to a loopback address*, or a command or check ends with *openfabriq: the network refused …, a name that points to this machine, even listed: reach it as localhost.* | The name points to this machine (a DDEV site, say) | Use `localhost` and its port |
+<Accordions>
+<Accordion title="the network refused …, is not in this agent's network, or deny network-outbound">
+
+A command or check ends with *openfabriq: the network refused …*; `web` says *… is not in this agent's network*; the shell shows `deny network-outbound … (host is not on the allow list)`.
+
+**Cause:** the site is not in [`network`](/factory/harness/#network).
+
+**Fix:** add it to `network` in `factory.yaml`, or in `agent.md` for one agent whose job needs it; apply.
+
+</Accordion>
+<Accordion title="CONNECT tunnel failed, response 403, or fetch failed">
+
+**Cause:** the sandbox's proxy refused the site.
+
+**Fix:** `openfabriq doctor` lists the sites the last runs were refused.
+
+</Accordion>
+<Accordion title="setup fails while a tool downloads its own files">
+
+Playwright's browsers, for example.
+
+**Cause:** `setup` reaches only the package registries and `network`.
+
+**Fix:** install the tool on the machine, or add its site to `network`.
+
+</Accordion>
+<Accordion title="A listed site is refused: resolved to a loopback address">
+
+Or a command or check ends with *openfabriq: the network refused …, a name that points to this machine, even listed: reach it as localhost.*
+
+**Cause:** the name points to this machine (a DDEV site, say).
+
+**Fix:** use `localhost` and its port.
+
+</Accordion>
+</Accordions>
 
 ## Sandbox and Linux
 
-| Symptom | Cause | Fix |
-| --- | --- | --- |
-| `setup` fails in the run but works in my terminal | Engine commands run in a [sandbox](/factory/harness/#sandbox-of-the-engines-commands): no writes to git or the home folder, no secrets | Install into the project's folders; on Linux, install `ripgrep`, `bubblewrap` and `socat` |
-| `EROFS`, `EPERM` or `ENOENT` on `mkdir '~/.gradle'` (a folder of the home folder) | Sandboxes never write the home folder; only `~/.config` is redirected (`XDG_CONFIG_HOME`), and for engine commands `~/.cache`, to the project's cache | Point the tool's variable at a checkout folder in `env` (`GRADLE_USER_HOME`, `CARGO_HOME`…), or turn the feature off (`ASTRO_TELEMETRY_DISABLED`, `NEXT_TELEMETRY_DISABLED`) |
-| On Linux, every run with `shell` fails | The agent sandbox requires `bubblewrap` and `socat` | `sudo apt install bubblewrap socat` |
-| On Linux, a server or a browser the agent started is gone at its next command | Each shell command has its own sandbox, which stops what it started | Start, use and stop the app in one command, as the browser-evidence skill's script does |
-| Runs fail with a `bwrap` error in Docker | The sandbox cannot create its namespaces in the container | Keep the `security_opt` of `docker-compose.yml`; see [what the sandbox costs the container](/deployment/docker/#what-the-sandbox-costs-the-container) |
+<Accordions>
+<Accordion title="setup fails in the run but works in my terminal">
+
+**Cause:** engine commands run in a [sandbox](/factory/harness/#sandbox-of-the-engines-commands): no writes to git or the home folder, no secrets.
+
+**Fix:** install into the project's folders; on Linux, install `ripgrep`, `bubblewrap` and `socat`.
+
+</Accordion>
+<Accordion title="EROFS, EPERM or ENOENT on mkdir '~/.gradle'">
+
+Or any folder of the home folder.
+
+**Cause:** sandboxes never write the home folder; only `~/.config` is redirected (`XDG_CONFIG_HOME`), and for engine commands `~/.cache`, to the project's cache.
+
+**Fix:** point the tool's variable at a checkout folder in `env` (`GRADLE_USER_HOME`, `CARGO_HOME`…), or turn the feature off (`ASTRO_TELEMETRY_DISABLED`, `NEXT_TELEMETRY_DISABLED`).
+
+</Accordion>
+<Accordion title="On Linux, every run with shell fails">
+
+**Cause:** the agent sandbox requires `bubblewrap` and `socat`.
+
+**Fix:** `sudo apt install bubblewrap socat`.
+
+</Accordion>
+<Accordion title="On Linux, a server or a browser the agent started is gone at its next command">
+
+**Cause:** each shell command has its own sandbox, which stops what it started.
+
+**Fix:** start, use and stop the app in one command, as the browser-evidence skill's script does.
+
+</Accordion>
+<Accordion title="Runs fail with a bwrap error in Docker">
+
+**Cause:** the sandbox cannot create its namespaces in the container.
+
+**Fix:** keep the `security_opt` of `docker-compose.yml`; see [what the sandbox costs the container](/deployment/docker/#what-the-sandbox-costs-the-container).
+
+</Accordion>
+</Accordions>
 
 ## Slack, relay and webhooks
 
-| Symptom | Cause | Fix |
-| --- | --- | --- |
-| Slack mentions get no answer | Bot not in the channel, `start` not restarted after `connect slack`, or relay not connected | `/invite @openfabriq`, restart `start`, [check the relay](/deployment/relay/#connect-services-through-it) |
-| A Linear label starts nothing | The openfabriq app does not send *Issues* webhooks, or the issue is another team's | Tick *Issues* in the Linear app's webhooks; check `integrations.linear.team` |
-| A new Sentry issue starts nothing | `connect sentry` ran before the relay existed, or the token cannot list issues | Rerun `openfabriq connect sentry`; `start` prints the relay's error for a failed search |
-| `connect relay` reports no `workers.dev` address | Your Cloudflare account has no subdomain yet | Open *Workers & Pages* in the dashboard once, then retry |
-| A webhook answers `401` | The relay does not know it (no `connect webhook`), or the sender's secret differs | Rerun `openfabriq connect webhook <name>`, update the sender |
+<Accordions>
+<Accordion title="Slack mentions get no answer">
+
+**Cause:** the bot is not in the channel, `start` was not restarted after `connect slack`, or the relay is not connected.
+
+**Fix:** `/invite @openfabriq`, restart `start`, [check the relay](/deployment/relay/#connect-services-through-it).
+
+</Accordion>
+<Accordion title="A Linear label starts nothing">
+
+**Cause:** the openfabriq app does not send *Issues* webhooks, or the issue is another team's.
+
+**Fix:** tick *Issues* in the Linear app's webhooks; check `integrations.linear.team`.
+
+</Accordion>
+<Accordion title="A new Sentry issue starts nothing">
+
+**Cause:** `connect sentry` ran before the relay existed, or the token cannot list issues.
+
+**Fix:** rerun `openfabriq connect sentry`; `start` prints the relay's error for a failed search.
+
+</Accordion>
+<Accordion title="connect relay reports no workers.dev address">
+
+**Cause:** your Cloudflare account has no subdomain yet.
+
+**Fix:** open *Workers & Pages* in the dashboard once, then retry.
+
+</Accordion>
+<Accordion title="A webhook answers 401">
+
+**Cause:** the relay does not know it (no `connect webhook`), or the sender's secret differs.
+
+**Fix:** rerun `openfabriq connect webhook <name>`, update the sender.
+
+</Accordion>
+</Accordions>
 
 ## Get help
 

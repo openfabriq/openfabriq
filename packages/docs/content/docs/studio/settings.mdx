@@ -3,9 +3,7 @@ title: Factory settings
 description: What factory.yaml sets, in plain words, and what is still missing on this machine.
 ---
 
-The factory settings page shows what `openfabriq/factory.yaml` sets for the project, as last applied, in one tab per part of the file. Each tab has its own address, and each setting says what it does, with its key in the file.
-
-The page only reads. Its **Edit** button links to the file on GitHub and says how to change a setting: edit `openfabriq/factory.yaml`, run `openfabriq plan`, then `openfabriq apply`.
+The factory settings page shows what `openfabriq/factory.yaml` sets, as last applied, one tab per part of the file, each setting with what it does and its key. It only reads: **Edit** links to the file on GitHub, to change it, then `openfabriq plan` and `openfabriq apply`.
 
 ![The factory settings page on its Factory tab: the repository, maintainers, default model, time zone, wiki, learning and answer to mentions, each with its key in factory.yaml.](/screenshots/studio/settings.png)
 
@@ -19,14 +17,12 @@ The page only reads. Its **Edit** button links to the file on GitHub and says ho
 | **Variables and secrets** | The variables written in the file, with their values, and the secrets, by name only |
 | **Connections** | GitHub, Slack, Linear, Sentry, webhooks, MCP servers, and the relay when the factory needs it |
 
-A setting the file leaves out reads *Not set*, with what that means. A webhook that is not signed carries a warning: anyone who has its address can start automations.
-
-Agents and automations have their own pages: [Agents](/studio/agents/) and [Workflow](/studio/workflow/).
+Each tab has its own address. A setting the file leaves out reads *Not set*, with what that means. A webhook that is not signed carries a warning: anyone who has its address can start automations. Agents and automations have their own pages: [Agents](/studio/agents/) and [Workflow](/studio/workflow/).
 
 ## Ready on this machine
 
-Some settings need something that lives on the machine, not in the repository: a secret's value, Slack's or Sentry's token, the relay. For each one, the page says **Ready** or **Missing**, and gives the command that sets it up, such as `openfabriq secret set STRIPE_KEY --project acme/shop` or `openfabriq connect relay`.
+Some settings need something on the machine, not in the repository: a secret's value, Slack's or Sentry's token, the relay. For each one, the page says **Ready** or **Missing**, with the command that sets it up, such as `openfabriq secret set STRIPE_KEY --project acme/shop` or `openfabriq connect relay`. When something is missing, a line at the top of the page names it and links to its tab.
 
 ![The Connections tab: GitHub always on, Slack, Linear, Sentry and the relay marked Ready, the deploy-failed webhook signed, and an MCP server.](/screenshots/studio/settings-connections.png)
 
-When something is missing, a line at the top of the page names it, with a link to the tab where it is. The studio never shows a secret's value or a token: it only knows whether one is set.
+The studio never shows a secret's value or a token: it only knows whether one is set.

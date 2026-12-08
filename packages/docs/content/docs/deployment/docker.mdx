@@ -1,11 +1,15 @@
 ---
 title: Docker
-description: One container on an always-on server runs the factory for the whole team. Teammates install nothing.
+description: One container on an always-on server runs the factory for the whole team; teammates install nothing.
 ---
 
-A team runs its factory with **one engine**, on an always-on server: a VPS (Hetzner, OVHcloud, DigitalOcean…) or a cloud instance (AWS EC2, Google Cloud, Azure). A small Linux instance is usually enough: the model runs at Anthropic or your provider, the server runs the agents' tools and your tests. Teammates install nothing: they label an issue, mention the factory in Slack or delegate a Linear issue.
+One container on an always-on server runs the factory for your team. Teammates install nothing: they label an issue, mention the factory in Slack or delegate a Linear issue.
 
-## How it works
+```bash
+docker compose up -d && docker compose logs -f engine
+```
+
+A small Linux VPS or cloud instance is usually enough: the model runs at your provider, the server runs the agents' tools and your tests.
 
 <Places
 	steps={[
@@ -37,41 +41,58 @@ A team runs its factory with **one engine**, on an always-on server: a VPS (Hetz
 	]}
 />
 
-The container holds Node, npm, pnpm, Python, git, `gh`, Claude Code, OpenCode, the Linux sandbox, agent-browser with Playwright's headless Chrome, and openfabriq. It is configured by environment variables only. Run it with `docker compose`, or on a platform that deploys a compose file, such as [Coolify](/deployment/coolify/).
+At each start, the container clones the default branch of each repository, runs `openfabriq apply --yes --project <owner/repo>` (which refuses a `factory.yaml` naming another repository), then `openfabriq start`. It reads environment variables only, and also runs on platforms that deploy a compose file, such as [Coolify](/deployment/coolify/).
 
-At each start, it clones the default branch of each repository, runs `openfabriq apply --yes --project <owner/repo>` (which refuses a `factory.yaml` naming another repository), then `openfabriq start`.
+<Accordions>
+<Accordion title="What the image holds">
+
+Node, npm, pnpm, Python, git, `gh`, Claude Code, OpenCode, the Linux sandbox, agent-browser with Playwright's headless Chrome, and openfabriq.
+
+</Accordion>
+</Accordions>
 
 ## Before you start
 
 | You need | Why |
 | --- | --- |
 | A Linux server with Docker and Docker Compose | it runs the container |
-| An Anthropic API key, or a Claude subscription for a server only you use | every run on Claude Code uses it: see [which one](#claude-api-key-or-subscription); agents on OpenCode use a provider's key instead |
+| A model credential: a Claude credential for agents on Claude Code, a provider's key for agents on OpenCode | every run uses it: see [model credentials](#claude-api-key-or-subscription) |
 | Your team's [GitHub App](#the-github-app) | pull requests and comments appear under its name |
 | An `openfabriq/` folder on each repository's default branch | the container applies what is merged |
 
-## Get the two credentials
+## Get the credentials
 
-### Claude: API key or subscription
+### Model credentials [#claude-api-key-or-subscription]
 
-Pick one:
+<Tabs items={["Claude Code", "OpenCode"]}>
+<Tab value="Claude Code">
 
-- **An API key** (`ANTHROPIC_API_KEY`), for a team: create it in the [Claude Console](https://platform.claude.com), ideally in a workspace for the factory alone, with a monthly spend limit.
-- **A subscription token** (`CLAUDE_CODE_OAUTH_TOKEN`), only on a server you alone use: run `claude setup-token` on your computer.
-
-| | API key | Subscription token |
+| | API key (`ANTHROPIC_API_KEY`) | Subscription token (`CLAUDE_CODE_OAUTH_TOKEN`) |
 | --- | --- | --- |
 | Meant for | a team, a shared server | one person's own work, on a server only they use |
+| Get it | the [Claude Console](https://platform.claude.com), ideally in a workspace for the factory alone, with a monthly spend limit | `claude setup-token` on your computer |
 | Billing | per token, on your Anthropic account | your plan's quota, shared with your own sessions |
 | Limits | your Console limits and spend cap | the plan's 5-hour and weekly windows |
 
-If both are set, the key wins, as in Claude Code itself; `openfabriq start` says which one the runs use. With a key, `usd_per_run` and `usd_per_day` in [limits](/factory/factory-yaml/#limits) become real spend, estimated at Anthropic's list prices; the Console's spend limit on the factory's workspace is the hard cap.
+If both are set, the key wins, as in Claude Code itself; `openfabriq start` says which one the runs use. With a key, `usd_per_run` and `usd_per_day` in [limits](/factory/factory-yaml/#limits) become real spend, estimated at Anthropic's list prices; the Console's spend limit is the hard cap.
 
-Agents on [OpenCode](/factory/runtimes/) use a provider's key instead: once the container runs, `docker compose exec engine openfabriq connect provider mistral` keeps it in the engine's volume, or add `OPENFABRIQ_PROVIDER_MISTRAL_API_KEY` to the engine's `environment` in `docker-compose.yml`. A factory whose agents all run on OpenCode needs no Claude credential: leave both variables empty.
+</Tab>
+<Tab value="OpenCode">
+
+Once the container runs, keep a provider's key in the engine's volume:
+
+```bash
+docker compose exec engine openfabriq connect provider mistral
+```
+
+Or add `OPENFABRIQ_PROVIDER_MISTRAL_API_KEY` to the engine's `environment` in `docker-compose.yml`. A factory whose agents all run on OpenCode needs no Claude credential: leave both Claude variables empty. See [Agent runtimes](/factory/runtimes/).
+
+</Tab>
+</Tabs>
 
 ### The GitHub App
 
-The engine works on GitHub as an app your team owns: it clones the repositories, watches issues and pull requests, pushes branches, opens pull requests and comments, under the app's name followed by `[bot]`. Unlike a token, it needs no second account, invitation, renewal or single sign-on authorization; it reaches only the repositories it is installed on; and it reads GitHub Actions' results, so a factory with a CI works. The engine gets a token per repository, valid for an hour, and renews it itself.
+The engine works on GitHub as an app your team owns, as `<app name>[bot]`. Unlike a token, it needs no second account, renewal or single sign-on authorization, reaches only the repositories it is installed on, and reads GitHub Actions' results. The engine renews its one-hour token per repository itself.
 
 <Steps>
 <Step>
@@ -84,30 +105,43 @@ On your computer, where a browser opens, with openfabriq installed:
 openfabriq connect github --org acme
 ```
 
-`--org` makes the organization the owner, which takes one of its owners or app managers; without it, the app is yours. The app is private, so every repository of `OPENFABRIQ_REPOSITORIES` must belong to its owner. Add `--workflows` if the agents change files in `.github/workflows/`.
+GitHub's creation page opens, filled in: check the name (it must be unique), then select *Create GitHub App*.
 
-GitHub's creation page opens, filled in. Check the name (GitHub wants one nobody has taken), then select *Create GitHub App*.
+- `--org` makes the organization the owner (it takes one of its owners or app managers); without it, the app is yours. The app is private, so every repository of `OPENFABRIQ_REPOSITORIES` must belong to its owner.
+- `--workflows` if the agents change files in `.github/workflows/`.
 
 </Step>
 <Step>
 
 #### Install it on the repositories
 
-On the install page that follows, choose *Only select repositories*, the ones of `OPENFABRIQ_REPOSITORIES`, then *Install*: *All repositories* would let the engine reach every repository of the owner. To add one later, open `https://github.com/apps/<the app's name>/installations/new`.
+On the next page, choose *Only select repositories*, the ones of `OPENFABRIQ_REPOSITORIES`, then *Install*. *All repositories* would let the engine reach every repository of the owner. To add one later, open `https://github.com/apps/<the app's name>/installations/new`.
 
 </Step>
 <Step>
 
-#### Copy its two variables
+#### Copy its two variables to the server
 
-The command saves the app on your computer, so `openfabriq start` there works as the app too. For the server's `.env`, `openfabriq connect github env >> .env` writes `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY` without showing them on the screen. The key is the app's private key in base64 on one line (a PEM with `\n` for its line breaks works too). Keep it as secret as a password: whoever holds it acts as the app on every repository it is installed on.
+```bash
+openfabriq connect github env >> .env
+```
+
+It writes `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY` without showing them. Keep the key as secret as a password: whoever holds it acts as the app on every repository it is installed on. `openfabriq start` on your computer works as the app too.
 
 </Step>
 </Steps>
 
-The app has no webhook: the engine asks GitHub every minute. With its two variables, the engine uses the app even if `GH_TOKEN` is set. Commits carry the app's name and GitHub address, so GitHub links them to the app; `GIT_USER_NAME` and `GIT_USER_EMAIL` override them. At each start, the logs say whether the app is installed on each repository: `✓ GitHub: the engine works as the app acme-factory[bot], installed on acme/web-app`.
+At each start, the logs say whether the app is installed on each repository: `✓ GitHub: the engine works as the app acme-factory[bot], installed on acme/web-app`.
 
 <Accordions>
+<Accordion title="Polling, GH_TOKEN and the commits' author">
+
+- The app has no webhook: the engine asks GitHub every minute.
+- With its two variables, the engine uses the app even if `GH_TOKEN` is set.
+- Commits carry the app's name and GitHub address, so GitHub links them to the app; `GIT_USER_NAME` and `GIT_USER_EMAIL` override them.
+- `GITHUB_APP_PRIVATE_KEY` is the private key in base64 on one line; a PEM with `\n` for its line breaks works too.
+
+</Accordion>
 <Accordion title="The app's permissions">
 
 On the repositories where it is installed:
@@ -138,10 +172,10 @@ base64 < acme-factory.2026-11-10.private-key.pem | tr -d '\n'
 If you cannot create a GitHub App (your organization forbids it, say), set `GH_TOKEN` to a token of the account that will author the pull requests and comments, with `GIT_USER_NAME` and `GIT_USER_EMAIL`. A classic token reaches every repository its account does: use a bot account that is a collaborator of the factory's repositories only.
 
 1. Invite that account to each repository of `OPENFABRIQ_REPOSITORIES` with *Write* access, and accept the invitation as that account.
-2. Signed in as that account, open [Settings › Developer settings › Personal access tokens › Tokens (classic)](https://github.com/settings/tokens/new) and choose *Generate new token (classic)*. Not a fine-grained one: it gets no permission to read GitHub Actions' results (*checks*), so on a repository with a CI the engine cannot read the pull requests and starts nothing. Fill in:
+2. Signed in as that account, open [Settings › Developer settings › Personal access tokens › Tokens (classic)](https://github.com/settings/tokens/new) and choose *Generate new token (classic)*. Not a fine-grained one: it cannot read GitHub Actions' results (*checks*), so on a repository with a CI the engine cannot read the pull requests and starts nothing.
    - *Note*: a name you will recognize, such as `openfabriq engine`.
    - *Expiration*: your choice. Note the date: the engine's calls to GitHub fail after it.
-   - *Scopes*: `repo` (it ticks its sub-scopes), and `workflow` only if the agents change files in `.github/workflows/`.
+   - *Scopes*: `repo`, and `workflow` only if the agents change files in `.github/workflows/`.
 3. Select *Generate token*. GitHub shows `ghp_…` once.
 4. If the organization uses single sign-on, select *Configure SSO* next to the token, then *Authorize* the organization. Otherwise the token sees none of its repositories.
 5. Check it: `push` must be `true`.
@@ -159,7 +193,7 @@ If you cannot create a GitHub App (your organization forbids it, say), set `GH_T
 <Tabs items={["With your coding agent", "By hand"]}>
 <Tab value="With your coding agent" id="with-claude-code">
 
-Once you have the credentials, paste this prompt in Claude Code or OpenCode, on your computer. It does the *By hand* steps on the server over SSH, and asks you to write the credentials into `.env` yourself.
+Paste this prompt in Claude Code or OpenCode on your computer. It does the *By hand* steps on the server over SSH, and asks you to write the credentials into `.env` yourself.
 
 <CopyPrompt kind="install" />
 
@@ -171,7 +205,7 @@ Once you have the credentials, paste this prompt in Claude Code or OpenCode, on 
 
 ### Write the configuration
 
-On the server, get openfabriq's sources and write a `.env` file next to `docker-compose.yml`. Every variable is explained in [Configuration](#configuration).
+On the server, get openfabriq's sources, then write `.env` next to `docker-compose.yml`. Every variable is in [Configuration](#configuration).
 
 ```bash
 git clone %GITHUB_URL% && cd openfabriq
@@ -208,23 +242,27 @@ docker compose logs -f engine
 The queue, the runs, the connections and the secrets live in the `engine-data` volume: a restart loses nothing.
 
 <Callout type="warn">
-Then stop the engine on your laptop for these repositories: two engines on one repository each start a run for the same event, so you get two pull requests, and nothing prevents it yet.
+Then stop the engine on your laptop for these repositories. Two engines on one repository each start a run for the same event, so you get two pull requests, and nothing prevents it yet.
 </Callout>
 
 ## Open the studio
 
-The studio shows the runs and runs a chat that spends the factory's model credential, so it is always locked. Its address also serves Claude Desktop, claude.ai and Claude Code, which read the factories, runs and numbers at `https://factory.example.com/mcp`: see [Connect Claude](/mcp/overview/#connect-claude).
+The studio shows the runs and runs a chat that spends the factory's model credential, so it is always locked. Its address also serves Claude Desktop, claude.ai and Claude Code at `https://factory.example.com/mcp`: see [Connect Claude](/mcp/overview/#connect-claude).
+
+| Way in | When | Variables |
+| --- | --- | --- |
+| [A password and a domain](#with-a-password-and-a-domain) | the simplest | `OPENFABRIQ_STUDIO_PASSWORD`, `OPENFABRIQ_STUDIO_URL` |
+| [Sign in with GitHub](#sign-in-with-github) | beyond two or three people, or a domain open to Claude's connector | `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `OPENFABRIQ_STUDIO_URL` |
+| [An SSH tunnel](#through-an-ssh-tunnel) | no domain | none |
 
 ### With a password and a domain
-
-The simplest way in. Add to `.env`:
 
 ```bash title=".env"
 OPENFABRIQ_STUDIO_PASSWORD=…   # 16 characters or more: openssl rand -base64 24
 OPENFABRIQ_STUDIO_URL=https://factory.example.com
 ```
 
-Then send that domain to the `engine` service, port `4311`, with an https proxy. On **Coolify**, `openfabriq deploy coolify` does it when it asks for the studio's address; by hand, in the resource's settings, give the `engine` service the domain with the port, `https://factory.example.com:4311`, put the two variables in *Environment Variables*, and deploy; Coolify's proxy gets the certificate.
+Send that domain to the `engine` service, port `4311`, through an https proxy. On **Coolify**, `openfabriq deploy coolify` does it; by hand, give the `engine` service `https://factory.example.com:4311`, set the two variables, and deploy: Coolify's proxy gets the certificate.
 
 Open `https://factory.example.com`: the studio asks for the password, then stays open in that browser until the engine restarts. `openfabriq start` prints where to sign in, never the password:
 
@@ -232,27 +270,55 @@ Open `https://factory.example.com`: the studio asks for the password, then stays
 studio: sign in at https://factory.example.com with OPENFABRIQ_STUDIO_PASSWORD
 ```
 
-The studio answers only on `127.0.0.1:4310`, `localhost:4310` and that address; any other domain gets `403`. After 10 wrong passwords in 10 minutes from one address, that address waits out the 10 minutes; after 100 from anywhere, every sign-in does. The address is the last one of `X-Forwarded-For`, which your proxy adds: behind a second proxy, such as Cloudflare's, it is that proxy's.
+**Keep the domain private too.** The password locks the studio, but its sign-in page is on the Internet if the domain is. Point the domain at the server's Tailscale (or VPN) address only, or allow only your team's IP addresses in the proxy; [Claude Desktop](/mcp/overview/#connect-claude) also needs Anthropic's addresses.
 
-<Callout type="warn">
-Keep the domain private too. The password locks the studio, but its sign-in page is on the Internet if the domain is. Point the domain at the server's Tailscale (or VPN) address only, or allow only your team's IP addresses in the proxy. [Claude Desktop](/mcp/overview/#connect-claude) also needs Anthropic's addresses.
-</Callout>
+<Accordions>
+<Accordion title="Which addresses it answers, and wrong passwords">
+
+The studio answers only on `127.0.0.1:4310`, `localhost:4310` and `OPENFABRIQ_STUDIO_URL`; any other domain gets `403`. After 10 wrong passwords in 10 minutes from one address, that address waits out the 10 minutes; after 100 from anywhere, every sign-in does. The address is the last one of `X-Forwarded-For`, which your proxy adds: behind a second proxy, such as Cloudflare's, it is that proxy's.
+
+</Accordion>
+</Accordions>
 
 ### Sign in with GitHub
 
-Beyond two or three people, or when the domain is open to [Claude's connector](/mcp/overview/#connect-claude), let each person sign in with their own GitHub account instead of sharing the password. It goes through the engine's [GitHub App](#the-github-app): whoever can write to one of the factory's repositories gets in, and someone removed from them is out within the hour. No database, nothing more to run.
+Each person signs in with their own GitHub account, through the engine's [GitHub App](#the-github-app): whoever can write to one of the factory's repositories gets in, and someone removed from them is out within the hour. No database, nothing more to run.
 
-1. In the app's settings (*Settings › Developer settings › GitHub Apps*, your app; the organization's settings for an app it owns), under *Identifying and authorizing users*, add the **Redirect URI** (formerly *Callback URL*) `https://factory.example.com/auth/github/callback`, with its path and without wildcard matching, then **Save changes** at the bottom. Without it, GitHub answers "This GitHub App must be configured with a callback URL". Then **Generate a new client secret**, and copy the *Client ID* and the secret. For a new app, `openfabriq connect github --url https://factory.example.com` does both, and `openfabriq connect github env >> .env` then writes the two variables too.
-2. Add them to `.env`, beside `OPENFABRIQ_STUDIO_URL`:
+<Steps>
+<Step>
 
-   ```bash title=".env"
-   GITHUB_APP_CLIENT_ID=Iv23…
-   GITHUB_APP_CLIENT_SECRET=…
-   ```
+#### Give the app a redirect URI and a client secret
 
-3. Deploy. The studio shows *Sign in with GitHub*. The first time, GitHub asks the person to authorize the app, which gives the studio their login and nothing else.
+For a new app, `openfabriq connect github --url https://factory.example.com` does it, and `openfabriq connect github env >> .env` then writes the two variables too.
 
-The password can stay, for someone without write access. A session lasts a week at most; the bottom of the studio's menu shows who is signed in and signs out. To sign everyone out, generate a new client secret and replace the variable.
+For an existing app, in its settings (*Settings › Developer settings › GitHub Apps*, the organization's settings for an app it owns), under *Identifying and authorizing users*:
+
+1. Add the **Redirect URI** (formerly *Callback URL*) `https://factory.example.com/auth/github/callback`, with its path and without wildcard matching, then **Save changes** at the bottom. Without it, GitHub answers "This GitHub App must be configured with a callback URL".
+2. **Generate a new client secret**, and copy the *Client ID* and the secret.
+
+</Step>
+<Step>
+
+#### Add them to `.env`, beside `OPENFABRIQ_STUDIO_URL`
+
+```bash title=".env"
+GITHUB_APP_CLIENT_ID=Iv23…
+GITHUB_APP_CLIENT_SECRET=…
+```
+
+</Step>
+<Step>
+
+#### Deploy
+
+The studio shows *Sign in with GitHub*. The first time, GitHub asks the person to authorize the app, which gives the studio their login and nothing else.
+
+</Step>
+</Steps>
+
+- The password can stay, for someone without write access.
+- A session lasts a week at most; the bottom of the studio's menu shows who is signed in and signs out.
+- To sign everyone out, generate a new client secret and replace the variable.
 
 Accounts for people not on GitHub, with an invitation list, are planned with [Better Auth](https://www.better-auth.com). Need them? [Open an issue](repo:issues) with your use case.
 
@@ -304,12 +370,14 @@ This is a Caddy of its own, not the relay's: with `--profile relay`, the relay a
 
 ## Connect Slack, Linear, Sentry
 
-These services go through the [relay](/deployment/relay/). Connect it first: [on this server](#add-the-relay-on-the-same-server), or, for a relay hosted elsewhere, with `openfabriq connect relay --url`, which asks for the relay's `ENGINE_TOKEN` (`relay.token` in `~/.openfabriq/secrets.json` of the machine that deployed it with `connect relay`). The `openfabriq connect` commands run in the container, and their tokens stay in its volume:
+These services go through the [relay](/deployment/relay/): connect it first, [on this server](#add-the-relay-on-the-same-server) or elsewhere. Then run the `openfabriq connect` commands in the container, so their tokens stay in its volume:
 
 ```bash
 docker compose exec engine openfabriq connect slack
 docker compose restart engine
 ```
+
+For a relay hosted elsewhere, `openfabriq connect relay --url` asks for its `ENGINE_TOKEN`: `relay.token` in `~/.openfabriq/secrets.json` of the machine that deployed it with `connect relay`.
 
 ### Add the relay on the same server
 
@@ -324,7 +392,7 @@ docker compose exec engine openfabriq connect relay --url https://<RELAY_DOMAIN>
 
 <include>../../snippets/engine-variables.mdx</include>
 
-A factory's [secrets](/factory/harness/#environment-variables-and-secrets) are kept in the container's volume once it runs, or passed as variables under `environment` in `docker-compose.yml`; a variable wins over the kept value.
+A factory's [secrets](/factory/harness/#environment-variables-and-secrets) are kept in the container's volume, or passed as variables under `environment` in `docker-compose.yml`; a variable wins over the kept value.
 
 ```bash
 docker compose exec engine openfabriq secret set DATABASE_URL --project acme/web-app
@@ -340,7 +408,7 @@ docker compose logs engine | grep "is not installed"
 
 To add one, name its Debian packages in `.env`, then rebuild the image:
 
-```bash
+```bash title=".env"
 OPENFABRIQ_APT_PACKAGES="php-cli composer"
 ```
 
@@ -348,7 +416,7 @@ OPENFABRIQ_APT_PACKAGES="php-cli composer"
 docker compose up -d --build
 ```
 
-The image's headless Chrome comes with its libraries and fonts, and `AGENT_BROWSER_EXECUTABLE_PATH` tells agent-browser where it is: the templates' browser-evidence skill uses it to screenshot the pages its agents build and show them in the pull request.
+The image's headless Chrome comes with its libraries and fonts, and `AGENT_BROWSER_EXECUTABLE_PATH` tells agent-browser where it is: the templates' browser-evidence skill uses it to screenshot the pages its agents build for the pull request.
 
 ## Keep it up to date
 
@@ -360,9 +428,7 @@ The image's headless Chrome comes with its libraries and fonts, and `AGENT_BROWS
 
 ## Security
 
-No credential reaches an agent. The GitHub App's key or the GitHub token, the app's per-repository tokens and the studio's password stay with the engine: no agent, command or MCP server receives them, and a factory cannot name the password in its `secrets`. The Claude credential stays with Claude Code. See [What reaches the agent](/reference/security/#what-reaches-the-agent).
-
-One limit of the Agent SDK: an MCP server's token or secrets sit in the arguments of the `claude` process. In Docker, only this container's processes see them, not the sandboxed agents and commands.
+The GitHub App's key or token, its per-repository tokens and the studio's password stay with the engine; a factory cannot name the password in its `secrets`. See [What reaches the agent](/reference/security/#what-reaches-the-agent). An MCP server's token or secrets sit in the arguments of the `claude` process, a limit of the Agent SDK: in Docker, only this container's processes see them, not the sandboxed agents and commands.
 
 ### What the sandbox costs the container
 
@@ -380,4 +446,10 @@ It does not use `--privileged`: the container has no capabilities at all, and no
 A kernel flaw reached through those system calls would still escape the container, as it would escape a user's session on a Linux machine. Run it on a server dedicated to the factory.
 </Callout>
 
-Ubuntu 23.10 and later restrict user namespaces on the host (`kernel.apparmor_restrict_unprivileged_userns`); this has not been tried yet. If runs with `shell` or `checks` fail with a `bwrap` error, the run says so: nothing runs outside the sandbox.
+<Accordions>
+<Accordion title="Ubuntu 23.10 and later">
+
+These versions restrict user namespaces on the host (`kernel.apparmor_restrict_unprivileged_userns`); this has not been tried yet. If runs with `shell` or `checks` fail with a `bwrap` error, the run says so: nothing runs outside the sandbox.
+
+</Accordion>
+</Accordions>

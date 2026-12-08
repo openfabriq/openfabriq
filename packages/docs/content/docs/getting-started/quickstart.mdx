@@ -1,9 +1,9 @@
 ---
 title: Quickstart
-description: From an empty repository to a first pull request opened by an agent, with openfabriq, Claude Code or OpenCode, and the gh CLI, in about ten minutes.
+description: From a repository to a first pull request opened by an agent, in about ten minutes.
 ---
 
-The smallest useful factory: a maintainer labels an issue `ready-for-agent`, an agent opens a pull request, and a person merges it. About ten minutes.
+Set up the smallest useful factory in about ten minutes: a maintainer labels an issue `ready-for-agent`, an agent opens a pull request, a person merges it.
 
 <Flow
 	steps={[
@@ -19,13 +19,13 @@ The smallest useful factory: a maintainer labels an issue `ready-for-agent`, an 
 
 ## With your coding agent
 
-Paste this prompt in Claude Code or OpenCode, opened in your repository. It installs openfabriq and what it needs, then does step 1 with you: it writes the factory and pushes it once you say yes. Then start the engine yourself (step 2): it runs as long as its terminal stays open.
+Paste this prompt in Claude Code or OpenCode, opened in your repository. It installs openfabriq and does step 1 with you, pushing the factory once you say yes. Then start the engine yourself ([step 2](#start-the-engine)): it runs as long as its terminal stays open.
 
 <CopyPrompt />
 
 ## By hand
 
-[Install openfabriq](/getting-started/install/) first, then run the commands below in your repository's folder.
+[Install openfabriq](/getting-started/install/), then run these commands in your repository's folder.
 
 <Steps>
 <Step>
@@ -36,7 +36,7 @@ Paste this prompt in Claude Code or OpenCode, opened in your repository. It inst
 openfabriq init
 ```
 
-Claude Code, or OpenCode when Claude Code is not installed, reads your repository (README, test commands, labels, CI), asks a few questions, and writes the `openfabriq/` folder. It checks the files, explains what they will do and, once you say yes, pushes them to your default branch: the engine runs what is merged.
+Claude Code (or OpenCode when Claude Code is not installed) reads your repository (README, test commands, labels, CI), asks a few questions and writes `openfabriq/`. It checks the files, explains what they will do and, once you say yes, pushes them to your default branch: the engine runs what is merged.
 
 </Step>
 <Step>
@@ -47,16 +47,16 @@ Claude Code, or OpenCode when Claude Code is not installed, reads your repositor
 openfabriq start
 ```
 
-It shows what will change, security first, and asks: answer `y`. It creates the factory's labels on GitHub, then reads the repository's new events every minute. Keep this terminal open, and open the [studio](/studio/overview/) at the address it prints: `http://127.0.0.1:4310/?token=…`.
+It shows what will change, security first: answer `y`. It creates the factory's labels on GitHub, then reads the repository's new events every minute. Keep this terminal open, and open the [studio](/studio/overview/) at the address it prints: `http://127.0.0.1:4310/?token=…`.
 
 </Step>
 <Step>
 
 ### Give it an issue
 
-On GitHub, open an issue that describes a small change, then add the `ready-for-agent` label. Only a maintainer's label counts: your GitHub login must be in `maintainers`, in `openfabriq/factory.yaml`.
+On GitHub, open an issue that describes a small change, and add the `ready-for-agent` label. Only a maintainer's label counts: your GitHub login must be in `maintainers` in `openfabriq/factory.yaml`.
 
-Within a minute, the run appears on the studio's board. A few minutes later, the pull request is open, linked to the issue, with proof that the tests pass.
+Within a minute the run appears on the studio's board; a few minutes later the pull request is open, linked to the issue, with proof that the tests pass.
 
 ![A run in the studio: what started it, what the agent did, and the outputs the engine applied.](/screenshots/studio/run.png)
 
@@ -82,18 +82,22 @@ the work.
 
 ### Ask for changes, then merge
 
-Comment on the pull request as you would to a teammate: `@openfabriq add a test for an empty title`. The agent pushes to the pull request and answers in a comment. Comments without `@openfabriq` start nothing. A review that requests changes, or a conflict with `main`, sends it back too. When the pull request is right, merge it yourself.
+Comment on the pull request as you would to a teammate: `@openfabriq add a test for an empty title`. The agent pushes to it and answers in a comment; comments without `@openfabriq` start nothing, while a review that requests changes or a conflict with `main` also sends it back. When it is right, merge it yourself.
 
 </Step>
 </Steps>
 
 ## Go further
 
-- **Start from a template** instead of `init`: `openfabriq init --example 01-quickstart` copies it, with your repository and login filled in. Set its `setup` and `test` commands in `factory.yaml` to your project's. See [Templates](/templates/).
-- **Check before you start**: `openfabriq validate` checks the files, `plan` lists what would change, `apply` applies without starting the engine. See [Plan and apply](/factory/plan-and-apply/). When something does not work, run `openfabriq doctor` first: see [Troubleshooting](/reference/troubleshooting/).
-- **Change the factory**: run `init` again and describe the change, or edit the files by hand, as in [Your first factory](/getting-started/first-factory/). An edit runs once applied: `start` offers it.
-- **Keep a map of your code** in `wiki/`, for people and agents: [Wiki](/factory/wiki/).
-- **Extend the factory** with triage and a review before the pull request: the [02-sdlc template](/templates/sdlc/), or [Automations](/factory/automations/).
-- **Require proof** before any pull request with [the harness](/factory/harness/): the engine runs your tests itself.
-- **Start work from your team's tools** with the [integrations](/integrations/overview/): Slack, Linear, Sentry and webhooks.
-- **Run the engine for a team** on an always-on server: [Deployment](/deployment/overview/).
+| To | See |
+| --- | --- |
+| Write the files yourself and understand each line | [Your first factory](/getting-started/first-factory/) |
+| Start from a template instead of `init`: `openfabriq init --example 01-quickstart` copies it with your repository and login filled in; then set its `setup` and `test` commands in `factory.yaml` | [Templates](/templates/) |
+| Check before you start: `validate` checks the files, `plan` lists what would change, `apply` applies without starting the engine | [Plan and apply](/factory/plan-and-apply/) |
+| Change the factory: run `init` again and describe the change, or edit the files; an edit runs once applied (`start` offers it) | [Your first factory](/getting-started/first-factory/#change-the-factory) |
+| Fix what does not work: run `openfabriq doctor` first | [Troubleshooting](/reference/troubleshooting/) |
+| Keep a map of your code in `wiki/`, for people and agents | [Wiki](/factory/wiki/) |
+| Add triage and a review before the pull request | [02-sdlc template](/templates/sdlc/), [Automations](/factory/automations/) |
+| Require proof before any pull request: the engine runs your tests itself | [The harness](/factory/harness/) |
+| Start work from Slack, Linear, Sentry or webhooks | [Integrations](/integrations/overview/) |
+| Run the engine for a team on an always-on server | [Deployment](/deployment/overview/) |

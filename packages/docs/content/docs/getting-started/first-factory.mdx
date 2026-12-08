@@ -3,9 +3,7 @@ title: Create your first factory
 description: Write a factory by hand, one file at a time, and understand what each line does.
 ---
 
-In this tutorial you write a small factory yourself, without `init`. When a maintainer labels an issue `ready-for-agent`, an agent implements it, the engine runs your tests, and a pull request opens. A person merges it.
-
-You will write three files:
+Write the Quickstart's factory by hand, without `init`, and see what each line does: a maintainer labels an issue `ready-for-agent`, an agent implements it, the engine runs your tests, and a pull request opens. About twenty minutes, three files:
 
 ```text
 openfabriq/
@@ -18,14 +16,10 @@ openfabriq/
         └── automation.md     when it works, what it may write
 ```
 
-About twenty minutes. The [Quickstart](/getting-started/quickstart/) gets there faster, with Claude Code or OpenCode writing the files.
-
 ## Before you start
 
 - [Install openfabriq](/getting-started/install/) on your computer.
-- Have a GitHub repository with a test command, such as `npm test`, and a local clone of it.
-
-Run every command below at the root of that clone.
+- Have a GitHub repository with a test command, such as `npm test`, and run every command below at the root of a local clone.
 
 ## Build the factory
 
@@ -45,7 +39,7 @@ The name of a folder is the name of what it holds: `agents/implementer/` defines
 
 ### Write `factory.yaml`
 
-This file says which repository the factory works on, who it trusts, and how much it may spend.
+Which repository the factory works on, who it trusts, and how much it may spend:
 
 ```yaml title="openfabriq/factory.yaml"
 name: My first factory
@@ -79,7 +73,7 @@ Replace `repository` and `maintainers` with your own, and the npm commands with 
 
 ### Write the agent
 
-An agent is a brief in Markdown. Its settings, between the two `---` at the top, say what it is and what it can do. The text below is the job, as you would explain it to a new teammate.
+An agent is a brief in Markdown: settings between the two `---`, then the job, as you would explain it to a new teammate.
 
 ```markdown title="openfabriq/agents/implementer/agent.md"
 ---
@@ -97,14 +91,14 @@ You make the change an issue describes, test it, and deliver it as a pull reques
 4. In the pull request, explain what changed and how you checked it. End with "Closes #<number>".
 ```
 
-`tools` lists what the agent can do: read the code, change files, and use a shell to run the tests and commit, all in its own checkout, inside a sandbox. It cannot write to GitHub, only propose. See [Agents](/factory/agents/) for every tool.
+`tools`: read the code, change files, and use a shell to run the tests and commit, all in its own checkout, inside a sandbox. It cannot write to GitHub, only propose. See [Agents](/factory/agents/) for every tool.
 
 </Step>
 <Step>
 
 ### Write the automation
 
-An automation connects an event to an agent, and lists what the engine may write to GitHub for it.
+An automation connects an event to an agent, and lists what the engine may write to GitHub for it:
 
 ```markdown title="openfabriq/automations/implement-ready-issues/automation.md"
 ---
@@ -143,14 +137,14 @@ openfabriq validate
 ✓ openfabriq is valid: 1 agent, 1 automation
 ```
 
-`validate` reads the folder and tells you what is wrong and where: a missing key, an unknown event, an agent that does not exist. It changes nothing.
+It says what is wrong and where (a missing key, an unknown event, an agent that does not exist), and changes nothing.
 
 </Step>
 <Step>
 
 ### Commit the folder
 
-The factory is code: it goes through Git like the rest of your repository.
+The factory goes through Git like the rest of your code:
 
 ```bash
 git add openfabriq && git commit -m "Add a first factory" && git push
@@ -196,10 +190,10 @@ Labels to create on GitHub
 Plan: 2 to add, 0 to change, 0 to remove, 3 labels to create.
 ```
 
-Every line you wrote is there, rights first. Read them as you would a teammate's access request.
+Every line you wrote is there, rights first: read them as you would a teammate's access request. Two things you did not write:
 
-- The `answer-mentions` line is one you did not write: the engine adds it to every factory whose agents open pull requests or issues. Comment `@openfabriq` and a request on one of `implementer`'s pull requests, and `implementer` does it there, which is why it shows with the rights. See [Native automations](/factory/native-automations/).
-- `needs-human` is the label the engine adds when a run needs a person; `openfabriq:working` is on an issue or a pull request while a run works on it.
+- **`answer-mentions`**: the engine adds it to every factory whose agents open pull requests or issues. Comment `@openfabriq` and a request on one of `implementer`'s pull requests, and `implementer` does it there. See [Native automations](/factory/native-automations/).
+- **`needs-human`** and **`openfabriq:working`**: the engine's labels, for a run that needs a person and for a run at work.
 
 </Step>
 <Step>
@@ -210,7 +204,7 @@ Every line you wrote is there, rights first. Read them as you would a teammate's
 openfabriq start
 ```
 
-`start` first shows the plan and asks for confirmation: answer `y`. It creates the three labels and copies the factory to the engine, then runs the engine and serves the [studio](/studio/overview/) at the address it prints: `http://127.0.0.1:4310/?token=…`. Keep its terminal open.
+It shows the plan again: answer `y`. It creates the three labels, copies the factory to the engine, then runs the engine and serves the [studio](/studio/overview/) at the address it prints. Keep its terminal open.
 
 </Step>
 <Step>
@@ -223,39 +217,16 @@ Open an issue with a small, clear change, for example:
 >
 > `task-app --version` prints the version from `package.json` and exits. Add a test.
 
-Add the `ready-for-agent` label.
+Add the `ready-for-agent` label, or let your coding agent write the issue with [the Quickstart's prompt](/getting-started/quickstart/#give-it-an-issue).
 
-<Accordions>
-<Accordion title="Let your coding agent write the issue">
-
-Open Claude Code or OpenCode in your repository, in another terminal, and paste this prompt.
-
-```text title="Prompt for your coding agent"
-Suggest one small, well-bounded change to this repository that a coding agent
-can finish in a few minutes. Write it as a GitHub issue: a short title, what to
-change, and how to check it is done (a test to add or to pass).
-Show me the issue before creating it. Once I agree, create it with gh and add
-the ready-for-agent label. Do not change any code yourself: the factory does
-the work.
-```
-
-It uses your `gh` login, so the label counts as added by you: it starts the factory as long as your GitHub login is in `maintainers`.
-
-</Accordion>
-</Accordions>
-
-Within a minute the run appears on the studio's board. When the agent is done, the engine runs `test`, then opens the pull request, linked to the issue. Review it and merge it yourself.
-
-If the issue was too vague, the agent comments with what is missing instead. Complete the issue and add the label again.
+Within a minute the run appears on the studio's board. When the agent is done, the engine runs `test`, then opens the pull request, linked to the issue: review it and merge it yourself. If the issue was too vague, the agent comments with what is missing instead: complete it and add the label again.
 
 </Step>
 </Steps>
 
 ## Change the factory
 
-Every change takes three steps: edit a file, read `openfabriq plan`, then apply it with `openfabriq apply` or the next `openfabriq start` in this folder. The engine always runs the applied copy, never the folder you are editing.
-
-Good next changes:
+Edit a file, read `openfabriq plan`, then apply with `openfabriq apply` or the next `openfabriq start` in this folder. The engine always runs the applied copy, never the folder you are editing. Good next changes:
 
 - **Add a reviewer** that comments on each pull request: the [02-sdlc template](/templates/sdlc/) has one to copy.
 - **Write your conventions** once in your repository's `CLAUDE.md` (or `AGENTS.md`), which every agent reads first, and share know-how between agents with a [skill](/factory/skills/).

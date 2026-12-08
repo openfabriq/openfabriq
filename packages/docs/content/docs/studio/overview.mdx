@@ -3,31 +3,36 @@ title: Overview
 description: The local app that shows what your factory does, what it costs, and where humans intervened.
 ---
 
-The studio is openfabriq's local app: follow the work of your factories, review a run, and see where people had to step in.
+The studio is openfabriq's local app: follow the work of your factories, review a run, and see where people had to step in. `openfabriq start` serves it on `http://127.0.0.1:4310`, for every project on the machine.
 
 ![The overview: autonomy, merge rate, resolved issues and human interventions, for one project.](/screenshots/studio/overview.png)
 
 *The overview of a project over 7 days.*
 
-`openfabriq start` serves the studio on `http://127.0.0.1:4310`, for every project on the machine.
-
-- **It is locked by a token.** Open it with the address that `start` prints, `http://127.0.0.1:4310/?token=…`. The token becomes a cookie in your browser, and the studio answers nothing without it: code in an agent's sandbox reaches `127.0.0.1` too, and reads nothing. Each `start` draws a new token. The cookie is named after the studio's port, so two engines on one machine each keep their own. On a server, a password or sign-in with GitHub can replace the token (see the table below).
-- **It only reads.** Work starts on GitHub, Slack, Linear or Sentry, or with `openfabriq run`.
-- **Two exceptions.** The chat writes your conversations, on the machine. The Wiki page's **Generate the wiki** or **Update the wiki** button asks the engine for a run, like `openfabriq run wiki`.
-
 ## Open it
 
 | Where the engine runs | How to open the studio |
 | --- | --- |
-| Your machine | Run `openfabriq start`, then open the address it prints |
+| Your machine | Run `openfabriq start`, then open the address it prints, `http://127.0.0.1:4310/?token=…` |
 | A server, with `OPENFABRIQ_STUDIO_PASSWORD` and `OPENFABRIQ_STUDIO_URL` | Open the studio's address and type the password: see [Docker](/deployment/docker/#open-the-studio) |
 | A server, with `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET` and `OPENFABRIQ_STUDIO_URL` | Open the studio's address and sign in with GitHub: see [Docker](/deployment/docker/#sign-in-with-github) |
 | A server, without them | Run `ssh -L 4310:127.0.0.1:4310 <server>`, then open the address that `start` printed on the server, on your laptop |
 | Nowhere, to read past runs only | Run `pnpm --filter @openfabriq/studio serve` from the sources. It prints the address to open, reads `~/.openfabriq`, polls nothing and starts no agent |
 
-With GitHub sign-in, each person who can write to the factory's repositories enters with their own account. With a password or GitHub, the bottom of the sidebar shows your GitHub login, or the studio's address, and a **Sign out** button, which clears the studio's cookie in that browser.
+The studio **only reads**: work starts on GitHub, Slack, Linear or Sentry, or with `openfabriq run`. The exceptions: the [chat](/studio/chat/) writes your conversations, on the machine, and the [Wiki](/studio/wiki/) and [Learning](/studio/learning/) buttons ask the engine for a run.
 
-The studio shows one project at a time: the selector at the top of the sidebar switches between them, and the studio opens on the last one you chose. The studio opens in the light theme; the button at the bottom of the sidebar switches to dark or to your system's theme, and the studio keeps that choice on your machine. The layout adapts to a phone.
+The sidebar switches between projects (top) and themes (bottom). The layout adapts to a phone.
+
+<Accordions>
+<Accordion title="The token, the password and GitHub sign-in">
+
+- The token in the address becomes a cookie in your browser, and the studio answers nothing without it: code in an agent's sandbox reaches `127.0.0.1` too, and reads nothing. Each `start` draws a new token.
+- The cookie is named after the studio's port, so two engines on one machine each keep their own.
+- On a server, a password or sign-in with GitHub can replace the token. With GitHub sign-in, each person who can write to the factory's repositories enters with their own account.
+- With a password or GitHub, the bottom of the sidebar shows your GitHub login, or the studio's address, and a **Sign out** button, which clears the studio's cookie in that browser.
+
+</Accordion>
+</Accordions>
 
 ## Pages
 
@@ -39,33 +44,52 @@ The studio shows one project at a time: the selector at the top of the sidebar s
 | **[Agents](/studio/agents/)** | Who works, when, with which rights and tools |
 | **[Workflow](/studio/workflow/)** | How work moves from one automation to the next |
 | **[Wiki](/studio/wiki/)** | The map of the code the engine keeps, to read and search, and a button to update it |
+| **[Learning](/studio/learning/)** | What the factory learns from its mistakes, and the rules waiting for your review |
 | **[Factory settings](/studio/settings/)** | What factory.yaml sets, and what is missing on this machine |
 | **[Chat](/studio/chat/)** | Answers to your questions about the factory |
 
 ## The overview page
 
-The overview covers the last 7 days, the last 30 days, or all time. It has two views.
+The overview covers the last 7 days, the last 30 days, or all time. Every figure is counted from the runs and GitHub; none is estimated.
 
-**Productivity** has four figures, then the charts and the latest runs:
+<Tabs items={["Productivity", "Cost and return"]}>
+<Tab value="Productivity">
 
-- **Autonomy**: the share of finished runs that needed nobody: they succeeded, were not handed to a person, the factory's rules blocked nothing they proposed, and no person stepped in on the pull request they worked on (a comment or a review asking for changes that started a run, or closing it without a merge).
-- **Merge rate**: of the factory's pull requests a person decided on, the share merged rather than closed without merge. Those still open are not counted yet.
-- **Issues resolved**: of the issues an agent opened a pull request for, those where one of these pull requests was merged. Issues only triaged or commented on are left out.
-- **Human interventions**: the times a person had to step in. What the engine handed to you: runs handed to a person (`needs-human`), failed runs and outputs the factory's rules blocked. And what you did on the factory's pull requests: a maintainer's comment that started a run (such as `@openfabriq fix the conflicts`, counted once even when it starts several automations), a maintainer's review asking for changes that started a run, and pull requests a person closed without a merge (not those an agent closed with `close_pr`). A link leads to what is waiting for you. The studio sees only what reaches the engine: a commit you push to the factory's branch, or a comment or review no automation listens to, is not counted.
+| Figure | What it counts |
+| --- | --- |
+| **Autonomy** | The share of finished runs that needed nobody: they succeeded, were not handed to a person, the factory's rules blocked nothing they proposed, and no person stepped in on the pull request they worked on (a comment or a review asking for changes that started a run, or closing it without a merge) |
+| **Merge rate** | Of the factory's pull requests a person decided on, the share merged rather than closed without merge. Those still open are not counted yet |
+| **Issues resolved** | Of the issues an agent opened a pull request for, those where one of these pull requests was merged. Issues only triaged or commented on are left out |
+| **Human interventions** | The times a person had to step in, with a link to what is waiting for you (what counts: below) |
 
 The charts: runs per day by agent (a menu keeps one agent), autonomy and success as a 7-day average, the pull requests opened and merged since the start of the period, and the actions the engine took for the agents, by kind.
 
-**Cost and return** has four figures too, then the cost per day, the cost per agent, chat included, and where the money went:
+</Tab>
+<Tab value="Cost and return">
 
-- **Spent**: agents and chat.
-- **Cost per run**: the agents' cost, without the chat, with the average length of a run.
-- **Cost per merged PR**: everything spent over the period, chat and triage included, divided by the pull requests merged.
-- **Cost per agent hour**: the agents' cost per hour they spent working.
+| Figure | What it counts |
+| --- | --- |
+| **Spent** | Agents and chat |
+| **Cost per run** | The agents' cost, without the chat, with the average length of a run |
+| **Cost per merged PR** | Everything spent over the period, chat and triage included, divided by the pull requests merged |
+| **Cost per agent hour** | The agents' cost per hour they spent working |
 
-**Where the money went** splits the runs' cost by what came of their work: pull requests merged, still open or closed without merge, failed runs, and other work (triage, comments, reviews of other pull requests). A run counts for the pull request it opened, pushed to or reviewed.
-
-Every figure is counted from the runs and GitHub; none is estimated.
+Then the cost per day, per agent (chat included), and **where the money went**: pull requests merged, still open or closed without merge, failed runs, and other work (triage, comments, reviews of other pull requests). A run counts for the pull request it opened, pushed to or reviewed.
 
 ![Cost and return: what was spent, per unit of work, per day, per agent, and where the money went.](/screenshots/studio/overview-cost.png)
 
-On a subscription, nothing is billed per token. The studio reports what the same tokens would cost on the API, which measures how much of your quota the factory uses.
+With Claude Code on a subscription, nothing is billed per token: the studio reports what the same tokens would cost on the API, which measures how much of your quota the factory uses.
+
+</Tab>
+</Tabs>
+
+<Accordions>
+<Accordion title="What counts as a human intervention">
+
+- **What the engine handed to you**: runs handed to a person (`needs-human`), failed runs, and outputs the factory's rules blocked.
+- **What you did on the factory's pull requests**: a maintainer's comment that started a run (such as `@openfabriq fix the conflicts`, counted once even when it starts several automations), a maintainer's review asking for changes that started a run, and pull requests a person closed without a merge (not those an agent closed with `close_pr`).
+
+The studio sees only what reaches the engine: a commit you push to the factory's branch, or a comment or review no automation listens to, is not counted.
+
+</Accordion>
+</Accordions>

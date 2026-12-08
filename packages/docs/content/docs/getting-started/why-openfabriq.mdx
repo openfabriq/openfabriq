@@ -3,23 +3,31 @@ title: Why openfabriq
 description: What goes wrong when coding agents work as a team on a repository, and what openfabriq does instead.
 ---
 
-Coding agents can implement an issue or review a pull request. Running several of them as a team on a repository is where it gets hard. Each section names one problem, then the choice openfabriq makes.
+Coding agents can implement an issue or review a pull request. Running several of them as a team on one repository is where it gets hard:
+
+| Problem | openfabriq's answer |
+| --- | --- |
+| [The setup is hard to read](#the-setup-is-hard-to-read) | The factory is a folder of short files, reviewed like code |
+| [Safeguards live in prompts](#safeguards-live-in-prompts) | Agents hold no GitHub credentials; the engine writes only what `can` allows |
+| [Changes take effect blindly](#changes-take-effect-blindly) | `plan` shows a change, `apply` applies it |
+| [Hand-offs are invisible](#hand-offs-are-invisible) | Agents hand work to each other through GitHub |
+| [Runs and costs are a black box](#runs-and-costs-are-a-black-box) | Every run has a budget and shows in the studio |
 
 ## The setup is hard to read and to maintain [#the-setup-is-hard-to-read]
 
-Agent pipelines are often long workflow graphs, or prompts, scripts and dashboard settings spread across tools and laptops. Few people can read them or review a change. Nobody knows which version runs, and the setup leaves with the person who built it.
+Agent pipelines are often long workflow graphs, or prompts, scripts and dashboard settings spread across tools and laptops. Few people can review a change, nobody knows which version runs, and the setup leaves with the person who built it.
 
-**In openfabriq**, the whole factory is an `openfabriq/` folder of short Markdown and YAML files in your repository. A change is a pull request, reviewed like code, with its history in git. Triggers (`when`) and rights (`can`) are words from a closed list, so `openfabriq validate` checks every file and a non-developer can read what the factory does. The same folder runs on a laptop or a team server, and a new factory starts from a [template](/templates/).
+**In openfabriq**, the factory is an `openfabriq/` folder of short Markdown and YAML files in your repository: a change is a pull request, with its history in git. Triggers (`when`) and rights (`can`) are words from a closed list, so `openfabriq validate` checks every file and a non-developer can read them. The same folder runs on a laptop or a team server, and can start from a [template](/templates/).
 
 ## Safeguards live in prompts
 
-"Never merge" in a prompt is a wish, not a guarantee. An agent that runs with your GitHub credentials can do anything they allow.
+"Never merge" in a prompt is a wish. An agent that runs with your GitHub credentials can do anything they allow.
 
-**In openfabriq**, agents have no GitHub credentials. They propose outputs, and the engine applies only those the automation's `can` allows. It also runs your checks before code leaves the machine, and refuses changes to CI workflows. See the [security model](/reference/security/).
+**In openfabriq**, agents have no GitHub credentials. They propose outputs, and the engine applies only those the automation's `can` allows; it also runs your checks before code leaves the machine, and refuses changes to CI workflows. See the [security model](/reference/security/).
 
 ## Changes take effect blindly
 
-Adding an agent or granting a right changes what the factory can do. The diff of a prompt does not show that.
+Adding an agent or granting a right changes what the factory can do, and the diff of a prompt does not show it.
 
 **In openfabriq**, `openfabriq plan` lists what a change will do, security changes first, and nothing changes until `openfabriq apply`. The engine runs the applied copy, never a branch, so a pull request cannot change the rules that judge it. See [Plan and apply](/factory/plan-and-apply/).
 
@@ -27,18 +35,18 @@ Adding an agent or granting a right changes what the factory can do. The diff of
 
 When one agent calls the next directly, nobody sees the chain, and nobody can stop it halfway.
 
-**In openfabriq**, agents hand work to each other through GitHub, as a team does: a label, a pull request or a review starts the next automation, and each step shows on the issue or the pull request. The review between agents happens before the pull request exists, so it reaches people clean. Review loops stop after `review_rounds`, and a person always merges. See [How work moves](/getting-started/concepts/#how-work-moves).
+**In openfabriq**, a label, a pull request or a review starts the next automation, so each step shows on the issue or the pull request. Review between agents happens before the pull request exists, loops stop after `review_rounds`, and a person always merges. See [How work moves](/getting-started/concepts/#how-work-moves).
 
 ## Runs and costs are a black box
 
-An agent that runs on its own spends tokens and time, and leaves little trace: what started it, what it changed, what it cost.
+An agent that runs on its own spends tokens and time, and leaves little trace of what started it, what it changed, or what it cost.
 
-**In openfabriq**, every run has a budget: a cost per run, a cost per day and a duration, set in [limits](/factory/factory-yaml/#limits). The [studio](/studio/overview/) shows each run: what started it, what the agent did, which outputs the engine applied or refused, and what it cost.
+**In openfabriq**, every run has a budget: a cost per run, a cost per day and a duration, set in [limits](/factory/factory-yaml/#limits). The [studio](/studio/overview/) shows what started each run, what the agent did, which outputs were applied or refused, and the cost.
 
 ## What openfabriq is not
 
-- **Not a hosted service.** The engine runs on your computer or your own server, with your Claude Code login, an Anthropic API key or the key of the provider your agents run on, and opens no port to the Internet. See [Deployment](/deployment/overview/).
-- **Not an agent.** It runs the agents you describe, with Claude Code or [OpenCode](/factory/runtimes/), and knows no particular agent.
+- **Not a hosted service.** The engine runs on your computer or your server, with your own runtime login or key, and opens no port to the Internet. See [Deployment](/deployment/overview/).
+- **Not an agent.** It runs the agents you describe, with [Claude Code or OpenCode](/factory/runtimes/), and knows no particular agent.
 - **Not a replacement for review.** Agents propose and open pull requests; people decide and merge.
 
-Next: [install openfabriq](/getting-started/install/), then follow the [Quickstart](/getting-started/quickstart/).
+Next: [Install](/getting-started/install/), then the [Quickstart](/getting-started/quickstart/).

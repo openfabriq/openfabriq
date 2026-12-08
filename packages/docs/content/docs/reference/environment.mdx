@@ -3,9 +3,7 @@ title: Environment variables
 description: Every environment variable the engine reads, what it changes, and where to set it.
 ---
 
-On your computer, openfabriq needs no environment variable: Claude Code and `gh` use their own logins, OpenCode's providers the keys of `openfabriq connect provider`, and `openfabriq connect` and `openfabriq secret set` save tokens and secret values in the engine's data folder.
-
-Use variables to move that folder, to pass tokens or secret values without writing them to disk (on a server or in a container), and to configure the Docker image.
+On your computer, openfabriq needs no environment variable: Claude Code and `gh` use their own logins, and `openfabriq connect` and `openfabriq secret set` save keys, tokens and secret values in the engine's data folder. Use variables to move that folder, to pass tokens or secrets without writing them to disk, and to configure the Docker image.
 
 ## Where to set them
 
@@ -23,8 +21,6 @@ Set them for the process that runs the engine, and for every `openfabriq` comman
 | --- | --- | --- | --- |
 | `OPENFABRIQ_HOME` | The folder where the engine keeps all its data | a folder path: `/data/openfabriq` | `~/.openfabriq` |
 
-It holds everything the engine knows:
-
 | Path in the folder | Contents |
 | --- | --- |
 | `projects/<owner>/<repo>/factory/` | The applied factory: the copy made by `openfabriq apply`, the one that runs |
@@ -32,28 +28,26 @@ It holds everything the engine knows:
 | `secrets.json` | The tokens saved by `openfabriq connect`, and the GitHub App's key (mode `0600`) |
 | `secrets/<owner>/<repo>.env` | The secret values saved by `openfabriq secret set` |
 
-`plan`, `apply`, `start`, `status`, `run`, `connect` and `secret set` must all see the same `OPENFABRIQ_HOME`: a command run without it reads and writes `~/.openfabriq` instead.
-
-What to save, and what rebuilds itself: [Back up the engine](/deployment/backup/). To make the engine forget a project, stop `start` and delete `projects/<owner>/<repo>/`. Its secret values stay in `secrets/` until you delete them.
+- `plan`, `apply`, `start`, `status`, `run`, `connect` and `secret set` must all see the same `OPENFABRIQ_HOME`: a command run without it reads and writes `~/.openfabriq` instead.
+- To forget a project, stop `start` and delete `projects/<owner>/<repo>/`. Its secret values stay in `secrets/` until you delete them.
+- What to save, and what rebuilds itself: [Back up the engine](/deployment/backup/).
 
 ## Service tokens
 
-These replace the tokens `openfabriq connect` saves in `secrets.json`; when both exist, the variable wins.
+These replace what `openfabriq connect` saves in `secrets.json`; when both exist, the variable wins. Restart `openfabriq start` after changing one.
 
 | Variable | Service | Values | Replaces |
 | --- | --- | --- | --- |
 | `OPENFABRIQ_SLACK_BOT_TOKEN` | Slack, bot token | `xoxb-…` | `openfabriq connect slack` |
-| `OPENFABRIQ_SENTRY_TOKEN` | Sentry, auth token | `sntrys_…` | `openfabriq connect sentry` |
+| `OPENFABRIQ_SENTRY_TOKEN` | Sentry, auth token | `sntrys_…` | `openfabriq connect sentry`; the relay keeps its own copy, given by that command |
+| `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` | GitHub: the engine works as this [app](/deployment/docker/#the-github-app) instead of `gh`'s own login, wherever it runs | the app's id; its private key on one line | `openfabriq connect github` |
+| none | Linear: its tokens stay in the [relay](/deployment/relay/), which refreshes them | | |
 
-`GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY` replace the GitHub App that `openfabriq connect github` saves: with either, the engine works as that app instead of `gh`'s own login, wherever it runs. See [A GitHub App instead of a token](/deployment/docker/#the-github-app).
-
-Linear needs no variable: its tokens stay in the [relay](/deployment/relay/), which refreshes them. The relay also needs its own copy of the Sentry token, given by `openfabriq connect sentry`.
-
-Agents never receive them: their environment drops every `OPENFABRIQ_*`, `GITHUB_*`, `SLACK_*`, `LINEAR_*` and `SENTRY_*` variable. Restart `openfabriq start` after changing one.
+Agents never receive them: their environment drops every `OPENFABRIQ_*`, `GITHUB_*`, `SLACK_*`, `LINEAR_*` and `SENTRY_*` variable.
 
 ## Values of the factory's secrets
 
-Each name a factory lists under `secrets` in `factory.yaml` can also be an environment variable of the engine, which wins over the value saved by `openfabriq secret set`:
+Each name under `secrets` in `factory.yaml` can also be an environment variable of the engine, which wins over the value of `openfabriq secret set`:
 
 ```bash
 export TEST_DATABASE_URL='postgres://test:test@localhost/app_test'
@@ -84,7 +78,7 @@ Every factory on the machine can name any variable of the engine's environment i
 
 ## The Docker image
 
-Nobody logs in inside the container, so the Docker image reads its configuration from variables only:
+Nobody logs in inside the container: the image reads its configuration from variables only.
 
 <include>../../snippets/engine-variables.mdx</include>
 
