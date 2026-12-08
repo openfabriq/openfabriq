@@ -45,6 +45,7 @@ Which repository the factory works on, who it trusts, and how much it may spend:
 name: My first factory
 repository: acme/task-app          # your repository, as owner/name
 maintainers: [alice]               # your GitHub login
+runtime: claude-code
 model: sonnet
 
 limits:
@@ -63,6 +64,8 @@ Replace `repository` and `maintainers` with your own, and the npm commands with 
 | Lines | What they do |
 | --- | --- |
 | `maintainers` | Only these people's actions start the factory. A label added by anyone else does nothing. |
+| `runtime` | The program that runs the agents: Claude Code, with your Claude login. `opencode` runs them on another provider's model instead: see [Agent runtimes](/factory/runtimes/). |
+| `model` | The model every agent uses unless its `agent.md` names another: `sonnet`, `opus` or `haiku` on Claude Code, `provider/model` on OpenCode, such as `mistral/mistral-large-latest`. |
 | `limits` | A run stops at 2 dollars or 30 minutes. Once the day's runs reach 10 dollars, further runs are skipped until the next day. |
 | `setup` | Prepares each fresh checkout before the agent starts, here by installing dependencies. `npm ci` needs a `package-lock.json`: without one, use `npm install`. |
 | `commands` | Names your project's commands, so the rest of the factory can refer to them. |
