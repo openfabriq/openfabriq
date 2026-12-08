@@ -1,4 +1,10 @@
-import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+	constants,
+	copyFileSync,
+	existsSync,
+	mkdirSync,
+	writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { acpChat } from "../../chat/acp.js";
@@ -54,11 +60,12 @@ function openCodeHome(env: Record<string, string>) {
 	])
 		mkdirSync(env[key] as string, { recursive: true });
 	// Its skill, grep and glob tools need ripgrep, which it would download from GitHub: the machine's.
+	// A copy, not a link: OpenCode's data folder, where an old version put it, is hidden from the run.
 	const rg = onPath("rg", env.PATH) ?? openCodeRipgrep();
 	const bin = join(env.XDG_CACHE_HOME as string, "opencode", "bin");
 	if (rg && !existsSync(join(bin, "rg"))) {
 		mkdirSync(bin, { recursive: true });
-		symlinkSync(rg, join(bin, "rg"));
+		copyFileSync(rg, join(bin, "rg"), constants.COPYFILE_FICLONE);
 	}
 }
 
