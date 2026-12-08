@@ -53,6 +53,16 @@ claude mcp add --scope user openfabriq -- openfabriq mcp
 
 If it says the server failed to start, put the full path that `which openfabriq` prints in `command`.
 
+**OpenCode**: add the server to your settings, `~/.config/opencode/opencode.json`:
+
+```json title="opencode.json"
+{
+  "mcp": {
+    "openfabriq": { "type": "local", "command": ["openfabriq", "mcp"] }
+  }
+}
+```
+
 </Tab>
 <Tab value="On a server">
 

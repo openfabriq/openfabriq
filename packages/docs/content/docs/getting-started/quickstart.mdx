@@ -17,9 +17,9 @@ The smallest useful factory: a maintainer labels an issue `ready-for-agent`, an 
 	]}
 />
 
-## With Claude Code
+## With your coding agent
 
-Paste this prompt in Claude Code, opened in your repository. It installs openfabriq and what it needs, then does step 1 with you: it writes the factory and pushes it once you say yes. Then start the engine yourself (step 2): it runs as long as its terminal stays open.
+Paste this prompt in Claude Code or OpenCode, opened in your repository. It installs openfabriq and what it needs, then does step 1 with you: it writes the factory and pushes it once you say yes. Then start the engine yourself (step 2): it runs as long as its terminal stays open.
 
 <CopyPrompt />
 
@@ -36,7 +36,7 @@ Paste this prompt in Claude Code, opened in your repository. It installs openfab
 openfabriq init
 ```
 
-Claude Code reads your repository (README, test commands, labels, CI), asks a few questions, and writes the `openfabriq/` folder. It checks the files, explains what they will do and, once you say yes, pushes them to your default branch: the engine runs what is merged.
+Claude Code, or OpenCode when Claude Code is not installed, reads your repository (README, test commands, labels, CI), asks a few questions, and writes the `openfabriq/` folder. It checks the files, explains what they will do and, once you say yes, pushes them to your default branch: the engine runs what is merged.
 
 </Step>
 <Step>

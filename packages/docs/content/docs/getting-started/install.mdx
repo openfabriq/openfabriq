@@ -1,6 +1,6 @@
 ---
 title: Install
-description: Install the openfabriq command and log in to Claude Code and GitHub, on the machine that runs the engine.
+description: Install the openfabriq command and log in to Claude Code (or set up OpenCode) and GitHub, on the machine that runs the engine.
 ---
 
 You install openfabriq once, **on the machine that runs the engine**: your computer to start with, a [server](/deployment/overview/) later. Your repository only receives the `openfabriq/` folder.
@@ -28,9 +28,9 @@ You install openfabriq once, **on the machine that runs the engine**: your compu
 	]}
 />
 
-## With Claude Code
+## With your coding agent
 
-Paste this prompt in Claude Code. It does the steps below, and stops when only you can do the next one, such as a login.
+Paste this prompt in Claude Code or OpenCode. It does the steps below, and stops when only you can do the next one, such as a login.
 
 <CopyPrompt kind="machine" />
 
@@ -65,7 +65,7 @@ npm install -g @anthropic-ai/claude-code
 claude auth login && gh auth login
 ```
 
-To run agents on another model than Claude (OpenAI, Mistral, Google, a server of your own…), also install OpenCode and connect the provider: see [Agent runtimes](/factory/runtimes/). Claude Code still writes the factory with you (`openfabriq init`).
+To run agents on another model than Claude (OpenAI, Mistral, Google, a server of your own…), also install OpenCode and connect the provider: see [Agent runtimes](/factory/runtimes/). Without Claude Code, `openfabriq init` writes the factory with you in OpenCode.
 
 Commits are made under your git identity: `git config user.name` and `git config user.email` must be set.
 
@@ -98,7 +98,7 @@ To write your factory before you install openfabriq, run this in your repository
 npx openfabriq@latest init
 ```
 
-It writes `openfabriq/` with Claude Code, and runs nothing. To run the factory, install openfabriq as above: the engine is a long-running process, and the [Claude Code plugin](#the-claude-code-plugin) calls `openfabriq` on your PATH.
+It writes `openfabriq/` with Claude Code or OpenCode, and runs nothing. To run the factory, install openfabriq as above: the engine is a long-running process, and openfabriq's tools in the conversation call `openfabriq` on your PATH.
 
 </Accordion>
 <Accordion title="From the sources">
@@ -132,3 +132,7 @@ It brings:
 - the read-only [MCP server](/mcp/overview/).
 
 Claude Code also uses them on its own when you ask, for example "why did nothing happen on issue 12?".
+
+### With OpenCode
+
+When Claude Code is not installed, or with `--runtime opencode`, `openfabriq init` opens OpenCode, with your own settings and login, on the same `setup` skill, and adds openfabriq's read-only [MCP server](/mcp/overview/) for that conversation. To have the server in every conversation, add it to your OpenCode settings, as in [Connect Claude](/mcp/overview/#connect-claude).

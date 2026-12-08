@@ -37,7 +37,7 @@ openfabriq runs a team of AI agents on your GitHub repository, with Claude Code 
 
 ## Quickstart
 
-You need macOS or Linux, with [Claude Code](https://claude.com/claude-code) and the [GitHub CLI](https://cli.github.com) logged in; [OpenCode](https://opencode.ai) too for agents on another model.
+You need macOS or Linux, the [GitHub CLI](https://cli.github.com) logged in, and [Claude Code](https://claude.com/claude-code) logged in, or [OpenCode](https://opencode.ai) for agents on another model.
 
 Install with Homebrew:
 
@@ -54,7 +54,7 @@ npm install -g openfabriq
 Then, in your repository:
 
 ```bash
-openfabriq init     # Claude Code reads the repository and writes openfabriq/ with you
+openfabriq init     # Claude Code (or OpenCode) reads the repository and writes openfabriq/ with you
 openfabriq start    # applies the factory once you confirm, runs it and serves the studio
 ```
 
@@ -190,7 +190,7 @@ The relay is a small server you deploy once, on a free Cloudflare account (`open
 
 | Command | What it does |
 | --- | --- |
-| `openfabriq init` | Writes or changes `openfabriq/` in a Claude Code session; `--example <name>` copies a template |
+| `openfabriq init` | Writes or changes `openfabriq/` in a Claude Code or OpenCode session (`--runtime` picks one); `--example <name>` copies a template |
 | `openfabriq validate` | Checks the files |
 | `openfabriq doctor` | Says what this machine lacks to run the factory, and the sites its `network` misses |
 | `openfabriq plan` | Shows what `apply` would change, security changes first |
@@ -198,7 +198,7 @@ The relay is a small server you deploy once, on a free Cloudflare account (`open
 | `openfabriq start` | Runs every applied factory and serves the studio |
 | `openfabriq status` | Lists runs in progress, waiting and recent |
 | `openfabriq run <automation>` | Asks the running `openfabriq start` to run an automation now, on `--issue n` or `--pr n` |
-| `openfabriq mcp` | Serves the factories, runs, numbers and board, read only, to an MCP client such as Claude Code or Claude Desktop |
+| `openfabriq mcp` | Serves the factories, runs, numbers and board, read only, to an MCP client such as Claude Code, OpenCode or Claude Desktop |
 | `openfabriq connect <github\|relay\|slack\|linear\|sentry\|webhook>` | Creates your team's GitHub App for the engine, or connects a service through the relay |
 | `openfabriq secret set <NAME>` | Stores a secret the factory declares, on this machine only |
 | `openfabriq update` | Installs the latest version |

@@ -1,7 +1,7 @@
 import { GITHUB } from "./layout.shared";
 
 /**
- * The prompt a visitor pastes into Claude Code, on their own computer, to install the engine on a
+ * The prompt a visitor pastes into their coding agent (Claude Code, OpenCode), on their own computer, to install the engine on a
  * server over SSH. The secrets stay out of the conversation: the agent writes .env with them
  * empty, and the person fills them in. Coolify has its command, openfabriq deploy coolify.
  */
@@ -19,7 +19,7 @@ Go step by step. Never install system packages, use sudo, log in, accept an SSH 
    git clone ${GITHUB}.git <folder>
 
 5. Write <folder>/.env on the server with my answers (OPENFABRIQ_REPOSITORIES, and with a token GIT_USER_NAME and GIT_USER_EMAIL) and these lines left empty, each with a comment on where to get the value:
-   ANTHROPIC_API_KEY=    # a Claude Console API key (or CLAUDE_CODE_OAUTH_TOKEN, from \`claude setup-token\`, for a server only I use)
+   ANTHROPIC_API_KEY=    # a Claude Console API key (or CLAUDE_CODE_OAUTH_TOKEN, from \`claude setup-token\`, for a server only I use); left empty when the agents all run on OpenCode
    With the app:
    GITHUB_APP_ID=           # printed by \`openfabriq connect github\` (add --org <organization> for an organization's repositories), which I run myself on my computer: it opens GitHub in my browser to create and install the app
    GITHUB_APP_PRIVATE_KEY=  # printed by the same command
@@ -29,4 +29,4 @@ Go step by step. Never install system packages, use sudo, log in, accept an SSH 
 
 6. In <folder>, run \`docker compose up -d\`, then \`docker compose ps\` and \`docker compose logs --tail 100 engine\`. Report each line that starts with ✗ (it comes from \`openfabriq doctor\`, with its fix) and any "was not applied". Never run \`docker compose down -v\`: it deletes the engine's data.
 
-7. Finish with what runs, what is left for me (the studio's password and domain, the relay for Slack and Linear: both are in the documentation's Docker page), and nothing else.`;
+7. Finish with what runs, what is left for me (for agents on OpenCode, the provider's key: \`docker compose exec engine openfabriq connect provider <id>\` in <folder>, which I run myself; the studio's password and domain, the relay for Slack and Linear: all three are in the documentation's Docker page), and nothing else.`;

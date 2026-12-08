@@ -14,7 +14,7 @@ const PROMPTS = {
 };
 
 /**
- * Copies a prompt, to paste into Claude Code: by default the one that sets openfabriq up in a
+ * Copies a prompt, to paste into a coding agent (Claude Code, OpenCode): by default the one that sets openfabriq up in a
  * repository; `machine` only installs openfabriq on this machine; `install` installs the engine on a server over SSH. As a banner, the prompt can be read first; compact (the setup prompt only), it is one
  * line that links to where it can be read.
  */
@@ -49,7 +49,7 @@ export function CopyPrompt({
 						className,
 					)}
 				>
-					Or let Claude Code set it up:
+					Or let your coding agent set it up:
 					{/* The action and its "read it first" wrap together, never apart. */}
 					<span className="inline-flex items-center gap-x-1.5 whitespace-nowrap">
 						<button
@@ -90,10 +90,10 @@ export function CopyPrompt({
 								The setup prompt
 							</h2>
 							<p className="mt-1 text-sm leading-relaxed text-pretty text-fd-muted-foreground">
-								Paste it into Claude Code, in your repository. It installs
-								openfabriq and what it needs, writes a first factory with you
-								and saves it once you say yes. You then run one command:
-								openfabriq start.
+								Paste it into Claude Code or OpenCode, in your repository. It
+								installs openfabriq and what it needs, writes a first factory
+								with you and saves it once you say yes. You then run one
+								command: openfabriq start.
 							</p>
 						</div>
 						<form method="dialog">
@@ -138,11 +138,11 @@ export function CopyPrompt({
 					{kind === "install" ? (
 						<>
 							<strong className="font-medium text-fd-foreground">
-								Let Claude Code install it on your server.
+								Let your coding agent install it on your server.
 							</strong>{" "}
-							Paste one prompt into Claude Code on your computer: it sets the
-							server up over SSH and starts the engine. It never asks for your
-							tokens: you type them into{" "}
+							Paste one prompt into Claude Code or OpenCode on your computer: it
+							sets the server up over SSH and starts the engine. It never asks
+							for your tokens: you type them into{" "}
 							<code className="of-inline-code">.env</code> yourself.
 						</>
 					) : kind === "machine" ? (
@@ -150,18 +150,19 @@ export function CopyPrompt({
 							<strong className="font-medium text-fd-foreground">
 								Let your coding agent install it.
 							</strong>{" "}
-							One prompt for Claude Code checks your machine, installs
-							openfabriq and checks your logins. It never logs in or installs
-							system packages for you: it tells you the command.
+							One prompt for Claude Code or OpenCode checks your machine,
+							installs openfabriq and checks your logins. It never logs in or
+							installs system packages for you: it tells you the command.
 						</>
 					) : (
 						<>
 							<strong className="font-medium text-fd-foreground">
 								Let your coding agent set it up.
 							</strong>{" "}
-							One prompt for Claude Code installs openfabriq and what it needs,
-							writes a first factory with you and saves it. You then run one
-							command: <code className="of-inline-code">openfabriq start</code>
+							One prompt for Claude Code or OpenCode installs openfabriq and
+							what it needs, writes a first factory with you and saves it. You
+							then run one command:{" "}
+							<code className="of-inline-code">openfabriq start</code>
 						</>
 					)}
 				</p>
