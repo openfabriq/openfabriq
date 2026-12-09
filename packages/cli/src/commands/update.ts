@@ -1,9 +1,9 @@
 // openfabriq update: installs the latest openfabriq from npm, or says how when it came another way.
 // `start` uses the same check to say when a new version is out.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { errorText, exec } from "@openfabriq/runner";
-import { PACKAGE_JSON, PACKAGED, SOURCES } from "../paths.js";
+import { PACKAGE_JSON, PACKAGED, packageVersion, SOURCES } from "../paths.js";
 import type { CommandResult } from "../result.js";
 
 /** How this openfabriq was installed: from npm, with Homebrew, linked from a clone of its sources, or in its Docker image. */
@@ -57,9 +57,7 @@ export function defaultUpdateDeps(): UpdateDeps {
 	const kind = installKind();
 	return {
 		kind,
-		current: (
-			JSON.parse(readFileSync(PACKAGE_JSON, "utf8")) as { version: string }
-		).version,
+		current: packageVersion(),
 		latest: () => latestVersion(),
 		install: () =>
 			kind === "homebrew"

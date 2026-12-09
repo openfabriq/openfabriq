@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import { readFileSync } from "node:fs";
 import { unknownWord } from "@openfabriq/core";
 import { errorText, exec, gh, localGit } from "@openfabriq/runner";
 import { type CommandLine, readCommandLine, reportsHowItWent } from "./args.js";
@@ -27,7 +26,7 @@ import { statusCommand } from "./commands/status.js";
 import { updateCommand } from "./commands/update.js";
 import { checkFactoryFolder, validateCommand } from "./commands/validate.js";
 import { nodeTooOld } from "./node-version.js";
-import { PACKAGE_JSON } from "./paths.js";
+import { packageVersion } from "./paths.js";
 import { copyToClipboard, terminalAsk, terminalConfirm } from "./prompts.js";
 import type { CommandResult } from "./result.js";
 import { canAsk, header, outcome, paintUsage, print, styled } from "./ui.js";
@@ -112,7 +111,7 @@ async function main(line: CommandLine): Promise<CommandResult> {
 	if (values.version)
 		return {
 			code: 0,
-			output: `openfabriq ${(JSON.parse(readFileSync(PACKAGE_JSON, "utf8")) as { version: string }).version}`,
+			output: `openfabriq ${packageVersion()}`,
 		};
 	// The mark and the name, where a command starts a conversation or a long run, and over the usage.
 	if (

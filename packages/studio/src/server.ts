@@ -65,6 +65,8 @@ export function startStudio(
 		) => Promise<string | undefined>;
 		/** Tells the engine a manual run was asked, so it takes it now rather than at its next tick. */
 		wake?: () => void;
+		/** The version of openfabriq, shown under who is signed in. */
+		version?: string;
 	} = {},
 ): Server {
 	const { password, url: studioUrl, github: client } = deps.access ?? {};
@@ -169,6 +171,7 @@ export function startStudio(
 				jsonAnswer(200, {
 					...(login ? { login } : {}),
 					signOut: Boolean(password || github),
+					...(deps.version ? { version: deps.version } : {}),
 				}),
 			);
 		const write =

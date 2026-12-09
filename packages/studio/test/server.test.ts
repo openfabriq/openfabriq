@@ -468,6 +468,7 @@ describe("with OPENFABRIQ_STUDIO_PASSWORD and OPENFABRIQ_STUDIO_URL", () => {
 				password: PASSWORD,
 				url: new URL(`https://${DOMAIN}`),
 			},
+			version: "1.2.3",
 		});
 		await new Promise((ok) => studio.once("listening", ok));
 	});
@@ -532,7 +533,7 @@ describe("with OPENFABRIQ_STUDIO_PASSWORD and OPENFABRIQ_STUDIO_URL", () => {
 		const res = await login(PASSWORD, { origin: `https://${DOMAIN}` });
 		const cookie = (res.headers["set-cookie"]?.[0] ?? "").split(";")[0] ?? "";
 		const me = await raw("/api/me", { host: DOMAIN, cookie }, { to: to() });
-		expect(JSON.parse(me.text)).toEqual({ signOut: true });
+		expect(JSON.parse(me.text)).toEqual({ signOut: true, version: "1.2.3" });
 		const out = (origin: string) =>
 			raw(
 				"/logout",

@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
@@ -9,6 +9,10 @@ const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 export const PACKAGED = existsSync(here("../examples"));
 /** package.json of this openfabriq: the npm package's, or packages/cli's in the sources. */
 export const PACKAGE_JSON = here("../package.json");
+/** The version of this openfabriq, from its package.json. */
+export const packageVersion = (): string =>
+	(JSON.parse(readFileSync(PACKAGE_JSON, "utf8")) as { version: string })
+		.version;
 /** The clone of the sources, when this openfabriq runs from one. */
 export const SOURCES = here("../../..").replace(/\/$/, "");
 

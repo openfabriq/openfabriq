@@ -18,6 +18,7 @@ import {
 } from "@openfabriq/runner";
 import { startStudio, studioAccess } from "@openfabriq/studio";
 import type { CommandLine } from "../../args.js";
+import { packageVersion } from "../../paths.js";
 import type { CommandResult } from "../../result.js";
 import { secretWarnings } from "../../secret-warnings.js";
 import { dim, paint, styled } from "../../ui.js";
@@ -88,6 +89,7 @@ async function start(options: {
 	let engine: ReturnType<typeof startEngine> | undefined;
 	const studio = startStudio(port, undefined, {
 		access,
+		version: packageVersion(),
 		wake: () => engine?.wake(),
 	});
 	const signIn = signInAddress(access, port);

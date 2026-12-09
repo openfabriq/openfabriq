@@ -1,5 +1,4 @@
 import { lookup as dnsLookup } from "node:dns/promises";
-import { readFileSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
 import {
 	errorText,
@@ -7,7 +6,7 @@ import {
 	readSecrets,
 	type Secrets,
 } from "@openfabriq/runner";
-import { PACKAGE_JSON } from "../../paths.js";
+import { packageVersion } from "../../paths.js";
 import type { CommandResult } from "../../result.js";
 import type { ConnectDeps } from "../connect/shared.js";
 
@@ -364,7 +363,7 @@ export async function deployCoolify(deps: DeployDeps): Promise<CommandResult> {
 		.map((r) => r.trim())
 		.filter(Boolean);
 
-	const tag = `v${deps.version ?? (JSON.parse(readFileSync(PACKAGE_JSON, "utf8")) as { version: string }).version}`;
+	const tag = `v${deps.version ?? packageVersion()}`;
 	let created: { name: string; uuid: string } | undefined;
 	try {
 		const server = await pick(

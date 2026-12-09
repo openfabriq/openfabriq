@@ -14,6 +14,8 @@ import { ThemeButton } from "./ThemeButton.js";
 interface Me {
 	login?: string;
 	signOut: boolean;
+	/** The version of openfabriq that serves the studio. */
+	version?: string;
 }
 
 /** From tablets up: the pages down the left, with what each has going on, the theme and who is signed in. */
@@ -70,10 +72,17 @@ export function Sidebar({
 				))}
 			</nav>
 			<div className="mt-auto flex items-center justify-between border-t border-line px-3 py-2">
-				<span className="truncate pl-2 font-mono text-2xs text-fg-3">
-					{/* The demo is served by the docs' site; the studio, on this machine. */}
-					{me?.login ?? (DEMO ? "127.0.0.1:4310" : location.host)}
-				</span>
+				<div className="flex min-w-0 flex-col pl-2 font-mono text-2xs text-fg-3">
+					<span className="truncate">
+						{/* The demo is served by the docs' site; the studio, on this machine. */}
+						{me?.login ?? (DEMO ? "127.0.0.1:4310" : location.host)}
+					</span>
+					{me?.version && (
+						<span className="truncate" title={`openfabriq ${me.version}`}>
+							v{me.version}
+						</span>
+					)}
+				</div>
 				<div className="flex shrink-0 items-center">
 					{me?.signOut && (
 						<form method="post" action="/logout">
