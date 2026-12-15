@@ -14,13 +14,20 @@ export const dateTime = (iso: string) =>
 export const clock = (iso: string) =>
 	new Date(iso).toLocaleTimeString("en-GB", { hour12: false });
 
-/** "just now", "5m ago", "3h ago", "2d ago", then the date: the units of `duration`. */
+/**
+ * "just now", "5m ago", "3h ago", "2d ago", then the date: the units of `duration`.
+ * Each unit is kept only while its rounded value stays under the next one, so 59.5 minutes
+ * reads "1h ago", never "60m ago".
+ */
 export function ago(iso: string, now = Date.now()): string {
 	const s = (now - new Date(iso).getTime()) / 1000;
 	if (s < 45) return "just now";
-	if (s < 3600) return `${Math.round(s / 60)}m ago`;
-	if (s < 86_400) return `${Math.round(s / 3600)}h ago`;
-	if (s < 7 * 86_400) return `${Math.round(s / 86_400)}d ago`;
+	const minutes = Math.round(s / 60);
+	if (minutes < 60) return `${minutes}m ago`;
+	const hours = Math.round(s / 3600);
+	if (hours < 24) return `${hours}h ago`;
+	const days = Math.round(s / 86_400);
+	if (days < 7) return `${days}d ago`;
 	return dateTime(iso);
 }
 
@@ -42,12 +49,18 @@ export const duration = (ms?: number) => {
 	return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
 };
 
-export const tokens = (n: number) =>
-	n >= 1_000_000
-		? `${(n / 1_000_000).toFixed(1)}M`
-		: n >= 1000
-			? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k`
-			: String(n);
+/**
+ * "999", "9.9k", "10k", "999k", "1.0M": each unit is kept only while its rounded value stays
+ * under the next one, so 9,960 reads "10k", never "10.0k", and 999,950 "1.0M", never "1000k".
+ */
+export const tokens = (n: number) => {
+	if (n < 1000) return String(n);
+	const tenthsOfK = Math.round(n / 100);
+	if (tenthsOfK < 100) return `${(tenthsOfK / 10).toFixed(1)}k`;
+	const k = Math.round(n / 1000);
+	if (k < 1000) return `${k}k`;
+	return `${(Math.round(n / 100_000) / 10).toFixed(1)}M`;
+};
 
 /** "Issue #4", "PR #5", or what a run about the whole repository answers to. */
 export const subject = (r: RunRecord) =>
