@@ -15,3 +15,9 @@ it("leads only the commands that say how they went", () => {
 	);
 	expect(readCommandLine([])).toMatchObject({ command: undefined, dir: "." });
 });
+
+it("throws a friendly error when an unknown option is passed", () => {
+	expect(() => readCommandLine(["plan", "--yse"])).toThrow(
+		`Unknown option '--yse': try "--help" to see the valid options`,
+	);
+});
