@@ -3,15 +3,21 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { PassThrough } from "node:stream";
+import { type Factory, loadFactory } from "@openfabriq/core";
 import { beforeEach, expect, it } from "vitest";
 import { z } from "zod";
 import {
 	answerMessage,
 	factoryMcpServer,
+	type McpCaller,
 	serveStdio,
 } from "../../src/chat/mcp.js";
-import { readTool } from "../../src/chat/tools.js";
-import { readFactoryFolder, writeApplied } from "../../src/index.js";
+import { chatTools, readTool } from "../../src/chat/tools.js";
+import {
+	readFactoryFolder,
+	takeRequests,
+	writeApplied,
+} from "../../src/index.js";
 import { appendRun, type RunRecord } from "../../src/state/journal.js";
 
 const REPO = "acme/task-app";
@@ -124,6 +130,186 @@ it("runs a tool on the machine's only project, and the app's tools on it too", a
 	expect(JSON.parse(metrics.content[0]?.text ?? "")).toEqual({ period: "7d" });
 	expect(asked).toEqual([REPO]);
 	await close();
+});
+
+/** The server's arguments for the tools that write: who calls, and an issue opener that records what it was asked. */
+function writes(caller: McpCaller) {
+	const opened: {
+		repository: string;
+		title: string;
+		body: string;
+		labels?: string[];
+	}[] = [];
+	const createIssue = async (
+		repository: string,
+		issue: { title: string; body: string; labels?: string[] },
+	) => {
+		opened.push({ repository, ...issue });
+		return `https://github.com/${repository}/issues/42`;
+	};
+	return {
+		opened,
+		args: [undefined, undefined, caller, createIssue] as const,
+	};
+}
+const machine = { on: "machine", by: "Ada Lovelace" } as const;
+
+it("lists the tools that write only when the server is given who calls, and marks them as writing", async () => {
+	const names = async (...args: Parameters<typeof factoryMcpServer>) => {
+		const { ask, close } = client(...args);
+		const { tools } = (await ask("tools/list")).result;
+		await close();
+		return tools;
+	};
+	expect((await names()).map((t) => t.name)).not.toContain("run_automation");
+	const tools = await names(...writes(machine).args);
+	const written = tools.filter((t) => !t.annotations.readOnlyHint);
+	expect(written.map((t) => t.name)).toEqual([
+		"run_automation",
+		"create_request",
+	]);
+});
+
+it("asks for a run as openfabriq run does, with who asked over MCP, and refuses what it refuses", async () => {
+	const { call, close } = client(...writes(machine).args);
+	const asked = await call("run_automation", {
+		automation: "implement-ready-issues",
+		issue: 12,
+	});
+	expect(asked.isError).toBeFalsy();
+	expect(asked.content[0]?.text).toContain(
+		`Asked: a manual run of implement-ready-issues on ${REPO}, issue #12.`,
+	);
+	expect(
+		(
+			await call("run_automation", {
+				automation: "implement-ready-issues",
+				issue: 12,
+			})
+		).content[0]?.text,
+	).toBe(
+		"implement-ready-issues is already asked, queued or running on issue #12: follow it in the studio, under Runs.",
+	);
+	const refused = async (args: object) => {
+		const answer = await call("run_automation", args);
+		expect(answer.isError).toBe(true);
+		return answer.content[0]?.text;
+	};
+	expect(
+		await refused({ automation: "implement-ready-issues", issue: 1, pr: 2 }),
+	).toBe("Pass issue or pr, not both.");
+	expect(await refused({ automation: "nope" })).toContain(
+		`No automation "nope" in the applied factory of ${REPO}`,
+	);
+	expect(await refused({ automation: "implement-ready-issues" })).toBe(
+		"implement-ready-issues starts on an issue: pass --issue <number>",
+	);
+	expect(takeRequests(REPO)).toMatchObject([
+		{
+			automation: "implement-ready-issues",
+			number: 12,
+			by: "Ada Lovelace",
+			via: "mcp",
+		},
+	]);
+	await close();
+});
+
+it("lets only the factory's maintainers write over the remote connector", async () => {
+	const remote = async (login: string) => {
+		const { call, close } = client(...writes({ on: "remote", login }).args);
+		const answer = await call("run_automation", {
+			automation: "implement-ready-issues",
+			issue: 7,
+		});
+		await close();
+		return answer;
+	};
+	const stranger = await remote("mallory");
+	expect(stranger.isError).toBe(true);
+	expect(stranger.content[0]?.text).toBe(
+		`mallory is not in the maintainers of ${REPO}'s factory: only they ask for runs and open requests over MCP. The factory's maintainers list is in openfabriq/factory.yaml.`,
+	);
+	expect(takeRequests(REPO)).toEqual([]);
+	// Logins are GitHub's: their case does not matter.
+	expect((await remote("Ada")).isError).toBeFalsy();
+	expect(takeRequests(REPO)).toMatchObject([{ by: "Ada", via: "mcp" }]);
+});
+
+it("opens a request with the engine's identity, names who asked, and adds only a label the factory waits for", async () => {
+	const { opened, args } = writes({ on: "remote", login: "ada" });
+	const { call, close } = client(...args);
+	const plain = await call("create_request", {
+		title: "Export tasks as CSV",
+		body: "A button on the list.",
+	});
+	expect(plain.content[0]?.text).toBe(
+		`Opened #42 on ${REPO}: https://github.com/${REPO}/issues/42`,
+	);
+	const ready = await call("create_request", {
+		title: "Export tasks as CSV",
+		body: "A button on the list.",
+		label: "ready-for-agent",
+	});
+	expect(ready.content[0]?.text).toContain("ready-for-agent");
+	const wrong = await call("create_request", {
+		title: "t",
+		body: "b",
+		label: "bug",
+	});
+	expect(wrong.isError).toBe(true);
+	expect(wrong.content[0]?.text).toBe(
+		'No automation of acme/task-app starts on the label "bug". Labels that start one: needs-investigation, ready-for-agent.',
+	);
+	expect(opened).toEqual([
+		{
+			repository: REPO,
+			title: "Export tasks as CSV",
+			body: "A button on the list.\n\n---\n<sub>🤖 Opened by [openfabriq](https://github.com/openfabriq/openfabriq) over MCP · asked by @ada</sub>",
+		},
+		{
+			repository: REPO,
+			title: "Export tasks as CSV",
+			body: "A button on the list.\n\n---\n<sub>🤖 Opened by [openfabriq](https://github.com/openfabriq/openfabriq) over MCP · asked by @ada</sub>",
+			labels: ["ready-for-agent"],
+		},
+	]);
+	await close();
+});
+
+it("names the machine's git user in a request asked on this machine", async () => {
+	const { opened, args } = writes(machine);
+	const { call, close } = client(...args);
+	await call("create_request", { title: "t", body: "b" });
+	expect(opened[0]?.body).toBe(
+		"b\n\n---\n<sub>🤖 Opened by [openfabriq](https://github.com/openfabriq/openfabriq) over MCP · asked by Ada Lovelace</sub>",
+	);
+	await close();
+});
+
+it("takes any label when an automation starts on any label", async () => {
+	writeApplied(REPO, {
+		...readFactoryFolder(FIXTURE),
+		"automations/sort/automation.md":
+			"---\nwhen: issue.labeled\nagent: implementer\n---\nSort it.\n",
+	});
+	const { opened, args } = writes(machine);
+	const { call, close } = client(...args);
+	const answer = await call("create_request", {
+		title: "t",
+		body: "b",
+		label: "urgent",
+	});
+	expect(answer.isError).toBeFalsy();
+	expect(opened[0]?.labels).toEqual(["urgent"]);
+	await close();
+});
+
+it("keeps the tools that write out of the studio's chat", () => {
+	const factory = loadFactory(readFactoryFolder(FIXTURE)).factory as Factory;
+	const names = chatTools(REPO, factory).map((t) => t.name);
+	expect(names).not.toContain("run_automation");
+	expect(names).not.toContain("create_request");
 });
 
 it("asks for the project when the machine has several, or one it does not have", async () => {

@@ -101,9 +101,12 @@ export function startStudio(
 					github,
 					url: studioUrl,
 					failures,
-					server: () =>
-						factoryMcpServer((repository) =>
-							appChatTools(repository, subjectStates),
+					server: (login) =>
+						factoryMcpServer(
+							(repository) => appChatTools(repository, subjectStates),
+							undefined,
+							// An access allowed with the password has no login: it only reads.
+							login ? { on: "remote", login } : undefined,
 						),
 					grantsPath: join(home(), "mcp-grants.json"),
 				})

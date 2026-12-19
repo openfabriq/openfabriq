@@ -96,8 +96,7 @@ export function grantsFile(path: string) {
 			);
 			return grant.id;
 		},
-		has: (id: string, now: number) => read(now).some((g) => g.id === id),
-		loginOf: (id: string, now: number) =>
-			read(now).find((g) => g.id === id)?.login,
+		/** The grant, while it lasts: whether it is there, and who allowed it. */
+		find: (id: string, now: number) => read(now).find((g) => g.id === id),
 	};
 }

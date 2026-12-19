@@ -29,6 +29,9 @@ export const timeLimitReason = (timeoutMs: number) =>
 export const costLimitReason = (budgetUsd: number) =>
 	`stopped at the cost limit of ${budgetUsd} USD (usd_per_run)`;
 
+/** A tool's answer that says the call failed. */
+export const failed = (text: string): ToolAnswer => ({ text, isError: true });
+
 /** An engine tool's answer as an MCP tool's result. */
 export const toolResult = ({ text, isError }: ToolAnswer) => ({
 	content: [{ type: "text" as const, text }],

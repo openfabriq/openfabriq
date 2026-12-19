@@ -78,6 +78,8 @@ export interface FactoryEvent {
 	 * then counts as nobody's, even when it is a maintainer's.
 	 */
 	fromUntrustedRun?: boolean;
+	/** A manual run: how it was asked, with `openfabriq run`, over MCP or from the studio. */
+	via?: "cli" | "mcp" | "studio";
 	at: string;
 }
 

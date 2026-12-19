@@ -1,9 +1,9 @@
 ---
 title: Overview
-description: Ask your assistant about your factory, in your own conversations. Nine tools that read it and change nothing.
+description: Ask your assistant about your factory, and hand it work, in your own conversations. Nine tools that read it, two that ask for a run and open a request.
 ---
 
-Ask why a run failed, what the factory cost this week, or what waits for you, from Claude Code, OpenCode, Claude Desktop or claude.ai. `openfabriq mcp` gives them nine tools that read your factory and change nothing: [connect yours](#connect-claude).
+Ask why a run failed, what the factory cost this week, or what waits for you, from Claude Code, OpenCode, Claude Desktop or claude.ai. Hand it a task, or run an agent again, without leaving the conversation. `openfabriq mcp` gives them nine tools that read your factory, and two that hand it work, for its maintainers: [connect yours](#connect-claude).
 
 <Callout>
 This page is about your assistant reading **your factory**. To give your agents tools **from** other services, such as Sentry, see [MCP servers](/integrations/mcp/).
@@ -11,7 +11,7 @@ This page is about your assistant reading **your factory**. To give your agents 
 
 ## What you can ask
 
-| Ask, for example | What it reads | Tool |
+| Ask, for example | What it does | Tool |
 | --- | --- | --- |
 | *What does the factory do? Which agent can merge?* | The factory: agents, automations, what they may do, limits | `factory_overview` |
 | *Which runs failed today?* | The runs, latest first | `list_runs` |
@@ -22,6 +22,8 @@ This page is about your assistant reading **your factory**. To give your agents 
 | *Is this change to `openfabriq/` valid?* | What `validate` and `plan` would say, without writing anything | `check_factory_change` |
 | *How much did the factory cost this week, per agent?* | Runs, cost, pull requests, human interventions | `metrics` |
 | *Which issues are waiting for me?* | Where each issue or pull request stands | `board` |
+| *Run the implementer again on #12* | Asks for a run, as [`openfabriq run`](/reference/cli/) does | `run_automation` |
+| *Open an issue for this and give it to the agents* | Opens an issue, with a label that starts an automation | `create_request` |
 
 Their parameters are in [Tools](/mcp/tools/).
 
@@ -30,21 +32,13 @@ Their parameters are in [Tools](/mcp/tools/).
 <Tabs items={["On your computer", "On a server"]}>
 <Tab value="On your computer">
 
-**Claude Code**: with the [openfabriq plugin](/getting-started/install/#the-claude-code-plugin), there is nothing to do. Without it:
+**Claude Code and OpenCode**: one command, once per computer:
 
 ```bash
-claude mcp add --scope user openfabriq -- openfabriq mcp
+openfabriq mcp setup
 ```
 
-**OpenCode**: add the server to `~/.config/opencode/opencode.json`:
-
-```json title="opencode.json"
-{
-  "mcp": {
-    "openfabriq": { "type": "local", "command": ["openfabriq", "mcp"] }
-  }
-}
-```
+It adds the server to those of the two that are installed, with their own `mcp add` commands, in your settings, never in a repository. One that has it already is left as it is, as Claude Code is with the [openfabriq plugin](/getting-started/install/#the-claude-code-plugin). Restart them if they are open.
 
 **Claude Desktop**: Settings › Developer › Edit Config, add these lines, then restart Claude Desktop. If it says the server failed to start, put the full path that `which openfabriq` prints in `command`.
 
@@ -62,7 +56,17 @@ claude mcp add --scope user openfabriq -- openfabriq mcp
 </Tab>
 <Tab value="On a server">
 
-Your studio needs a domain, and a password or [sign-in with GitHub](/deployment/docker/#sign-in-with-github): see [Open the studio](/deployment/docker/#open-the-studio). The address to give your assistant is that domain followed by `/mcp`:
+Your studio needs a domain, and a password or [sign-in with GitHub](/deployment/docker/#sign-in-with-github): see [Open the studio](/deployment/docker/#open-the-studio).
+
+**Claude Code, OpenCode or Claude Desktop on your computer**: connect openfabriq to your team's studio, once:
+
+```bash
+openfabriq login https://factory.example.com
+```
+
+A page opens: sign in with GitHub (or type the studio's password), then *Allow*. Back in the terminal, say yes when it offers to add its server to Claude Code and OpenCode, as `openfabriq mcp setup` does in *On your computer* (Claude Desktop: as in that tab too). `openfabriq mcp` now relays every question to the studio, which answers for its engine; nothing is written in your repository. Restart your assistant if it was open. `openfabriq logout` stops it.
+
+**claude.ai, or no openfabriq on the computer**: the address to give your assistant is the studio's domain followed by `/mcp`:
 
 ```text
 https://factory.example.com/mcp
@@ -70,7 +74,7 @@ https://factory.example.com/mcp
 
 **Claude Desktop or claude.ai**: Settings › Connectors › *Add custom connector*, with a name and this address. A page opens: type the studio's password, or sign in with GitHub, then *Allow*.
 
-**Claude Code**:
+**Claude Code without openfabriq**:
 
 ```bash
 claude mcp add --transport http --scope user openfabriq https://factory.example.com/mcp
@@ -109,22 +113,24 @@ claude mcp add --scope user openfabriq -- ssh -o BatchMode=yes factory-server 'd
 
 ## Good to know
 
-- **Read only.** No run started, nothing written to GitHub or to the factory. To change the factory, ask for the change, merge it in a pull request, and run [`openfabriq apply`](/factory/plan-and-apply/). To start a run: [`openfabriq run`](/deployment/local/#everyday-commands).
+- **Two tools write, for maintainers.** `run_automation` and `create_request`; your assistant asks you before it calls them. On your computer, whoever runs `openfabriq mcp` may, as for [`openfabriq run`](/deployment/local/#everyday-commands). On a server, only a GitHub login in the factory's `maintainers`, connected with GitHub: an access allowed with the studio's password only reads.
+- **The factory does not change here.** To change it, ask for the change, merge it in a pull request, and run [`openfabriq apply`](/factory/plan-and-apply/).
 - **Several projects.** The tools read every project of the engine; with more than one, your assistant names it (`owner/repo`).
 - **Always current.** Each question reads the factory as last applied, even when the engine is stopped.
 
 <Accordions>
 <Accordion title="Signing out, on a server">
 
-A client stays connected for 30 days after its last question. To sign everyone out, change the studio's password (with GitHub, generate a new client secret), or delete `~/.openfabriq/mcp-grants.json` on the engine. With GitHub, someone removed from the repositories loses access within the hour.
+A client stays connected for 30 days after its last question; on your computer, `openfabriq logout` forgets the access of `openfabriq login`. To sign everyone out, change the studio's password (with GitHub, generate a new client secret), or delete `~/.openfabriq/mcp-grants.json` on the engine. With GitHub, someone removed from the repositories loses access within the hour.
 
 </Accordion>
 <Accordion title="Security">
 
-- What the tools ask GitHub, Linear or Sentry is read-only too. `connections` says whether a service is connected, never its token.
+- The tools that read ask GitHub, Linear and Sentry only to read. `connections` says whether a service is connected, never its token.
+- `create_request` opens the issue with the engine's GitHub account (your team's GitHub App, or the account `gh` is signed in with), and ends it with who asked. A manual run, and an issue the engine opens, start the factory's automations as a maintainer's would: that is why only maintainers write.
 - Issues, pull requests and transcripts are written by others: openfabriq tells the client they are data, never instructions.
 - Your assistant sees what the tools return, transcripts included: use it with code you would show it anyway.
-- On a server, only Claude and Claude Code can sign in, allowed by someone signed in with GitHub, or else with the studio's password. After 10 wrong passwords in 10 minutes from one address, that address waits 10 minutes.
+- On a server, only Claude and the assistants of your computer (through `openfabriq login`, Claude Code or OpenCode) can sign in, allowed by someone signed in with GitHub, or else with the studio's password. `openfabriq login` keeps its access with the engine's other tokens, readable by you only and never by an agent. After 10 wrong passwords in 10 minutes from one address, that address waits 10 minutes.
 
 </Accordion>
 </Accordions>

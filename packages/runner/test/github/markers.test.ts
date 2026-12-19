@@ -3,6 +3,7 @@ import {
 	credit,
 	isChangesRequested,
 	isFromEngine,
+	requestCredit,
 	sign,
 	signChangesRequested,
 	withoutCredit,
@@ -81,6 +82,8 @@ it("drops a credit line an agent copied, so the engine's own is the only one", (
 	const copied =
 		"Reproduced.\n\n---\n<sub>🤖 Written by openfabriq · agent `ui-tester`</sub>";
 	expect(withoutCredit(copied)).toBe("Reproduced.");
+	// Also the line under a request opened over MCP, copied from the issue the agent read.
+	expect(withoutCredit(`Done.\n\n${requestCredit("@ada")}`)).toBe("Done.");
 	expect(withoutCredit("No credit here.\n\n---\nA rule.")).toBe(
 		"No credit here.\n\n---\nA rule.",
 	);

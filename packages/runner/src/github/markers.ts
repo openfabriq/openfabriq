@@ -16,7 +16,10 @@ const unsigned = (body: string) =>
 /** The line crediting openfabriq, copied by an agent from the comments it read: the engine adds its own. */
 export const withoutCredit = (body: string) =>
 	body
-		.replace(/\s*(?:-{3,}\s*)?<sub>🤖 Written by [^\n]*?<\/sub>/g, "")
+		.replace(
+			/\s*(?:-{3,}\s*)?<sub>🤖 (?:Written|Opened) by [^\n]*?<\/sub>/g,
+			"",
+		)
 		.trimEnd();
 
 export const sign = (body: string, runId: string, untrusted = false) =>
@@ -78,3 +81,7 @@ export function credit(by: {
 		`run \`${by.runId}\``,
 	].join(" · ")}</sub>`;
 }
+
+/** The line under an issue a person asked for over MCP: openfabriq opened it, for whom. */
+export const requestCredit = (askedBy: string) =>
+	`---\n<sub>🤖 Opened by [openfabriq](${PROJECT}) over MCP · asked by ${askedBy}</sub>`;

@@ -97,15 +97,16 @@ export interface ConnectorGitHub {
 
 /**
  * The connector on the studio's domain: `/mcp` for Claude, behind OAuth allowed by a person signed
- * in with GitHub, or else by the studio's password. Read only: `/mcp` serves the tools of
- * `openfabriq mcp`.
+ * in with GitHub, or else by the studio's password. `/mcp` serves the tools of `openfabriq mcp`;
+ * those that write answer only a maintainer signed in with GitHub.
  */
 export function connectorRoutes(deps: {
 	password?: string | undefined;
 	github?: ConnectorGitHub | undefined;
 	url: URL;
 	failures: ReturnType<typeof failedLogins>;
-	server: () => ReturnType<typeof factoryMcpServer>;
+	/** The MCP server for one message, with who allowed the access: their GitHub login, if any. */
+	server: (login?: string) => ReturnType<typeof factoryMcpServer>;
 	grantsPath: string;
 	now?: () => number;
 }): Record<string, WriteRoute> {
@@ -129,7 +130,11 @@ export function connectorRoutes(deps: {
 		/** Signed in with GitHub: the page asks only for the click. */
 		login?: string,
 	) => {
-		const asks = `${target} asks to read this engine's factories: their runs, transcripts, numbers and board. It changes nothing.`;
+		const reads = `${target} asks to read this engine's factories: their runs, transcripts, numbers and board.`;
+		// Only a GitHub login may write: a factory's maintainers ask for runs and open requests.
+		const asks = deps.github
+			? `${reads} A factory's maintainers can also ask for its runs and open requests.`
+			: `${reads} It changes nothing.`;
 		const form: SignInForm = !deps.github
 			? {
 					action: "/oauth/authorize",
@@ -188,7 +193,7 @@ export function connectorRoutes(deps: {
 					res,
 					plainPage(
 						400,
-						"This sign-in has expired: connect again from Claude.",
+						"This sign-in has expired: connect again from your assistant.",
 					),
 				);
 			const login = await deps.github?.session(req, res);
@@ -200,7 +205,7 @@ export function connectorRoutes(deps: {
 		if (!target || !clientId)
 			return send(
 				res,
-				plainPage(400, "This sign-in link does not come from Claude."),
+				plainPage(400, "This sign-in link does not come from an assistant."),
 			);
 		const state = q.get("state");
 		const refuse = (error: string) =>
@@ -236,7 +241,10 @@ export function connectorRoutes(deps: {
 		if (!asked)
 			return send(
 				res,
-				plainPage(400, "This sign-in has expired: connect again from Claude."),
+				plainPage(
+					400,
+					"This sign-in has expired: connect again from your assistant.",
+				),
 			);
 		if (deps.github) {
 			const login = await deps.github.session(req, res);
@@ -306,7 +314,7 @@ export function connectorRoutes(deps: {
 			if (!grant) return send(res, oauthError("invalid_grant"));
 			// Removed from the repositories on GitHub: Claude loses the access within the hour.
 			if (deps.github) {
-				const login = grants.loginOf(grant, now());
+				const login = grants.find(grant, now())?.login;
 				if (!login || !(await deps.github.writer(login)))
 					return send(res, oauthError("invalid_grant"));
 			}
@@ -331,7 +339,7 @@ export function connectorRoutes(deps: {
 				res,
 				oauthError(
 					"invalid_redirect_uri",
-					"Only Claude and Claude Code can connect.",
+					"Only Claude and the assistants of this computer can connect.",
 				),
 			);
 		// Nothing is kept: the authorization checks the address again.
@@ -353,8 +361,9 @@ export function connectorRoutes(deps: {
 		if (req.headers.origin !== undefined && req.headers.origin !== urls.issuer)
 			return send(res, jsonAnswer(403, { error: "Unexpected Origin." }));
 		const bearer = /^Bearer (\S+)$/i.exec(req.headers.authorization ?? "")?.[1];
-		const grant = bearer && readAccess(key, bearer, now());
-		if (!grant || !grants.has(grant, now()))
+		const id = bearer && readAccess(key, bearer, now());
+		const grant = id ? grants.find(id, now()) : undefined;
+		if (!grant)
 			return send(res, {
 				status: 401,
 				headers: {
@@ -377,7 +386,7 @@ export function connectorRoutes(deps: {
 				}),
 			);
 		if (!("method" in message)) return send(res, { status: 202, headers: {} });
-		const answered = await answerMessage(deps.server(), message);
+		const answered = await answerMessage(deps.server(grant.login), message);
 		send(
 			res,
 			answered ? jsonAnswer(200, answered) : { status: 202, headers: {} },

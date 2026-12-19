@@ -15,14 +15,16 @@ import { type RunRecord, readRuns } from "../state/journal.js";
 import { projectDir, readAppliedFactory } from "../state/projects.js";
 import { loadQueue, type QueuedRun, queuedRun } from "./queue.js";
 
-/** A manual run, asked with `openfabriq run`, waiting for the engine to take it. */
+/** A manual run, asked with `openfabriq run` or over MCP, waiting for the engine to take it. */
 export interface RunRequest {
 	id: string;
 	automation: string;
 	number?: number;
 	isPullRequest: boolean;
-	/** Who asked: the git user name of the machine. */
+	/** Who asked: the git user name of the machine, or the GitHub login of a remote MCP access. */
 	by: string;
+	/** How it was asked; absent from the requests written before it. */
+	via?: FactoryEvent["via"];
 	at: string;
 }
 
@@ -53,6 +55,65 @@ function readRequests(repository: string): [file: string, RunRequest][] {
 const waiting = (repository: string): string[] =>
 	readRequests(repository).map(([, request]) => request.automation);
 
+/** Whether the same automation on the same subject (or the whole repository) waits, is queued or runs. */
+function alreadyAsked(
+	repository: string,
+	automation: string,
+	number?: number,
+	isPullRequest = false,
+): boolean {
+	const same = (name: string, n?: number, pull = false) =>
+		name === automation &&
+		n === number &&
+		(n === undefined || pull === isPullRequest);
+	const { queued, running } = loadQueue(repository);
+	return (
+		readRequests(repository).some(([, r]) =>
+			same(r.automation, r.number, r.isPullRequest),
+		) ||
+		[...queued, ...running].some((r) =>
+			same(r.automation, r.number, r.event.isPullRequest),
+		)
+	);
+}
+
+/** What `openfabriq run` and the MCP server answer once a manual run is asked. */
+export const askedText = (repository: string, request: RunRequest) =>
+	`Asked: a manual run of ${request.automation} on ${repository}${request.number === undefined ? "" : `, ${request.isPullRequest ? "PR" : "issue"} #${request.number}`}. "openfabriq start" takes it within a minute; follow it in the studio, under Runs.`;
+
+/**
+ * Asks the engine for a manual run of an applied automation, for `openfabriq run` and the MCP
+ * server alike: the request written, or why none is. The same automation on the same subject,
+ * already asked, queued or running, is refused: a client that asks twice pays for one run.
+ */
+export function askManualRun(
+	repository: string,
+	automation: Automation,
+	asked: Pick<RunRequest, "number" | "isPullRequest" | "by"> &
+		Required<Pick<RunRequest, "via">>,
+	now = new Date(),
+): RunRequest | string {
+	const request: RunRequest = {
+		id: randomUUID(),
+		automation: automation.name,
+		...asked,
+		at: now.toISOString(),
+	};
+	const event = manualEvent(automation, request);
+	if (typeof event === "string") return event;
+	if (
+		alreadyAsked(repository, automation.name, asked.number, asked.isPullRequest)
+	) {
+		const on =
+			asked.number === undefined
+				? ""
+				: ` on ${asked.isPullRequest ? "pull request" : "issue"} #${asked.number}`;
+		return `${automation.name} is already asked, queued or running${on}: follow it in the studio, under Runs.`;
+	}
+	requestRun(repository, request);
+	return request;
+}
+
 /** The engine's own automations a person can run from the studio, and whether the factory turns each on. */
 const ENGINE_RUNS = {
 	[WIKI]: (factory: Factory) => Boolean(factory.wiki),
@@ -71,17 +132,13 @@ export function requestEngineRun(
 ): "asked" | "busy" | "off" {
 	const factory = readAppliedFactory(repository);
 	if (!factory || !ENGINE_RUNS[automation](factory)) return "off";
-	const { queued, running } = loadQueue(repository);
-	if (
-		waiting(repository).includes(automation) ||
-		[...queued, ...running].some((r) => r.automation === automation)
-	)
-		return "busy";
+	if (alreadyAsked(repository, automation)) return "busy";
 	requestRun(repository, {
 		id: randomUUID(),
 		automation,
 		isPullRequest: false,
 		by: "studio",
+		via: "studio",
 		at: now.toISOString(),
 	});
 	return "asked";
@@ -142,6 +199,7 @@ export function manualEvent(
 	const base = {
 		key: `manual:${request.id}`,
 		actor: request.by,
+		...(request.via ? { via: request.via } : {}),
 		at: request.at,
 	};
 	// Only the engine's wiki, on demand, has no trigger: it runs on the whole repository.

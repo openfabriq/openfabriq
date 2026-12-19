@@ -41,10 +41,13 @@ description: "Every openfabriq command: write, check and apply a factory, run it
 | --- | --- |
 | `openfabriq start [folder] [--interval s] [--port n]` | Watches and runs every applied factory, and serves the studio at the address it prints. See [its options and limits](#start-options-and-limits). `Ctrl-C` stops it |
 | `openfabriq status` | Lists the runs in progress, waiting and recent |
-| `openfabriq run <automation> [--issue n \| --pr n] [--project owner/repo]` | Asks `start` to run an automation now. Only one with a GitHub event or a `schedule` in `when`, not one that starts only from Slack, Linear, Sentry or a webhook. `--issue` or `--pr` when it starts on one, neither when it runs on the whole repository |
+| `openfabriq run <automation> [--issue n \| --pr n] [--project owner/repo]` | Asks `start` to run an automation now. Only one with a GitHub event or a `schedule` in `when`, not one that starts only from Slack, Linear, Sentry or a webhook. `--issue` or `--pr` when it starts on one, neither when it runs on the whole repository. Refused while the same automation on the same subject is already asked, queued or running |
 | `openfabriq run wiki` | Generates or updates the [wiki](/factory/wiki/) now |
 | `openfabriq run learning` | Runs a batch of [learning](/factory/learning/) now |
-| `openfabriq mcp` | Serves the factories, their runs, numbers and board, read only, to an MCP client such as Claude Code or Claude Desktop, over stdio. See [MCP server](/mcp/overview/) |
+| `openfabriq mcp` | Serves the factories, their runs, numbers and board to an MCP client such as Claude Code, OpenCode or Claude Desktop, over stdio, and two tools that ask for a run and open a request. After `openfabriq login`, relays to your team's studio instead. See [MCP server](/mcp/overview/) |
+| `openfabriq mcp setup` | Adds `openfabriq mcp` to Claude Code and OpenCode, those installed that lack it, with their own `mcp add` commands, in your settings and never in a repository. See [Connect your assistant](/mcp/overview/#connect-claude) |
+| `openfabriq login <studio>` | Connects this machine to your team's studio, its https address, with GitHub or its password: `openfabriq mcp` then relays to it. Then, after a yes, does what `openfabriq mcp setup` does. See [Connect your assistant](/mcp/overview/#connect-claude) |
+| `openfabriq logout` | Forgets that access: `openfabriq mcp` serves the projects applied on this machine again |
 | `openfabriq update` | Installs the latest openfabriq with npm, or `brew upgrade` when Homebrew installed it. From the sources or in Docker, says how to update instead. `start` prints a line when a new version is out |
 
 <Accordions>

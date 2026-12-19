@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Automation, type Factory, loadFactory } from "@openfabriq/core";
 import { beforeEach, expect, it } from "vitest";
+import { queuedRun, saveQueue } from "../../src/engine/queue.js";
 import {
+	askManualRun,
 	engineRun,
 	manualEvent,
 	manualRuns,
@@ -12,6 +14,7 @@ import {
 	takeRequests,
 } from "../../src/engine/requests.js";
 import { readFactoryFolder } from "../../src/files.js";
+import { baseRecord } from "../../src/run/record.js";
 import { appendRun, type RunRecord } from "../../src/state/journal.js";
 import { writeApplied } from "../../src/state/projects.js";
 
@@ -91,6 +94,68 @@ it("explains what a manual run needs", () => {
 		),
 	).toBe(
 		"chat only starts from Slack, Linear, Sentry or a webhook: it cannot be run manually",
+	);
+});
+
+it("asks for a manual run with who asked and how, and nothing when the automation cannot run so", () => {
+	const asked = { by: "octocat", via: "mcp" as const };
+	expect(
+		askManualRun(REPO, automation("implement-ready-issues"), {
+			...asked,
+			number: 12,
+			isPullRequest: false,
+		}),
+	).toMatchObject({
+		automation: "implement-ready-issues",
+		number: 12,
+		by: "octocat",
+		via: "mcp",
+	});
+	expect(
+		askManualRun(REPO, automation("implement-ready-issues"), {
+			...asked,
+			isPullRequest: false,
+		}),
+	).toBe("implement-ready-issues starts on an issue: pass --issue <number>");
+	// The run's record says who asked and how, for the studio.
+	const [taken] = manualRuns(REPO, () => factory as Factory);
+	if (!taken || !("run" in taken)) throw new Error("no run");
+	expect(baseRecord(taken.run, factory, "")).toMatchObject({
+		manual: "octocat",
+		via: "mcp",
+	});
+	expect(takeRequests(REPO).map((r) => [r.number, r.by, r.via])).toEqual([
+		[12, "octocat", "mcp"],
+	]);
+});
+
+it("asks for a manual run once: the same automation on the same subject waits for the one asked, queued or running", () => {
+	const implement = automation("implement-ready-issues");
+	const on12 = {
+		number: 12,
+		isPullRequest: false,
+		by: "Ada",
+		via: "cli" as const,
+	};
+	expect(typeof askManualRun(REPO, implement, on12)).toBe("object");
+	const busy =
+		"implement-ready-issues is already asked, queued or running on issue #12: follow it in the studio, under Runs.";
+	expect(askManualRun(REPO, implement, on12)).toBe(busy);
+	// Another subject is another run.
+	expect(typeof askManualRun(REPO, implement, { ...on12, number: 13 })).toBe(
+		"object",
+	);
+	takeRequests(REPO);
+	const event = manualEvent(implement, request({ number: 12 }));
+	if (typeof event === "string") throw new Error(event);
+	saveQueue(REPO, { queued: [], running: [queuedRun(REPO, implement, event)] });
+	expect(askManualRun(REPO, implement, on12)).toBe(busy);
+	saveQueue(REPO, { queued: [], running: [] });
+	expect(typeof askManualRun(REPO, implement, on12)).toBe("object");
+	const whole = { isPullRequest: false, by: "Ada", via: "cli" as const };
+	expect(typeof askManualRun(REPO, nightly, whole)).toBe("object");
+	expect(askManualRun(REPO, nightly, whole)).toBe(
+		"nightly is already asked, queued or running: follow it in the studio, under Runs.",
 	);
 });
 

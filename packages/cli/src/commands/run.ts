@@ -1,8 +1,7 @@
 // openfabriq run <automation> [--issue n | --pr n] [--project owner/repo]: asks the
 // engine of "openfabriq start" for a manual run. It runs nothing itself.
 
-import { randomUUID } from "node:crypto";
-import { manualEvent, requestRun } from "@openfabriq/runner";
+import { askedText, askManualRun } from "@openfabriq/runner";
 import type { CommandLine } from "../args.js";
 import { findAppliedProjects, gitConfig } from "../projects.js";
 import type { CommandResult } from "../result.js";
@@ -64,27 +63,24 @@ export function runManually(
 			output: `"${name}" is in ${found.map((f) => f.repository).join(" and ")}: pass --project owner/repo.`,
 		};
 
-	const request = {
-		id: randomUUID(),
-		automation: name,
-		...(number !== undefined ? { number } : {}),
-		isPullRequest: options.pr !== undefined,
-		by,
-		at: now.toISOString(),
-	};
-	const event = manualEvent(first.found, request);
-	if (typeof event === "string") return { code: 1, output: event };
-	requestRun(first.repository, request);
-	const on =
-		number === undefined ? "" : `, ${options.pr ? "PR" : "issue"} #${number}`;
-	return {
-		code: 0,
-		output: `Asked: a manual run of ${name} on ${first.repository}${on}. "openfabriq start" takes it within a minute; follow it in the studio, under Runs.`,
-	};
+	const result = askManualRun(
+		first.repository,
+		first.found,
+		{
+			...(number !== undefined ? { number } : {}),
+			isPullRequest: options.pr !== undefined,
+			by,
+			via: "cli",
+		},
+		now,
+	);
+	return typeof result === "string"
+		? { code: 1, output: result }
+		: { code: 0, output: askedText(first.repository, result) };
 }
 
 /** Who asks for the run: the git user of this machine. */
-const gitUserName = () =>
+export const gitUserName = () =>
 	gitConfig("user.name").then(
 		(name) => name || "someone",
 		() => "someone",

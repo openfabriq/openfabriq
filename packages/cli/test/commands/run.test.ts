@@ -28,7 +28,7 @@ it("asks the engine for a manual run", () => {
 		`Asked: a manual run of nightly on ${REPO}. "openfabriq start" takes it within a minute; follow it in the studio, under Runs.`,
 	);
 	expect(takeRequests(REPO)).toMatchObject([
-		{ automation: "nightly", isPullRequest: false, by: "Ada" },
+		{ automation: "nightly", isPullRequest: false, by: "Ada", via: "cli" },
 	]);
 	expect(
 		runManually("implement-ready-issues", { issue: "12" }, "Ada", NOW).code,
@@ -36,6 +36,16 @@ it("asks the engine for a manual run", () => {
 	expect(takeRequests(REPO)).toMatchObject([
 		{ automation: "implement-ready-issues", number: 12, isPullRequest: false },
 	]);
+});
+
+it("asks once: a second run of the same automation waits for the first", () => {
+	expect(runManually("nightly", {}, "Ada", NOW).code).toBe(0);
+	expect(runManually("nightly", {}, "Ada", NOW)).toEqual({
+		code: 1,
+		output:
+			"nightly is already asked, queued or running: follow it in the studio, under Runs.",
+	});
+	expect(takeRequests(REPO)).toHaveLength(1);
 });
 
 it("says what is missing, and asks nothing", () => {

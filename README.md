@@ -198,7 +198,9 @@ The relay is a small server you deploy once, on a free Cloudflare account (`open
 | `openfabriq start` | Runs every applied factory and serves the studio |
 | `openfabriq status` | Lists runs in progress, waiting and recent |
 | `openfabriq run <automation>` | Asks the running `openfabriq start` to run an automation now, on `--issue n` or `--pr n` |
-| `openfabriq mcp` | Serves the factories, runs, numbers and board, read only, to an MCP client such as Claude Code, OpenCode or Claude Desktop |
+| `openfabriq mcp` | Serves the factories, runs, numbers and board to an MCP client such as Claude Code, OpenCode or Claude Desktop, and two tools that ask for a run and open a request; after `openfabriq login`, relays to your team's studio |
+| `openfabriq mcp setup` | Adds `openfabriq mcp` to Claude Code and OpenCode, with their own commands |
+| `openfabriq login <studio>` / `logout` | Connects this machine to your team's studio, then offers `mcp setup`; or forgets it |
 | `openfabriq connect <github\|relay\|slack\|linear\|sentry\|webhook>` | Creates your team's GitHub App for the engine, or connects a service through the relay |
 | `openfabriq secret set <NAME>` | Stores a secret the factory declares, on this machine only |
 | `openfabriq update` | Installs the latest version |

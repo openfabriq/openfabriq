@@ -8,7 +8,7 @@ import {
 	readSync,
 } from "node:fs";
 import { join } from "node:path";
-import type { Runtime, SourceKind } from "@openfabriq/core";
+import type { FactoryEvent, Runtime, SourceKind } from "@openfabriq/core";
 import { jsonLines } from "../files.js";
 import type { Outcome } from "../run/outputs/review.js";
 import { listProjects, projectDir } from "./projects.js";
@@ -32,8 +32,10 @@ export interface RunRecord {
 	isPullRequest: boolean;
 	/** A schedule's planned time: later than queuedAt's minute when it was caught up. */
 	scheduledFor?: string;
-	/** Who asked for a manual run, with `openfabriq run`. */
+	/** Who asked for a manual run: a git user name, or a GitHub login over MCP. */
 	manual?: string;
+	/** How the manual run was asked; absent from the runs recorded before it. */
+	via?: FactoryEvent["via"];
 	/** Who requested the changes a run on pull_request.changes_requested answers: learning counts only a maintainer's. */
 	requestedBy?: string;
 	title?: string;

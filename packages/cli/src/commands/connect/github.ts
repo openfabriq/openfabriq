@@ -3,14 +3,14 @@ import { createServer, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import {
 	errorText,
-	exec,
+	type exec,
 	githubApp,
 	readSecrets,
 	secretsPath,
 	writeSecrets,
 } from "@openfabriq/runner";
 import type { CommandResult } from "../../result.js";
-import { type ConnectDeps, RESTART_START } from "./shared.js";
+import { type ConnectDeps, openInBrowser, RESTART_START } from "./shared.js";
 
 // openfabriq connect github: creates the team's own GitHub App from a manifest, saves its key on
 // this machine, then opens its install page. The engine then works as that app, with a token per
@@ -159,10 +159,7 @@ export async function connectGithub(
 				`Opening ${origin}/ : it sends the app's manifest to GitHub. Check the name, then "Create GitHub App". Waiting up to 10 minutes...`,
 			].join("\n"),
 		);
-		await (deps.exec ?? exec)(
-			process.platform === "darwin" ? "open" : "xdg-open",
-			[`${origin}/`],
-		).catch(() => undefined);
+		await openInBrowser(`${origin}/`, deps.exec);
 		const timeout = new Promise<undefined>((resolve) => {
 			timer = setTimeout(
 				() => resolve(undefined),

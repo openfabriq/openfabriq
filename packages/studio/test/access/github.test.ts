@@ -9,6 +9,7 @@ import {
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { factoryMcpServer } from "@openfabriq/runner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	cookieValue,
@@ -383,13 +384,16 @@ it("reads one cookie among several", () => {
 
 describe("the connector with GitHub", () => {
 	/** Signed in when the request says so; may still write while `writer` says so. */
-	async function connector(writer = async (_login: string) => true) {
+	async function connector(
+		writer = async (_login: string) => true,
+		server: (login?: string) => ReturnType<typeof factoryMcpServer> = () => {
+			throw new Error("no MCP call in this test");
+		},
+	) {
 		const routes = connectorRoutes({
 			url: new URL(ORIGIN),
 			failures: failedLogins(),
-			server: () => {
-				throw new Error("no MCP call in these tests");
-			},
+			server,
 			grantsPath: join(
 				mkdtempSync(join(tmpdir(), "openfabriq-grants-")),
 				"g.json",
@@ -449,6 +453,43 @@ describe("the connector with GitHub", () => {
 		expect(new URL(allowed.headers.location ?? "").origin).toBe(
 			"https://claude.ai",
 		);
+	});
+
+	it("serves /mcp for the login that allowed the access", async () => {
+		const logins: (string | undefined)[] = [];
+		const call = await connector(undefined, (login) => {
+			logins.push(login);
+			return factoryMcpServer();
+		});
+		const page = await call(`/oauth/authorize?${query}`);
+		const request = /request%3D([^"&]+)"/.exec(page.text)?.[1] ?? "";
+		const allowed = await call("/oauth/authorize", {
+			...form({ request }),
+			headers: { ...form({ request }).headers, cookie: "signed=in" },
+		});
+		const code =
+			new URL(allowed.headers.location ?? "").searchParams.get("code") ?? "";
+		const token = await call("/oauth/token", {
+			method: "POST",
+			headers: { "content-type": "application/x-www-form-urlencoded" },
+			body: new URLSearchParams({
+				grant_type: "authorization_code",
+				code,
+				code_verifier: VERIFIER,
+				redirect_uri: CALLBACK,
+				client_id: "client-1",
+			}).toString(),
+		});
+		const listed = await call("/mcp", {
+			method: "POST",
+			headers: {
+				authorization: `Bearer ${JSON.parse(token.text).access_token}`,
+				"content-type": "application/json",
+			},
+			body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+		});
+		expect(listed.status).toBe(200);
+		expect(logins).toEqual(["octocat"]);
 	});
 
 	it("stops renewing Claude's access once the person lost theirs on GitHub", async () => {

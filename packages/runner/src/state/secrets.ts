@@ -40,6 +40,13 @@ export interface Secrets {
 	 * claude-gateway", or OPENFABRIQ_CLAUDE_GATEWAY_URL and OPENFABRIQ_CLAUDE_GATEWAY_KEY, which win.
 	 */
 	claude_gateway?: { url: string; api_key?: string };
+	/** "openfabriq login": the team's studio that "openfabriq mcp" relays to, and its OAuth access. */
+	studio_login?: {
+		studio: string;
+		client_id: string;
+		access_token: string;
+		refresh_token: string;
+	};
 }
 
 const ENV: [keyof Secrets, string, string][] = [

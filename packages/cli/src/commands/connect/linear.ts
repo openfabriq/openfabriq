@@ -1,9 +1,10 @@
 import { setTimeout as wait } from "node:timers/promises";
-import { errorText, exec, linearQuery } from "@openfabriq/runner";
+import { errorText, linearQuery } from "@openfabriq/runner";
 import type { CommandResult } from "../../result.js";
 import {
 	connectedRelay,
 	NO_RELAY,
+	openInBrowser,
 	RESTART_START,
 	type RelayDeps,
 	relayCall,
@@ -73,10 +74,7 @@ export async function connectLinear(deps: RelayDeps): Promise<CommandResult> {
 			`Opening ${authorizeUrl}\nA Linear admin must accept the install. Waiting up to 5 minutes...`,
 		);
 		// The address is printed above: without a browser, it can be opened by hand.
-		await (deps.exec ?? exec)(
-			process.platform === "darwin" ? "open" : "xdg-open",
-			[authorizeUrl],
-		).catch(() => undefined);
+		await openInBrowser(authorizeUrl, deps.exec);
 		const installed = await waitForInstall(relay, deps, seen);
 		if (!installed)
 			return {

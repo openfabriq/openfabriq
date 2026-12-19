@@ -245,7 +245,7 @@ describe("signing in", () => {
 		const code = await send(
 			`/oauth/authorize?${authorizeQuery({ redirect_uri: "http://127.0.0.1:4000/callback" })}`,
 		);
-		expect(code.text).toContain("Claude Code on this computer");
+		expect(code.text).toContain("An assistant on this computer");
 	});
 
 	it("never sends a code to an address outside Claude's", async () => {
@@ -371,6 +371,21 @@ describe("tokens", () => {
 		expect(
 			JSON.parse(board.text).result.tools.map((t: { name: string }) => t.name),
 		).toContain("board");
+	});
+
+	it("reads only with an access allowed by the password: it has no login", async () => {
+		const { body } = await exchange((await codeFor()).code);
+		const listed = await mcp(body.access_token, {
+			jsonrpc: "2.0",
+			id: 1,
+			method: "tools/list",
+		});
+		const names = JSON.parse(listed.text).result.tools.map(
+			(t: { name: string }) => t.name,
+		);
+		expect(names).toContain("list_runs");
+		expect(names).not.toContain("run_automation");
+		expect(names).not.toContain("create_request");
 	});
 
 	it("takes a code once, with its verifier, for its address and client", async () => {

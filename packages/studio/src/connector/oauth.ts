@@ -53,8 +53,9 @@ export function authorizationServer(studio: URL) {
 }
 
 /**
- * Who a redirect address gives the access to: Claude's callback, or Claude Code's loopback on
- * any port. Undefined for any other address, so a crafted link cannot send the code elsewhere.
+ * Who a redirect address gives the access to: Claude's callback, or a loopback on any port, where
+ * Claude Code, OpenCode and "openfabriq login" wait. Undefined for any other address, so a
+ * crafted link cannot send the code elsewhere.
  */
 export function redirectTarget(uri: string): string | undefined {
 	if (uri === CLAUDE_CALLBACK) return "Claude";
@@ -65,18 +66,18 @@ export function redirectTarget(uri: string): string | undefined {
 		!url.username &&
 		!url.password &&
 		!url.hash;
-	return loopback ? "Claude Code on this computer" : undefined;
+	return loopback ? "An assistant on this computer" : undefined;
 }
 
 const VERIFIER = /^[A-Za-z0-9._~-]{43,128}$/;
 
+/** PKCE with S256: the challenge sent with the authorization, from the verifier kept for the token. */
+export const pkceChallenge = (verifier: string) =>
+	createHash("sha256").update(verifier).digest("base64url");
+
 /** PKCE with S256: the verifier hashes to the challenge sent with the authorization. */
 export const pkceMatches = (verifier: string, challenge: string): boolean =>
-	VERIFIER.test(verifier) &&
-	sameText(
-		createHash("sha256").update(verifier).digest("base64url"),
-		challenge,
-	);
+	VERIFIER.test(verifier) && sameText(pkceChallenge(verifier), challenge);
 
 const sameText = (a: string, b: string) =>
 	a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));

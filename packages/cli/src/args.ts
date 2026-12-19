@@ -53,6 +53,7 @@ const REPORTS = [
 	"init",
 	"apply",
 	"connect",
+	"login",
 	"deploy",
 	"secret",
 	"skill",

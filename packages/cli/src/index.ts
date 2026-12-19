@@ -11,7 +11,9 @@ import { connectCommand } from "./commands/connect/index.js";
 import { deployCommand, githubRepository } from "./commands/deploy/coolify.js";
 import { doctorCommand } from "./commands/doctor.js";
 import { initCommand } from "./commands/init.js";
+import { loginCommand, logoutCommand } from "./commands/login.js";
 import { mcpCommand } from "./commands/mcp.js";
+import { mcpSetupCommand } from "./commands/mcp-setup.js";
 import {
 	checkPrerequisites,
 	commandNeedsClaude,
@@ -51,8 +53,13 @@ Commands:
   run <automation> [--issue n | --pr n] [--project owner/repo]
                            ask "start" to run an automation now (a manual run)
   status                   runs in progress, waiting and recent
-  mcp                      the factories, runs, numbers and board, read only, for an MCP
-                           client such as Claude Code or Claude Desktop (stdio)
+  mcp                      the factories, runs, numbers and board for an MCP client such as
+                           Claude Code, OpenCode or Claude Desktop (stdio); maintainers can also
+                           ask for runs and open requests; after "login", relays to the team's studio
+  mcp setup                add "openfabriq mcp" to Claude Code and OpenCode, with their own commands
+  login <studio>           connect this machine to your team's studio (its https address), with
+                           GitHub or its password: "mcp" then relays to it; then, after a yes, "mcp setup"
+  logout                   forget that access: "mcp" serves the projects applied here again
   connect github [--org name] [--workflows] [--url u]
                            create your team's GitHub App for the engine, instead of a person's
                            login or token: a token per repository; --workflows lets it push CI files;
@@ -98,6 +105,8 @@ const COMMANDS = [
 	"run",
 	"status",
 	"mcp",
+	"login",
+	"logout",
 	"connect",
 	"deploy",
 	"skill",
@@ -154,7 +163,21 @@ async function main(line: CommandLine): Promise<CommandResult> {
 		case "status":
 			return statusCommand();
 		case "mcp":
+			if (positionals[1] === "setup") return mcpSetupCommand();
+			// A mistyped word would start the server, which waits on stdin without a word.
+			if (positionals[1] !== undefined)
+				return {
+					code: 1,
+					output: `"mcp" takes "setup" or nothing, not "${positionals[1]}".`,
+				};
 			return mcpCommand();
+		case "login":
+			return loginCommand(positionals[1], {
+				print,
+				...(canAsk ? { confirm: terminalConfirm } : {}),
+			});
+		case "logout":
+			return logoutCommand();
 		case "update":
 			return updateCommand();
 		case "run":

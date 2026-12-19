@@ -10,7 +10,7 @@ import {
 	tokens,
 } from "../../lib/format.js";
 import type { RunRecord } from "../../lib/types.js";
-import { runtimeOf } from "./run-facts.js";
+import { manualRun, runtimeOf } from "./run-facts.js";
 
 /** Why a cost is marked: the runtime's own estimate, or no known price at all. */
 const COST_BASIS = {
@@ -57,7 +57,7 @@ export function Facts({
 			{run.manual && (
 				<Fact label="Started by">
 					{run.manual}
-					<span className="text-fg-3"> · manual run</span>
+					<span className="text-fg-3"> · {manualRun(run)}</span>
 				</Fact>
 			)}
 			{run.scheduledFor &&

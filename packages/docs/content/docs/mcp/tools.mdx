@@ -1,9 +1,9 @@
 ---
 title: Tools
-description: The nine read-only tools of openfabriq mcp, and what each one returns.
+description: The tools of openfabriq mcp: nine that read, two that write, and what each one returns.
 ---
 
-`openfabriq mcp` has nine read-only tools, the same as the studio's [chat](/studio/chat/). Each also takes `project`, the repository as `owner/repo`, which can be left out when the machine has a single project.
+`openfabriq mcp` has nine tools that read, the same as the studio's [chat](/studio/chat/), and two that write, which the chat does not have. Each also takes `project`, the repository as `owner/repo`, which can be left out when the machine has a single project.
 
 | Client | Tool names |
 | --- | --- |
@@ -21,6 +21,8 @@ description: The nine read-only tools of openfabriq mcp, and what each one retur
 | `check_factory_change` | What `validate` and `plan` would say about a change | `files` |
 | `metrics` | The studio overview's numbers | `period` |
 | `board` | Where each subject stands | |
+| `run_automation` | Writes: asks for a manual run | `automation`, `issue`, `pr` |
+| `create_request` | Writes: opens an issue | `title`, `body`, `label` |
 
 ## factory_overview
 
@@ -71,3 +73,13 @@ The numbers of the studio's [overview](/studio/overview/). `period` is `7d` (the
 ## board
 
 Each subject (issue, pull request or conversation) in its stage: `waiting`, `working`, `needs-you` (failed, handed to a human, or stopped at a cost limit) or `done`, with the agents that touched it in order. Then what each agent is doing now.
+
+## run_automation
+
+Asks the engine of `openfabriq start` for a run now, as [`openfabriq run`](/reference/cli/) does, with the same refusals: an automation the applied factory does not have, `issue` and `pr` together, one that starts only from Slack, Linear, Sentry or a webhook. It also refuses while the same automation on the same subject is already asked, queued or running, so a question sent twice costs one run. `issue` or `pr` when the automation starts on one, neither when it runs on the whole repository. The run's limits apply as for any run, and the studio shows who asked, *over MCP*.
+
+## create_request
+
+Opens an issue on the project's repository with the engine's GitHub account, and ends its body with a small line, as under the factory's pull requests: *🤖 Opened by openfabriq over MCP · asked by @login*. With `label`, one of the labels an automation of the factory starts on, such as the one that hands an issue to the agents; another label is refused, with the list. It returns the issue's number and address.
+
+Both are for the factory's maintainers: see [who may write](/mcp/overview/#good-to-know).

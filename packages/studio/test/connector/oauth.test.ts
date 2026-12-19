@@ -43,7 +43,7 @@ describe("redirectTarget", () => {
 			"http://localhost:3118/callback",
 			"http://127.0.0.1:50000/callback",
 		])
-			expect(redirectTarget(loopback)).toBe("Claude Code on this computer");
+			expect(redirectTarget(loopback)).toBe("An assistant on this computer");
 		for (const other of [
 			"https://claude.ai/api/mcp/auth_callback?x=1",
 			"https://claude.ai/other",
@@ -118,7 +118,7 @@ describe("grantsFile", () => {
 		const grants = grantsFile(file);
 		const id = grants.add(refreshHash(key, "r1"), "client", 0);
 		expect(statSync(file).mode & 0o777).toBe(0o600);
-		expect(grants.has(id, 0)).toBe(true);
+		expect(grants.find(id, 0)).toBeDefined();
 		const rotated = grants.rotate(
 			refreshHash(key, "r1"),
 			refreshHash(key, "r2"),
@@ -172,14 +172,14 @@ describe("grantsFile", () => {
 	it("drops a grant 30 days after its last use", () => {
 		const grants = grantsFile(path());
 		const id = grants.add(refreshHash(key, "r1"), "client", 0);
-		expect(grants.has(id, 30 * day - 1)).toBe(true);
-		expect(grants.has(id, 30 * day)).toBe(false);
+		expect(grants.find(id, 30 * day - 1)).toBeDefined();
+		expect(grants.find(id, 30 * day)).toBeUndefined();
 		expect(
 			grants.rotate(refreshHash(key, "r1"), refreshHash(key, "r2"), 30 * day),
 		).toBeUndefined();
 	});
 
 	it("starts empty without a file, or with one it cannot read", () => {
-		expect(grantsFile(path()).has("g", 0)).toBe(false);
+		expect(grantsFile(path()).find("g", 0)).toBeUndefined();
 	});
 });

@@ -32,6 +32,8 @@ export {
 	startable,
 } from "./engine/queue.js";
 export {
+	askedText,
+	askManualRun,
 	type EngineAutomation,
 	type EngineRun,
 	engineRun,

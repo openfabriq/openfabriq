@@ -1,4 +1,4 @@
-import { type exec, readSecrets } from "@openfabriq/runner";
+import { exec, readSecrets } from "@openfabriq/runner";
 import type { CommandResult } from "../../result.js";
 
 // What every "openfabriq connect <service>" shares: its prompts, passed in so the logic is tested
@@ -29,6 +29,12 @@ export interface RelayDeps extends ConnectDeps {
 	relayDir?: string;
 	signals?: Pick<NodeJS.Process, "once" | "off" | "exit">;
 }
+
+/** Opens a page in the browser; without one, nothing: the page's address is printed. */
+export const openInBrowser = (url: string, run: typeof exec = exec) =>
+	run(process.platform === "darwin" ? "open" : "xdg-open", [url]).catch(
+		() => undefined,
+	);
 
 /** The relay this machine is connected to, when it has both its address and its token. */
 export function connectedRelay(): { url: string; token: string } | undefined {
