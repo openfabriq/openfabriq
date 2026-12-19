@@ -159,6 +159,8 @@ export interface Factory {
 	signature?: false;
 	/** `false`: the engine no longer answers mentions of @openfabriq on the pull requests its agents opened. */
 	answerMentions?: false;
+	/** `false`: assistants only read through openfabriq's MCP server; they no longer ask for runs or open requests. */
+	mcpWrites?: false;
 	skills: string[];
 	/** Area → the skills of its skills/ folder, for its agents; absent when no area has any. */
 	areaSkills?: Record<string, string[]>;

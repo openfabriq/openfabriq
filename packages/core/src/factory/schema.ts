@@ -245,6 +245,13 @@ export const FactoryShape = {
 				"is true or false; false: the engine no longer answers mentions of @openfabriq on its pull requests",
 		})
 		.optional(),
+	// On by default: the maintainers' assistants ask for runs and open requests over MCP (write-tools.ts).
+	mcp_writes: z
+		.boolean({
+			error:
+				"is true or false; false: assistants only read through openfabriq's MCP server, and no longer ask for runs or open requests",
+		})
+		.optional(),
 	// On by default: a line under what the factory writes on GitHub says openfabriq wrote it.
 	signature: z
 		.boolean({

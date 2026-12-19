@@ -27,6 +27,10 @@ function askerOf(
 	factory: Factory,
 	caller: McpCaller,
 ): string | ToolAnswer {
+	if (factory.mcpWrites === false)
+		return failed(
+			`The factory of ${repository} turns off writing over MCP (mcp_writes: false in openfabriq/factory.yaml): assistants only read it. Run "openfabriq run" in a terminal, or open the issue on GitHub.`,
+		);
 	if (caller.on === "machine") return caller.by;
 	if (!includesName(factory.maintainers, caller.login))
 		return failed(

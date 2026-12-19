@@ -964,6 +964,22 @@ describe("signature", () => {
 	});
 });
 
+describe("mcp_writes", () => {
+	it("lets assistants write by default, turns off with false, and refuses any other word", () => {
+		const files = (yaml: string) =>
+			minimal("when: issue.opened\nagent: worker", {
+				"factory.yaml": `${FACTORY}${yaml}`,
+			});
+		const read = (yaml: string) => loadFactory(files(yaml)).factory?.mcpWrites;
+		expect(read("")).toBeUndefined();
+		expect(read("mcp_writes: true\n")).toBeUndefined();
+		expect(read("mcp_writes: false\n")).toBe(false);
+		expect(messages(files("mcp_writes: never\n"))).toEqual([
+			"factory.yaml: mcp_writes: is true or false; false: assistants only read through openfabriq's MCP server, and no longer ask for runs or open requests",
+		]);
+	});
+});
+
 describe("MCP servers", () => {
 	const SERVERS = `${FACTORY}mcp:\n  sentry:\n    url: https://mcp.sentry.dev/mcp\n    secret: MCP_SENTRY_TOKEN\n  test-db:\n    command: npx -y @modelcontextprotocol/server-postgres\n    secrets: [TEST_DATABASE_URL]\n`;
 	const withAgent = (header: string, yaml = SERVERS) =>

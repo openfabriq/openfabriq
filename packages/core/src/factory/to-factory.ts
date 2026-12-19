@@ -75,6 +75,7 @@ export function toFactory(
 		...(fields.answer_mentions === false
 			? { answerMentions: false as const }
 			: {}),
+		...(fields.mcp_writes === false ? { mcpWrites: false as const } : {}),
 		skills: [...read.layout.skillFolders.keys()]
 			.filter((folder) => folder.startsWith("skills/"))
 			.map((folder) => folder.slice("skills/".length)),

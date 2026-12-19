@@ -1,6 +1,6 @@
 ---
 title: Tools
-description: The tools of openfabriq mcp: nine that read, two that write, and what each one returns.
+description: "The tools of openfabriq mcp: nine that read, two that write, and what each one returns."
 ---
 
 `openfabriq mcp` has nine tools that read, the same as the studio's [chat](/studio/chat/), and two that write, which the chat does not have. Each also takes `project`, the repository as `owner/repo`, which can be left out when the machine has a single project.
@@ -82,4 +82,4 @@ Asks the engine of `openfabriq start` for a run now, as [`openfabriq run`](/refe
 
 Opens an issue on the project's repository with the engine's GitHub account, and ends its body with a small line, as under the factory's pull requests: *🤖 Opened by openfabriq over MCP · asked by @login*. With `label`, one of the labels an automation of the factory starts on, such as the one that hands an issue to the agents; another label is refused, with the list. It returns the issue's number and address.
 
-Both are for the factory's maintainers: see [who may write](/mcp/overview/#good-to-know).
+Both are for the factory's maintainers: see [who may write](/mcp/overview/#good-to-know). With `mcp_writes: false` in [`factory.yaml`](/factory/factory-yaml/), both refuse and say why: assistants then only read that factory.

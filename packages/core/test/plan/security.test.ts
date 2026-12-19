@@ -229,6 +229,21 @@ const cases: [
 		},
 	],
 	[
+		"writes over MCP",
+		sdlc(),
+		sdlc("mcp_writes: false\n"),
+		{
+			settings: [
+				"- mcp_writes: assistants only read through openfabriq's MCP server: they no longer ask for runs or open requests",
+			],
+		},
+		{
+			security: [
+				"+ mcp_writes: the maintainers' assistants ask for runs and open requests through openfabriq's MCP server",
+			],
+		},
+	],
+	[
 		"signature",
 		sdlc(),
 		sdlc("signature: false\n"),

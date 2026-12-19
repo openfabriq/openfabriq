@@ -42,6 +42,7 @@ commands:
 | `wiki` | The [wiki](/factory/wiki/): `true` keeps it in `wiki/`, refreshed on demand; or set `folder` and `refresh` (`manual` or `after_merge`) | `{ folder: docs/wiki, refresh: after_merge }` | Off |
 | `learning` | [Learning](/factory/learning/): `true` runs it each Monday at 08:00; or set its `schedule`, a cron | `true` | Off |
 | `answer_mentions` | `false` turns off the [answer to mentions](/factory/native-automations/#the-answer-to-mentions) | `false` | `true` |
+| `mcp_writes` | `false`: assistants such as Claude Code, OpenCode or claude.ai only read the factory through [openfabriq's MCP server](/mcp/overview/), and no longer ask for runs or open requests | `false` | `true` |
 
 ## Limits [#limits]
 

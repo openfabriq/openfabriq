@@ -13,17 +13,17 @@ This page is about your assistant reading **your factory**. To give your agents 
 
 | Ask, for example | What it does | Tool |
 | --- | --- | --- |
+| *Run the implementer again on #12* | Asks for a run, as [`openfabriq run`](/reference/cli/) does | `run_automation` |
+| *Open an issue for this and give it to the agents* | Opens an issue, with a label that starts an automation | `create_request` |
+| *Add an agent that reviews the pull requests* | Your assistant writes the change to `openfabriq/` and checks it as `validate` and `plan` would; you merge it in a pull request, then `openfabriq apply` | `check_factory_change` |
 | *What does the factory do? Which agent can merge?* | The factory: agents, automations, what they may do, limits | `factory_overview` |
 | *Which runs failed today?* | The runs, latest first | `list_runs` |
 | *Why did the last run fail?* | One run: its prompt, what the agent did, its outputs | `read_run` |
 | *When does the nightly audit run next?* | The scheduled automations | `schedules` |
 | *What does the wiki say about the deploy?* | The project's wiki | `read_wiki` |
 | *Why does Slack not answer?* | Each integration: connected or not, and how to connect it | `connections` |
-| *Is this change to `openfabriq/` valid?* | What `validate` and `plan` would say, without writing anything | `check_factory_change` |
 | *How much did the factory cost this week, per agent?* | Runs, cost, pull requests, human interventions | `metrics` |
 | *Which issues are waiting for me?* | Where each issue or pull request stands | `board` |
-| *Run the implementer again on #12* | Asks for a run, as [`openfabriq run`](/reference/cli/) does | `run_automation` |
-| *Open an issue for this and give it to the agents* | Opens an issue, with a label that starts an automation | `create_request` |
 
 Their parameters are in [Tools](/mcp/tools/).
 
@@ -113,7 +113,7 @@ claude mcp add --scope user openfabriq -- ssh -o BatchMode=yes factory-server 'd
 
 ## Good to know
 
-- **Two tools write, for maintainers.** `run_automation` and `create_request`; your assistant asks you before it calls them. On your computer, whoever runs `openfabriq mcp` may, as for [`openfabriq run`](/deployment/local/#everyday-commands). On a server, only a GitHub login in the factory's `maintainers`, connected with GitHub: an access allowed with the studio's password only reads.
+- **Two tools write, for maintainers.** `run_automation` and `create_request`; your assistant asks you before it calls them. On your computer, whoever runs `openfabriq mcp` may, as for [`openfabriq run`](/deployment/local/#everyday-commands). On a server, only a GitHub login in the factory's `maintainers`, connected with GitHub: an access allowed with the studio's password only reads. `mcp_writes: false` in [`factory.yaml`](/factory/factory-yaml/) turns both tools off for that factory: assistants then only read it.
 - **The factory does not change here.** To change it, ask for the change, merge it in a pull request, and run [`openfabriq apply`](/factory/plan-and-apply/).
 - **Several projects.** The tools read every project of the engine; with more than one, your assistant names it (`owner/repo`).
 - **Always current.** Each question reads the factory as last applied, even when the engine is stopped.

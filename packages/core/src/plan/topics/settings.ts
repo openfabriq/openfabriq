@@ -3,7 +3,8 @@ import type { Factory, Limits } from "../../factory/types.js";
 import { wikiText } from "../../factory/wiki.js";
 import type { PlanTopic } from "./topic.js";
 
-// The factory's own settings: its name, repository and limits, the time zone, the signature, the wiki, learning.
+// The factory's own settings: its name, repository and limits, the time zone, the signature, writing
+// over MCP, the wiki, learning.
 
 /** The fields that changed, as `field a → b`. */
 export function diffFields(pairs: [string, string, string][]): string[] {
@@ -84,6 +85,28 @@ export function signatureChange(
 				: "+ signature: what the factory writes on GitHub says openfabriq wrote it",
 		);
 	return { security: [], settings };
+}
+
+/** Writing over MCP lets a maintainer's assistant start work: turning it back on is a security change. */
+export function mcpWritesChange(
+	before: Factory | undefined,
+	after: Factory,
+): PlanTopic {
+	if (!before || (before.mcpWrites ?? true) === (after.mcpWrites ?? true))
+		return { security: [], settings: [] };
+	return after.mcpWrites === false
+		? {
+				security: [],
+				settings: [
+					"- mcp_writes: assistants only read through openfabriq's MCP server: they no longer ask for runs or open requests",
+				],
+			}
+		: {
+				security: [
+					"+ mcp_writes: the maintainers' assistants ask for runs and open requests through openfabriq's MCP server",
+				],
+				settings: [],
+			};
 }
 
 /** The wiki's agent is the engine's: plan says what it does in one line. */

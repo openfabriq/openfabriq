@@ -59,7 +59,9 @@ openfabriq start --interval 30     # poll every 30 seconds (10 or more)
 openfabriq start --port 4320       # the studio on another port
 openfabriq status                  # runs in progress, waiting and recent, from another terminal
 openfabriq run <automation> [--issue n | --pr n] [--project owner/repo]   # start an automation now
-openfabriq mcp                     # the factories, read only, for Claude Code, OpenCode or Claude Desktop
+openfabriq mcp                     # the factories, for Claude Code, OpenCode or Claude Desktop
+openfabriq mcp setup               # adds openfabriq mcp to Claude Code and OpenCode
+openfabriq login <studio>          # openfabriq mcp then talks to your team's studio; logout to stop
 ```
 
 ![openfabriq status: for each project, the runs in progress, waiting and recent, each status in its color.](/screenshots/cli/status.png)

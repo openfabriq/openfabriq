@@ -305,6 +305,32 @@ it("takes any label when an automation starts on any label", async () => {
 	await close();
 });
 
+it("writes nothing when the factory turns writing over MCP off", async () => {
+	const fixture = readFactoryFolder(FIXTURE);
+	writeApplied(REPO, {
+		...fixture,
+		"factory.yaml": `${fixture["factory.yaml"]}mcp_writes: false\n`,
+	});
+	const { opened, args } = writes(machine);
+	const { call, close } = client(...args);
+	const run = await call("run_automation", {
+		automation: "implement-ready-issues",
+		issue: 7,
+	});
+	const request = await call("create_request", { title: "t", body: "b" });
+	for (const answer of [run, request]) {
+		expect(answer.isError).toBe(true);
+		expect(answer.content[0]?.text).toBe(
+			`The factory of ${REPO} turns off writing over MCP (mcp_writes: false in openfabriq/factory.yaml): assistants only read it. Run "openfabriq run" in a terminal, or open the issue on GitHub.`,
+		);
+	}
+	expect(takeRequests(REPO)).toEqual([]);
+	expect(opened).toEqual([]);
+	// Reading still works.
+	expect((await call("factory_overview")).isError).toBeFalsy();
+	await close();
+});
+
 it("keeps the tools that write out of the studio's chat", () => {
 	const factory = loadFactory(readFactoryFolder(FIXTURE)).factory as Factory;
 	const names = chatTools(REPO, factory).map((t) => t.name);
