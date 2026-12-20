@@ -64,7 +64,11 @@ const labelsOf = (o: Outcome) => o.summary.split(", ");
  * Sentry issue has no number), else the automation, for a run about the whole repository.
  */
 export function subjectKey(run: RunRecord): string {
-	const source = run.source?.url ?? run.source?.label;
+	// A GitHub run's source only repeats its number or its repository: its automation tells it apart.
+	const source =
+		run.source?.kind === "github"
+			? undefined
+			: (run.source?.url ?? run.source?.label);
 	return run.number !== undefined
 		? `${run.repository}#${run.number}`
 		: source !== undefined

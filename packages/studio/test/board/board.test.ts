@@ -133,6 +133,33 @@ it("shows runs about the whole repository while they wait, work or need someone,
 	});
 });
 
+it("gives each automation about the whole repository its own card, as the engine records its GitHub source", () => {
+	const { number: _, ...noSubject } = base;
+	const repoWide = {
+		...noSubject,
+		source: { kind: "github" as const, label: "acme/app" },
+		status: "queued" as const,
+	};
+	const board = boardColumns(
+		[
+			{ ...repoWide, id: "b", automation: "learning", event: "schedule" },
+			{
+				...repoWide,
+				id: "a",
+				automation: "wiki",
+				event: "default_branch.updated",
+				queuedAt: "2026-11-01T21:00:00Z",
+			},
+		],
+		{ "acme/app": ["triage"] },
+	);
+	expect(
+		board.stages
+			.find((s) => s.id === "waiting")
+			?.cards.map((c) => c.run.automation),
+	).toEqual(["wiki", "learning"]);
+});
+
 it("gives each Slack thread or Linear issue its own card, though none has a number", () => {
 	const { number: _, ...noSubject } = base;
 	const from = (id: string, label: string, url?: string): RunRecord => ({
