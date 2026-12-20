@@ -126,9 +126,9 @@ It shows the file and its first error.
 </Accordion>
 <Accordion title="A run is skipped">
 
-**Cause:** the daily limit ([`usd_per_day`](/factory/factory-yaml/#limits)) was reached, or the event matched nothing that could run.
+**Cause:** the daily limit ([`usd_per_day`](/factory/factory-yaml/#limits)) was reached, the event matched nothing that could run, or, on a schedule or a merge, a pull request the automation opened is [still open](/reference/events/#behavior-to-know).
 
-**Fix:** read the reason in the run. It never comes back on its own: raise the limit or wait, then `openfabriq run`.
+**Fix:** read the reason in the run. It never comes back on its own: raise the limit or wait, or merge or close that pull request, then `openfabriq run`.
 
 </Accordion>
 <Accordion title="The pull request was refused, and the issue has needs-human">

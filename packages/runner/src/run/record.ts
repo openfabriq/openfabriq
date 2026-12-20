@@ -1,6 +1,7 @@
 import type { Factory } from "@openfabriq/core";
 import type { AgentResult } from "../agent/port.js";
 import type { QueuedRun } from "../engine/queue.js";
+import { isManual } from "../engine/requests.js";
 import type { RunRecord } from "../state/journal.js";
 import type { SubjectRead } from "./subject.js";
 
@@ -45,7 +46,7 @@ export function baseRecord(
 		...(run.event.label ? { label: run.event.label } : {}),
 		...(run.number !== undefined ? { number: run.number } : {}),
 		isPullRequest: run.event.isPullRequest,
-		...(run.event.key.startsWith("manual:")
+		...(isManual(run.event)
 			? { manual: run.event.actor }
 			: run.event.event === "schedule"
 				? { scheduledFor: run.event.at }
