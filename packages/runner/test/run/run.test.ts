@@ -26,7 +26,7 @@ import type { Proposal, Verdict } from "../../src/agent/proposals.js";
 import { launcher } from "../../src/agent/registry.js";
 import { rememberMerge } from "../../src/engine/cursors.js";
 import type { QueuedRun } from "../../src/engine/queue.js";
-import type { GitHub, Review } from "../../src/github/github.js";
+import type { GitHub, OpenPull, Review } from "../../src/github/github.js";
 import { signChangesRequested } from "../../src/github/markers.js";
 import { projectDir, readFactoryFolder } from "../../src/index.js";
 import { readLessons, saveLessons } from "../../src/learning/lessons.js";
@@ -910,6 +910,66 @@ it("skips a run once the day's runs cost usd_per_day, before reading its subject
 			.filter((r) => r.id === "run-triage-issues")
 			.map((r) => r.status),
 	).toEqual(["skipped"]);
+});
+
+it("skips a scheduled run while a pull request its automation opened is open, before the agent", async () => {
+	factory = loadFactory({
+		...readFactoryFolder(join(projectDir(REPO), "factory")),
+		"automations/sync-docs/automation.md":
+			'---\nwhen:\n  schedule: { cron: "0 7 * * *" }\nagent: implementer\ncan: [create_pull_request]\n---\nSync.\n',
+	}).factory as Factory;
+	const pull = `https://github.com/${REPO}/pull/31`;
+	appendRun({
+		id: "yesterday",
+		repository: REPO,
+		automation: "sync-docs",
+		agent: "implementer",
+		event: "schedule",
+		isPullRequest: false,
+		status: "succeeded",
+		queuedAt: "2026-12-20T06:00:00Z",
+		outputs: [
+			{
+				action: "create_pull_request",
+				summary: "docs: sync",
+				status: "applied",
+				url: pull,
+			},
+		],
+	});
+	const record = await executeRun(
+		{
+			id: "run-sync-docs",
+			repository: REPO,
+			automation: "sync-docs",
+			repoWide: true,
+			event: {
+				key: "k",
+				event: "schedule",
+				isPullRequest: false,
+				actor: "",
+				at: "",
+			},
+		},
+		factory,
+		{
+			...deps(async () => {
+				throw new Error("the agent must not start");
+			}),
+			github: {
+				...fakeGitHub(),
+				openPulls: async () => [{ number: 31 } as OpenPull],
+			},
+			workspace: removing,
+		},
+		"main",
+	);
+	expect(record).toMatchObject({
+		status: "skipped",
+		reason: "its pull request #31 is still open: merge or close it",
+		outputs: [],
+	});
+	expect(writes).toEqual(["remove worktree"]);
 });
 
 it("fails a run whose engine step throws after the agent, keeping what the agent cost and no hand-off", async () => {

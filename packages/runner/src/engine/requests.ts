@@ -187,6 +187,10 @@ export function takeRequests(repository: string): RunRequest[] {
 const repoWide = (event: EventName) =>
 	event === "schedule" || event === "default_branch.updated";
 
+/** A run a person asked for, with `openfabriq run`, the studio or MCP: its event's key says so. */
+export const isManual = (event: FactoryEvent): boolean =>
+	event.key.startsWith("manual:");
+
 /**
  * The event of a manual run: the automation's own trigger that fits the request (the whole
  * repository, an issue or a pull request), or why none does.

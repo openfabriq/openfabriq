@@ -19,3 +19,5 @@ limits:
   minutes_per_run: 60
   review_rounds: 2 # rounds of internal review before a person takes over
 answer_mentions: true # the agents that open pull requests answer a maintainer's @openfabriq in a comment on them
+wiki: true # the project's wiki, in wiki/, written and refreshed when a maintainer asks; the agents build on it
+learning: true # each Monday at 08:00, the engine studies the work that failed and proposes improvements to skills, agent.md and automation.md by pull request

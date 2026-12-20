@@ -42,6 +42,7 @@ import {
 } from "./outputs/review.js";
 import {
 	notConnected,
+	pullRequestStillOpen,
 	reviewRoundsReached,
 	subjectGone,
 } from "./preconditions.js";
@@ -187,6 +188,13 @@ async function runToRecord(
 				"skipped",
 				`the daily cost limit of ${factory.limits.usd_per_day} USD is reached (usd_per_day)`,
 			);
+		const waiting = await pullRequestStillOpen(
+			run,
+			factory,
+			() => deps.journal.read(repo),
+			github,
+		);
+		if (waiting) return finish(record, "skipped", waiting);
 
 		const subject = { number: run.number, kind: subjectOf(run.event.event) };
 		const read = await readSubject(run, factory, deps, defaultBranch);

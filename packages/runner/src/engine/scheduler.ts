@@ -23,6 +23,7 @@ import {
 	saveQueue,
 	startable,
 } from "./queue.js";
+import { isManual } from "./requests.js";
 
 /** The factory of each project polled at least once, with its default branch. */
 export type Factories = Map<
@@ -139,7 +140,7 @@ export function scheduler(
 		}
 		deps.journal.append(baseRecord(queued, factory, queued.queuedAt));
 		// A manual run borrows its automation's event: the log says who asked instead.
-		const why = run.event.key.startsWith("manual:")
+		const why = isManual(run.event)
 			? `manual run by ${run.event.actor}`
 			: run.event.event;
 		deps.log(
