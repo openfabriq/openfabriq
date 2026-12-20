@@ -6,6 +6,15 @@ All notable changes to openfabriq are listed here. The format follows [Keep a Ch
 
 - The bottom of the studio's sidebar shows the version of openfabriq that `start` runs, so you can see an update reached a server.
 
+### Changed
+
+- A scheduled run, or one that follows a merge, of an automation that opens pull requests now waits while a pull request it opened is still open. The run is skipped and says which pull request. The next run starts once it is merged or closed. Runs you ask for are never held.
+- A mistyped option, as in `openfabriq plan --yse`, now says `Unknown option '--yse': try "--help" to see the valid options`.
+
+### Fixed
+
+- The studio rounds times and token counts into the right unit: `1h ago` instead of `60m ago`, and `10k` or `1.0M` instead of `9.9k` or `1000k`.
+
 ## [0.3.0] - 2026-12-09
 
 ### Added
