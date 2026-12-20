@@ -52,6 +52,7 @@ Commands:
                            first applies what changed, after a yes
   run <automation> [--issue n | --pr n] [--project owner/repo]
                            ask "start" to run an automation now (a manual run)
+  run wiki                 generate or update the wiki now
   status                   runs in progress, waiting and recent
   mcp                      the factories, runs, numbers and board for an MCP client such as
                            Claude Code, OpenCode or Claude Desktop (stdio); maintainers can also
@@ -66,6 +67,8 @@ Commands:
                            --url, the studio's https address, for sign-in with GitHub
   connect github token <owner/repo>
                            print the app's token for one repository, valid for an hour
+  connect github env       print the app's variables for a server's .env (redirect it:
+                           openfabriq connect github env >> .env)
   connect relay [--url u]  deploy the relay on your Cloudflare account, or check one already
                            running at u (on Cloudflare or self-hosted): its token is asked
   connect slack|linear|sentry  connect a service through the relay: everything it sends waits
@@ -90,6 +93,7 @@ Commands:
   secret set <NAME> [--project owner/repo]
                            keep the value of a secret the factory declares, on this machine only
   update                   install the latest openfabriq, or say how when it came another way
+  --help, -h               print this usage
   --version, -v            print the installed version
 
 [folder] is a repository root or its openfabriq/ folder (default: current folder).`;

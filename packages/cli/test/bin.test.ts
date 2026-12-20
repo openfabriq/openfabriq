@@ -60,6 +60,17 @@ it.skipIf(!built)(
 );
 
 it.skipIf(!built)(
+	"the usage lists run wiki, connect github env and --help (skipped until pnpm build makes packages/cli/dist)",
+	() => {
+		const { stdout } = openfabriq("--help");
+		expect(stdout).toMatch(/^ {2}run wiki /m);
+		expect(stdout).toMatch(/^ {2}connect github env /m);
+		expect(stdout).toMatch(/^ {2}--help, -h /m);
+	},
+	60_000,
+);
+
+it.skipIf(!built)(
 	"an unknown command says so, suggests the closest one, then prints the usage and exits 1 (skipped until pnpm build makes packages/cli/dist)",
 	() => {
 		const result = openfabriq("valdiate");
