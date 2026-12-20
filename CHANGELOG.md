@@ -6,6 +6,11 @@ All notable changes to openfabriq are listed here. The format follows [Keep a Ch
 
 - The bottom of the studio's sidebar shows the version of openfabriq that `start` runs, so you can see an update reached a server.
 
+### Fixed
+
+- A mistyped option, as in `openfabriq plan --yse`, now says `Unknown option '--yse': try "--help" to see the valid options` instead of advice about positional arguments.
+- The studio rounds times and token counts into the right unit: 59.5 minutes reads `1h ago`, not `60m ago`, and 999,950 tokens read `1.0M`, not `1000k`.
+
 ## [0.3.0] - 2026-12-09
 
 ### Added
