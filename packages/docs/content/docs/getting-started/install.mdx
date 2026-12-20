@@ -149,10 +149,10 @@ claude plugin install openfabriq --marketplace %GITHUB_URL%
 | --- | --- |
 | `/openfabriq:setup` | Write or change `openfabriq/`, as `init` does |
 | `/openfabriq:diagnose` | Explain why an automation did not start or a run failed |
-| The read-only [MCP server](/mcp/overview/) | Answer questions such as "why did nothing happen on issue 12?" |
+| The [MCP server](/mcp/overview/) | Answer questions such as "why did nothing happen on issue 12?", and ask for a run or open a request |
 
 Claude Code also uses them on its own when you ask.
 
 ### With OpenCode
 
-When Claude Code is not installed, or with `--runtime opencode`, `openfabriq init` opens OpenCode, with your own settings and login, on the same `setup` skill and with the read-only [MCP server](/mcp/overview/) for that conversation. To have the server in every conversation, add it to your OpenCode settings, as in [Connect Claude](/mcp/overview/#connect-claude).
+When Claude Code is not installed, or with `--runtime opencode`, `openfabriq init` opens OpenCode, with your own settings and login, on the same `setup` skill and with the [MCP server](/mcp/overview/) for that conversation: it reads your factory, and can ask for runs and open requests. To have the server in every conversation, run `openfabriq mcp setup`, as in [Connect your assistant](/mcp/overview/#connect-claude).
