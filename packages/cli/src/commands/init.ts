@@ -9,7 +9,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { delimiter, join } from "node:path";
-import { isOneOf, RUNTIMES, type Runtime } from "@openfabriq/core";
+import { isOneOf, RUNTIMES, type Runtime, suggested } from "@openfabriq/core";
 import { exec, findOnPath } from "@openfabriq/runner";
 import { PATHS } from "../paths.js";
 import type { CommandResult } from "../result.js";
@@ -130,6 +130,24 @@ interface Detected {
 	login?: string;
 }
 
+/** An example's name without its number: "sdlc" for "02-sdlc". */
+const topic = (name: string) => name.replace(/^\d+-/, "");
+
+/**
+ * `Did you mean "02-sdlc"?` when the name is close, the full list otherwise. Names are
+ * compared without their number first, so "sdlc" finds "02-sdlc", then as typed.
+ */
+function unknownExample(example: string, names: readonly string[]): string {
+	const sentence = `Unknown example "${example}".`;
+	const byTopic = suggested(sentence, topic(example), names.map(topic));
+	const close = names.find(
+		(name) => byTopic === `${sentence} Did you mean "${topic(name)}"?`,
+	);
+	return close
+		? `${sentence} Did you mean "${close}"?`
+		: suggested(sentence, example, names);
+}
+
 /** Copies an example into ./openfabriq, with the repository and maintainer filled in when known. */
 export function init(
 	dir: string,
@@ -141,10 +159,7 @@ export function init(
 		.filter((n) => existsSync(join(examples, n, "openfabriq")))
 		.sort();
 	if (!names.includes(example))
-		return {
-			code: 1,
-			output: `Unknown example "${example}". Use one of: ${names.join(", ")}`,
-		};
+		return { code: 1, output: unknownExample(example, names) };
 	const target = join(dir, "openfabriq");
 	if (existsSync(target))
 		return { code: 1, output: `${target} already exists. Nothing was copied.` };

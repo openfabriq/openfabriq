@@ -130,6 +130,24 @@ it("lists the examples when the name is unknown, and says what is left to fill i
 	);
 });
 
+it("suggests the closest example, with or without its number", () => {
+	const dir = mkdtempSync(join(tmpdir(), "openfabriq-init-"));
+	expect(init(dir, "sdlc", {}, EXAMPLES)).toEqual({
+		code: 1,
+		output: 'Unknown example "sdlc". Did you mean "02-sdlc"?',
+	});
+	expect(init(dir, "02-sdcl", {}, EXAMPLES).output).toBe(
+		'Unknown example "02-sdcl". Did you mean "02-sdlc"?',
+	);
+	expect(init(dir, "code-reveiw", {}, EXAMPLES).output).toBe(
+		'Unknown example "code-reveiw". Did you mean "05-code-review"?',
+	);
+	expect(init(dir, "01-quickstrat", {}, EXAMPLES).output).toBe(
+		'Unknown example "01-quickstrat". Did you mean "01-quickstart"?',
+	);
+	expect(existsSync(join(dir, "openfabriq"))).toBe(false);
+});
+
 it("holds the conversation with the agent --runtime names, else Claude Code when installed, else OpenCode", () => {
 	const installed =
 		(...commands: string[]) =>
