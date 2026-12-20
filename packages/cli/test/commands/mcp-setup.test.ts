@@ -51,6 +51,16 @@ describe("setUpAssistants", () => {
 		expect(ran.filter((line) => line.includes(" add "))).toEqual([]);
 	});
 
+	it("leaves Claude Code alone when it reaches openfabriq through a claude.ai connector", async () => {
+		const { run, ran } = machine({
+			"claude mcp get claude.ai openfabriq": "",
+		});
+		expect(
+			(await setUpAssistants({ run, installed: only("claude") })).lines,
+		).toEqual(["✓ Claude Code: already set up"]);
+		expect(ran).not.toContain(CLAUDE_ADD);
+	});
+
 	it("adds nothing without a yes, and says how to do it later", async () => {
 		const { run, ran } = machine({
 			[CLAUDE_ADD]: "",

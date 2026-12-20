@@ -2,7 +2,7 @@
 // OpenCode, with their own "mcp add" commands: openfabriq never writes their files, and nothing goes
 // in a repository. The command is the same for the factories of this machine and, after
 // "openfabriq login", for the team's studio, so it is set up once. One that has it already, by its
-// name or through the openfabriq plugin, is left as it is.
+// name, through the openfabriq plugin or a claude.ai connector, is left as it is.
 
 import { homedir } from "node:os";
 import { errorText, exec, findOnPath } from "@openfabriq/runner";
@@ -35,6 +35,8 @@ function assistants(run: Run): Assistant[] {
 				Promise.any([
 					claude(["mcp", "get", "openfabriq"]),
 					claude(["mcp", "get", "plugin:openfabriq:openfabriq"]),
+					// A connector added on claude.ai, such as the team's studio by its https address.
+					claude(["mcp", "get", "claude.ai openfabriq"]),
 				]).then(
 					() => true,
 					() => false,
