@@ -5,14 +5,21 @@ All notable changes to openfabriq are listed here. The format follows [Keep a Ch
 ### Added
 
 - The bottom of the studio's sidebar shows the version of openfabriq that `start` runs, so you can see an update reached a server.
+- Assistants connected over MCP can now hand the factory work: `run_automation` asks for a run and `create_request` opens an issue, optionally with a label that starts an automation. Only a maintainer can use them through the studio, and `mcp_writes: false` in `factory.yaml` turns both off.
+- `openfabriq login <studio>` connects this machine to your team's studio, so `openfabriq mcp` reaches it; `openfabriq logout` forgets it. `openfabriq mcp setup` adds the server to Claude Code and OpenCode.
+- `openfabriq init --example` with a name that is close to an example, such as `sdlc`, now says `Did you mean "02-sdlc"?` instead of listing every example.
 
 ### Changed
 
 - A scheduled run, or one that follows a merge, of an automation that opens pull requests now waits while a pull request it opened is still open. The run is skipped and says which pull request. The next run starts once it is merged or closed. Runs you ask for are never held.
+- `openfabriq run` is refused while the same automation on the same subject is already asked, queued or running, so asking twice costs one run.
+- `openfabriq --help` now lists `run wiki`, `connect github env` and `--help`, and `openfabriq connect` lists `github token` and `github env`.
 - A mistyped option, as in `openfabriq plan --yse`, now says `Unknown option '--yse': try "--help" to see the valid options`.
 
 ### Fixed
 
+- The studio board shows one card for each automation that runs on the whole repository, such as the wiki and learning, instead of merging them into one.
+- `openfabriq mcp setup` leaves Claude Code alone when a claude.ai connector named `openfabriq` already reaches the studio.
 - The studio rounds times and token counts into the right unit: `1h ago` instead of `60m ago`, and `10k` or `1.0M` instead of `9.9k` or `1000k`.
 
 ## [0.3.0] - 2026-12-09
