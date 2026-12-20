@@ -30,6 +30,29 @@ It knows the events, the rights, the tools, the agents your automations name, an
 
 ![openfabriq validate on a valid folder: a green check and the number of agents and automations.](/screenshots/cli/validate.png)
 
+### In CI
+
+`validate` needs no Claude Code, no `gh` and no network, and exits with 1 when a file is wrong. That makes it a check for every pull request that changes `openfabriq/`: a broken factory fails the pull request before anyone merges it. With GitHub Actions, in `.github/workflows/openfabriq.yml`:
+
+```yaml
+name: openfabriq
+on:
+  pull_request:
+    paths:
+      - "openfabriq/**"
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npx --yes openfabriq validate
+```
+
+The job's log lists each problem, as on your machine.
+
 ## plan
 
 `plan` compares your `openfabriq/` folder with the factory applied on this machine. Run it on a pull request that changes `openfabriq/`, to review the **effects** of the change, not only its text.
