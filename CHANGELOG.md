@@ -2,6 +2,8 @@ All notable changes to openfabriq are listed here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23
+
 ### Added
 
 - The bottom of the studio's sidebar shows the version of openfabriq that `start` runs, so you can see an update reached a server.
